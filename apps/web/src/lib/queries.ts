@@ -1,0 +1,65 @@
+"use client"
+
+import type { components } from "@orbiopanel/types"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+
+import { api } from "@/lib/api/client"
+import { call } from "@/lib/api/errors"
+
+export type Me = components["schemas"]["MeBody"]
+export type Notification = components["schemas"]["NotifItem"]
+export type SystemInfo = components["schemas"]["InfoOutBody"]
+export type Job = components["schemas"]["JobBody"]
+export type LogLine = components["schemas"]["LogLine"]
+export type SessionItem = components["schemas"]["SessionItem"]
+export type LoginItem = components["schemas"]["LoginItem"]
+export type ActivityItem = components["schemas"]["ActivityItem"]
+export type PasskeyItem = components["schemas"]["PasskeyItem"]
+
+export const keys = {
+  me: ["me"] as const,
+  notifications: ["me", "notifications"] as const,
+  sessions: ["me", "sessions"] as const,
+  passkeys: ["me", "passkeys"] as const,
+  logins: ["me", "login-history"] as const,
+  activity: ["me", "activity"] as const,
+  systemInfo: ["system", "info"] as const,
+  job: (id: string) => ["jobs", id] as const,
+}
+
+export function useMe(initial?: Me) {
+  return useQuery({
+    queryKey: keys.me,
+    queryFn: () => call(api.GET("/api/v1/me")),
+    initialData: initial,
+  })
+}
+
+/** The signed-in user; the panel layout guarantees it is loaded. */
+export function useMeData(): Me {
+  const { data } = useMe()
+  if (!data) throw new Error("useMeData used outside the panel layout")
+  return data
+}
+
+export function useNotifications() {
+  return useQuery({
+    queryKey: keys.notifications,
+    queryFn: () => call(api.GET("/api/v1/me/notifications")),
+    refetchInterval: 60_000,
+  })
+}
+
+export function useSystemInfo(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.systemInfo,
+    queryFn: () => call(api.GET("/api/v1/system/info")),
+    enabled,
+    refetchInterval: 30_000,
+  })
+}
+
+export function useInvalidate() {
+  const qc = useQueryClient()
+  return (key: readonly unknown[]) => qc.invalidateQueries({ queryKey: key })
+}

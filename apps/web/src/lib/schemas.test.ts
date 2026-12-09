@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest"
+
+import {
+  backupCodeSchema,
+  changePasswordSchema,
+  codePointLength,
+  loginSchema,
+  passwordStrength,
+  profileSchema,
+  resetSchema,
+  totpSchema,
+} from "./schemas"
+
+function firstError(r: { success: boolean; error?: { issues: { message: string }[] } }) {
+  return r.success ? undefined : r.error?.issues[0]?.message
+}
+
+describe("loginSchema", () => {
+  it("accepts a normal login and trims the email", () => {
+    const r = loginSchema.safeParse({ email: "  alice@example.com ", password: "x" })
+    expect(r.success && r.data.email).toBe("alice@example.com")
+  })
+  it.each([
+    [{ email: "", password: "x" }, "required"],
+    [{ email: "not-an-email", password: "x" }, "email"],
+    [{ email: "a@b.co", password: "" }, "required"],
+    [{ email: "a@b.co", password: "x".repeat(513) }, "password_max"],
+  ])("rejects %j with %s", (input, code) => {
+    expect(firstError(loginSchema.safeParse(input))).toBe(code)
+  })
+})
+
+describe("new password rules", () => {
+  it("counts code points like the API (Go utf8.RuneCountInString)", () => {
+    expect(codePointLength("abc")).toBe(3)
+    expect(codePointLength("प्रिया")).toBe(6) // combining marks are separate runes
+    expect(codePointLength("🔐🔐")).toBe(2) // astral characters count once
+  })
+  it("requires 12 to 128 characters", () => {
+    expect(firstError(resetSchema.safeParse({ password: "short", confirm: "short" }))).toBe("password_min")
+    expect(firstError(resetSchema.safeParse({ password: "🔐".repeat(129), confirm: "🔐".repeat(129) }))).toBe(
+      "password_max",
+    )
+    expect(resetSchema.safeParse({ password: "a".repeat(12), confirm: "a".repeat(12) }).success).toBe(true)
+  })
+  it("requires the confirmation to match", () => {
+    const r = changePasswordSchema.safeParse({
+      current: "old",
+      password: "correct horse battery",
+      confirm: "correct horse batterx",
+    })
+    expect(r.success).toBe(false)
+    expect(r.error?.issues[0]?.path).toEqual(["confirm"])
+    expect(r.error?.issues[0]?.message).toBe("password_mismatch")
+  })
+})
+
+describe("totpSchema", () => {
+  it.each(["123456", "000000"])("accepts %s", (code) => {
+    expect(totpSchema.safeParse({ code }).success).toBe(true)
+  })
+  it.each(["12345", "1234567", "12345a", " 123456", "１２３４５６"])("rejects %j", (code) => {
+    expect(totpSchema.safeParse({ code }).success).toBe(false)
+  })
+})
+
+describe("backupCodeSchema", () => {
+  it.each([
+    ["K7QD-M2XP", "K7QDM2XP"],
+    ["k7qd m2xp", "K7QDM2XP"],
+    ["K7QDM2XP", "K7QDM2XP"],
+  ])("normalises %j", (input, want) => {
+    const r = backupCodeSchema.safeParse({ code: input })
+    expect(r.success && r.data.code).toBe(want)
+  })
+  it.each(["K7QD-M2X", "K7QD-M2XP0", "O0I1-AAAA", "K7QD_M2XP", ""])("rejects %j", (code) => {
+    expect(firstError(backupCodeSchema.safeParse({ code }))).toBe("backup_code")
+  })
+})
+
+describe("profileSchema", () => {
+  it("rejects unknown locales and themes", () => {
+    expect(profileSchema.safeParse({ name: "A", locale: "fr", theme: "light" }).success).toBe(false)
+    expect(profileSchema.safeParse({ name: "A", locale: "hi", theme: "neon" }).success).toBe(false)
+    expect(profileSchema.safeParse({ name: "   ", locale: "en", theme: "dark" }).success).toBe(false)
+  })
+})
+
+describe("passwordStrength", () => {
+  it("rates length first, then variety", () => {
+    expect(passwordStrength("")).toBe(0)
+    expect(passwordStrength("Ab1!")).toBe(1)
+    expect(passwordStrength("abcdefghijkl")).toBe(2)
+    expect(passwordStrength("Abcdefghij1k")).toBe(3)
+    expect(passwordStrength("correct horse battery staple")).toBe(4)
+  })
+})

@@ -1,0 +1,72 @@
+import { z } from "zod"
+
+// Client-side form rules. They mirror the API's rules for fast feedback; the
+// API re-checks everything (breached-password list, email similarity, etc).
+// Messages are translation keys under "validation".
+
+export const PASSWORD_MIN = 12
+export const PASSWORD_MAX = 128
+
+const email = z
+  .string()
+  .trim()
+  .min(1, "required")
+  .max(254, "email")
+  .pipe(z.email({ error: "email" }))
+
+/** Length in Unicode code points, the same count as the API's utf8.RuneCountInString. */
+export function codePointLength(s: string): number {
+  let n = 0
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- counting code points on purpose, to match the server
+  for (const _ of s) n++
+  return n
+}
+
+const newPassword = z
+  .string()
+  .refine((v) => codePointLength(v) >= PASSWORD_MIN, "password_min")
+  .refine((v) => codePointLength(v) <= PASSWORD_MAX, "password_max")
+
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1, "required").max(512, "password_max"),
+})
+
+export const forgotSchema = z.object({ email })
+
+export const resetSchema = z
+  .object({ password: newPassword, confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { error: "password_mismatch", path: ["confirm"] })
+
+export const changePasswordSchema = z
+  .object({ current: z.string().max(512), password: newPassword, confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { error: "password_mismatch", path: ["confirm"] })
+
+export const totpSchema = z.object({ code: z.string().regex(/^\d{6}$/, "otp") })
+
+/** Accepts "K7QD-M2XP", "k7qd m2xp" or "K7QDM2XP"; the API normalises the same way. */
+export const backupCodeSchema = z.object({
+  code: z
+    .string()
+    .transform((v) => v.toUpperCase().replace(/[\s-]/g, ""))
+    .pipe(z.string().regex(/^[2-9A-HJ-NP-Z]{8}$/, "backup_code")),
+})
+
+export const profileSchema = z.object({
+  name: z.string().trim().min(1, "required").max(100, "name_max"),
+  locale: z.enum(["en", "hi"]),
+  theme: z.enum(["light", "dark", "system"]),
+})
+
+export const labelSchema = z.object({ name: z.string().trim().min(1, "required").max(64, "label_max") })
+
+/** Password strength hint for the meter only: length and variety. Not a policy. */
+export function passwordStrength(pw: string): 0 | 1 | 2 | 3 | 4 {
+  const n = codePointLength(pw)
+  if (n === 0) return 0
+  if (n < PASSWORD_MIN) return 1
+  const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length
+  if (n >= 20 || (n >= 16 && classes >= 3)) return 4
+  if (classes >= 3 || n >= 16) return 3
+  return 2
+}
