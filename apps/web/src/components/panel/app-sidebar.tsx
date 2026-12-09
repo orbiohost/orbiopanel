@@ -19,7 +19,7 @@ import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 
 import { BrandMark } from "@/components/brand"
-import { sectionFor, sections, type Section } from "@/lib/nav"
+import { isComingSoon, sectionFor, sections, type Section } from "@/lib/nav"
 
 const groups: Section["group"][] = ["overview", "hosting", "tools", "admin"]
 
@@ -57,7 +57,7 @@ export function AppSidebar() {
                         <Link href={s.href} aria-current={active === s.key ? "page" : undefined}>
                           <s.icon />
                           <span>{t(s.key)}</span>
-                          {s.phase > 0 ? (
+                          {isComingSoon(s) ? (
                             <Badge
                               variant="outline"
                               className="text-muted-foreground ml-auto px-1.5 text-[10px] font-normal"

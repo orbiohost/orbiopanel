@@ -4,6 +4,8 @@ import {
   backupCodeSchema,
   changePasswordSchema,
   codePointLength,
+  domainInput,
+  isValidDocRoot,
   loginSchema,
   passwordStrength,
   profileSchema,
@@ -14,6 +16,42 @@ import {
 function firstError(r: { success: boolean; error?: { issues: { message: string }[] } }) {
   return r.success ? undefined : r.error?.issues[0]?.message
 }
+
+describe("domainInput", () => {
+  it.each([
+    ["example.com", "example.com"],
+    ["  shop.example.co.in. ", "shop.example.co.in"],
+    ["münchen.de", "münchen.de"],
+  ])("accepts %j", (input, want) => {
+    const r = domainInput.safeParse(input)
+    expect(r.success && r.data).toBe(want)
+  })
+  it.each([
+    "",
+    "localhost",
+    "http://example.com",
+    "example.com:80",
+    "*.example.com",
+    "a b.com",
+    "a..b",
+    "-a.com",
+    "a@b.com",
+  ])("rejects %j", (input) => {
+    expect(domainInput.safeParse(input).success).toBe(false)
+  })
+})
+
+describe("isValidDocRoot", () => {
+  it.each(["", "sites/example.com/public", "/public_html/", "a-b/c_d/e.f"])("accepts %j", (v) => {
+    expect(isValidDocRoot(v)).toBe(true)
+  })
+  it.each(["..", "../etc", "a/../b", "a//b", ".git", "a/.env", "logs", "tmp/x", "a b", "ü"])(
+    "rejects %j",
+    (v) => {
+      expect(isValidDocRoot(v)).toBe(false)
+    },
+  )
+})
 
 describe("loginSchema", () => {
   it("accepts a normal login and trims the email", () => {

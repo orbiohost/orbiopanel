@@ -74,6 +74,56 @@ export function passwordStrength(pw: string): 0 | 1 | 2 | 3 | 4 {
 /** Same rule as the API and the agent: ^[a-z][a-z0-9]{2,15}$. */
 export const ACCOUNT_NAME_RE = /^[a-z][a-z0-9]{2,15}$/
 
+/**
+ * A host name as typed: Unicode is allowed (the API converts it to punycode
+ * and checks the IDNA rules). This catches the obvious mistakes early: a URL,
+ * a port, a wildcard, spaces, or a name without a dot.
+ */
+export const domainInput = z
+  .string()
+  .trim()
+  .min(1, "required")
+  .max(253, "domain")
+  .transform((v) => v.replace(/\.$/, ""))
+  .refine((v) => v.includes(".") && !/[\s/\\:@*_?#]/.test(v) && !/^[.-]|\.\.|[.-]$/.test(v), "domain")
+
+const DOC_ROOT_SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/
+const RESERVED_TOP = new Set(["logs", "tmp", "trash"])
+
+/** Same rule as the API's validate.DocRoot. Empty means the default. */
+export function isValidDocRoot(v: string): boolean {
+  const p = v.trim().replace(/^\/+|\/+$/g, "")
+  if (p === "") return true
+  if (p.length > 255) return false
+  const segs = p.split("/")
+  if (segs.length > 16 || RESERVED_TOP.has(segs[0] ?? "")) return false
+  return segs.every((s) => DOC_ROOT_SEGMENT.test(s))
+}
+
+const docRoot = z.string().trim().max(255, "doc_root").refine(isValidDocRoot, "doc_root")
+
+/** "static" stands for "no PHP" because Select values cannot be empty. */
+export const STATIC_PHP = "static"
+
+export const siteCreateSchema = z.object({
+  account_id: z.string().min(1, "required"),
+  domain: domainInput,
+  add_www: z.boolean(),
+  php_version: z.string().min(1, "required"),
+  doc_root: docRoot,
+})
+
+export const siteSettingsSchema = z.object({
+  php_version: z.string().min(1, "required"),
+  doc_root: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .refine((v) => isValidDocRoot(v), "doc_root"),
+})
+
+export const domainAddSchema = z.object({ name: domainInput, add_www: z.boolean() })
+
 export const accountCreateSchema = z.object({
   name: z.string().trim().regex(ACCOUNT_NAME_RE, "account_name"),
   owner_email: z

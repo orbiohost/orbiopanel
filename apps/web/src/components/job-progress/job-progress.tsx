@@ -93,7 +93,13 @@ export function JobProgress({ jobId, onDone }: { jobId: string; onDone?: (status
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <Badge variant="outline" className="gap-1.5" data-testid="job-status" data-status={state.status}>
+        <Badge
+          variant="outline"
+          className="gap-1.5"
+          data-testid="job-status"
+          data-status={state.status}
+          data-job-id={jobId}
+        >
           {statusIcon[state.status]}
           {t(`status_${state.status}`)}
         </Badge>

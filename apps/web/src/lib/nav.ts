@@ -39,13 +39,20 @@ export type Section = {
   icon: LucideIcon | typeof WordPressIcon
   /** Roadmap phase that delivers the section; 0 means it works today. */
   phase: 0 | 1 | 2 | 3 | 4 | 5
+  /** True once the section works, before its whole phase has shipped. */
+  live?: true
   group: "overview" | "hosting" | "tools" | "admin"
+}
+
+/** Whether a section still says "Soon" in the sidebar. */
+export function isComingSoon(s: Section): boolean {
+  return s.phase > 0 && !s.live
 }
 
 // The 14 sections, in sidebar order. Phases follow the roadmap in PLAN.md.
 export const sections: readonly Section[] = [
   { key: "dashboard", href: "/dashboard", icon: LayoutDashboard, phase: 0, group: "overview" },
-  { key: "sites", href: "/sites", icon: Globe, phase: 1, group: "hosting" },
+  { key: "sites", href: "/sites", icon: Globe, phase: 1, live: true, group: "hosting" },
   { key: "wordpress", href: "/wordpress", icon: WordPressIcon, phase: 1, group: "hosting" },
   { key: "apps", href: "/apps", icon: AppWindow, phase: 2, group: "hosting" },
   { key: "email", href: "/email", icon: Mail, phase: 4, group: "hosting" },
