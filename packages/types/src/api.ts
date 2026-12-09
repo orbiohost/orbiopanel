@@ -724,6 +724,16 @@ export interface components {
             linux_user: string;
             name: string;
             owner: components["schemas"]["AccountOwner"];
+            /**
+             * @description PHP version for new sites in this account
+             * @example 8.4
+             */
+            php_default: string;
+            /**
+             * @description Web server container state when last checked; empty before the first apply
+             * @example running
+             */
+            runtime_state?: string;
             /** @enum {string} */
             status: "provisioning" | "active" | "suspended" | "deleting" | "error";
             /** Format: date-time */

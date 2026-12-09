@@ -20,6 +20,8 @@ test("admin creates, suspends, resumes and deletes a hosting account", async ({ 
   await expect(row).toContainText(`h_${name}`)
   const log = page.getByRole("log", { name: "Job log" })
   await expect(log).toContainText("Created user and home directory")
+  // Phase 1a step 2: each account gets its own web server container.
+  await expect(log).toContainText("Container created from")
 
   const openActions = () => row.getByRole("button", { name: `Actions for ${name}` }).click()
 
@@ -54,6 +56,7 @@ test("admin creates, suspends, resumes and deletes a hosting account", async ({ 
     await reauth.getByRole("button", { name: "Confirm" }).click()
   }
   await expect(row).toHaveCount(0, { timeout: 60_000 })
+  await expect(log).toContainText("Container, network and server config removed")
   await expect(log).toContainText("Removed from the server")
 })
 

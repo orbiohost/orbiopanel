@@ -56,7 +56,10 @@ else
     echo "The agent needs root for hosting accounts; sudo will ask for your password."
     sudo -v
   fi
-  start agent sudo bin/orbiopanel-agent "${agent_args[@]}" --accounts-root /srv/orbiopanel-dev/accounts
+  # Account containers use the site image from `make images` (override with
+  # ORBIO_OLS_IMAGE); their server config lives under /srv/orbiopanel-dev/runtime.
+  start agent sudo bin/orbiopanel-agent "${agent_args[@]}" --accounts-root /srv/orbiopanel-dev/accounts \
+    --runtime-root /srv/orbiopanel-dev/runtime --ols-image "${ORBIO_OLS_IMAGE:-orbiopanel/ols:dev}"
 fi
 sleep 0.5
 start api bin/orbiopanel-api serve

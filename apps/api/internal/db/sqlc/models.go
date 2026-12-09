@@ -42,11 +42,12 @@ type HostingAccount struct {
 	Status        string
 	DesiredStatus string
 	LastError     *string
-	PhpDefault    *string
+	PhpDefault    string
 	Limits        []byte
-	ContainerPort *int32
+	ContainerPort int32
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	RuntimeState  *string
 }
 
 type Job struct {

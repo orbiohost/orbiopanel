@@ -58,6 +58,14 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 	ag := agentAccount(a)
 	switch a.DesiredStatus {
 	case DesireDeleted:
+		rec.Log(ctx, "info", "Removing the account's web server container")
+		rr, err := w.Agent.RemoveAccountRuntime(ctx, ag)
+		if err != nil {
+			return a, false, agentFailure(err)
+		}
+		if rr.GetRemoved() {
+			rec.Log(ctx, "info", "✓ Container, network and server config removed")
+		}
 		rec.Log(ctx, "info", "Removing Linux user %s and its home directory", "h_"+a.Name)
 		r, err := w.Agent.DeleteAccount(ctx, ag)
 		if err != nil {
@@ -88,6 +96,9 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		if err := w.Agent.SetAccountSuspended(ctx, ag, suspend); err != nil {
 			return a, false, agentFailure(err)
 		}
+		if _, err := w.applyRuntime(ctx, rec, a); err != nil {
+			return a, false, err
+		}
 		final := AccountActive
 		if suspend {
 			final = AccountSuspended
@@ -99,6 +110,49 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		return a, false, err
 	}
 	return a, false, fmt.Errorf("unknown desired status %q", a.DesiredStatus)
+}
+
+// accountLimits is the shape of hosting_accounts.limits. Missing values mean
+// the agent's defaults.
+type accountLimits struct {
+	MemoryMB  uint32 `json:"memory_mb"`
+	CPUMillis uint32 `json:"cpu_millis"`
+	Pids      uint32 `json:"pids"`
+}
+
+// applyRuntime makes the account's container match the database: running
+// for an active account, stopped for a suspended one. It reports whether the
+// container was (re)created.
+func (w *Worker) applyRuntime(ctx context.Context, rec *Recorder, a sqlc.HostingAccount) (bool, error) {
+	var lim accountLimits
+	if len(a.Limits) > 0 {
+		if err := json.Unmarshal(a.Limits, &lim); err != nil {
+			return false, fmt.Errorf("account limits: %w", err)
+		}
+	}
+	suspend := a.DesiredStatus == DesireSuspended
+	rec.Log(ctx, "info", "Ensuring the web server container (127.0.0.1:%d)", a.ContainerPort)
+	r, err := w.Agent.EnsureAccountRuntime(ctx, agentAccount(a), agentclient.Runtime{
+		Port:     uint32(a.ContainerPort), //nolint:gosec // CHECK constraint keeps it in 30000..59999
+		MemoryMB: lim.MemoryMB, CPUMillis: lim.CPUMillis, Pids: lim.Pids,
+		Suspended: suspend,
+	})
+	if err != nil {
+		return false, agentFailure(err)
+	}
+	state := r.GetState()
+	if err := w.Q.SetHostingAccountRuntimeState(ctx, sqlc.SetHostingAccountRuntimeStateParams{ID: a.ID, RuntimeState: &state}); err != nil {
+		return false, err
+	}
+	if r.GetRecreated() {
+		rec.Log(ctx, "info", "✓ Container created from %s (%s)", r.GetImage(), state)
+	} else {
+		rec.Log(ctx, "info", "✓ Container is up to date (%s)", state)
+	}
+	if !suspend && state != "running" {
+		return r.GetRecreated(), fmt.Errorf("container is %s, not running", state)
+	}
+	return r.GetRecreated(), nil
 }
 
 // agentError keeps the agent's stable code, which the UI can translate.
@@ -183,9 +237,13 @@ func (w *Worker) runReconcile(ctx context.Context, rec *Recorder) error {
 	}
 	rec.Progress(ctx, 20)
 	seen := map[string]bool{}
-	state := map[string]struct{ user, home, locked bool }{}
+	type serverState struct {
+		user, home, locked bool
+		container          string
+	}
+	state := map[string]serverState{}
 	for _, s := range onServer {
-		state[s.GetName()] = struct{ user, home, locked bool }{s.GetUserExists(), s.GetHomeExists(), s.GetLocked()}
+		state[s.GetName()] = serverState{s.GetUserExists(), s.GetHomeExists(), s.GetLocked(), s.GetContainerState()}
 	}
 
 	var repaired, failed, skipped int
@@ -195,15 +253,27 @@ func (w *Worker) runReconcile(ctx context.Context, rec *Recorder) error {
 		switch a.Status {
 		case AccountActive, AccountSuspended:
 			wantLocked := a.Status == AccountSuspended
-			if st.user && st.home && st.locked == wantLocked {
-				continue
+			if !st.user || !st.home || st.locked != wantLocked {
+				rec.Log(ctx, "warn", "Account %s differs from the server (user: %v, home: %v, suspended: %v); repairing",
+					a.Name, st.user, st.home, st.locked)
+				if _, _, err := w.applyAccount(ctx, rec, a); err != nil {
+					rec.Log(ctx, "error", "✗ Could not repair %s: %v", a.Name, err)
+					failed++
+				} else {
+					repaired++
+				}
+				break
 			}
-			rec.Log(ctx, "warn", "Account %s differs from the server (user: %v, home: %v, suspended: %v); repairing",
-				a.Name, st.user, st.home, st.locked)
-			if _, _, err := w.applyAccount(ctx, rec, a); err != nil {
-				rec.Log(ctx, "error", "✗ Could not repair %s: %v", a.Name, err)
+			// The Linux side is fine. The container check is idempotent and
+			// cheap, and it also rolls out a rebuilt site image.
+			wantRunning := a.Status == AccountActive
+			if (st.container == "running") != wantRunning || st.container == "" {
+				rec.Log(ctx, "warn", "Account %s: container is %q; repairing", a.Name, st.container)
+			}
+			if recreated, err := w.applyRuntime(ctx, rec, a); err != nil {
+				rec.Log(ctx, "error", "✗ Could not repair %s's container: %v", a.Name, err)
 				failed++
-			} else {
+			} else if recreated || (st.container == "running") != wantRunning {
 				repaired++
 			}
 		default:

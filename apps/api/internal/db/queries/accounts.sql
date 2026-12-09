@@ -36,3 +36,6 @@ RETURNING *;
 
 -- name: DeleteHostingAccount :exec
 DELETE FROM hosting_accounts WHERE id = $1;
+
+-- name: SetHostingAccountRuntimeState :exec
+UPDATE hosting_accounts SET runtime_state = $2 WHERE id = $1;

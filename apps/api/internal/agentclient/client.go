@@ -95,10 +95,41 @@ func (c *Client) ListAccounts(ctx context.Context) ([]*agentv1.AccountState, err
 	return r.GetAccounts(), err
 }
 
+// Runtime describes what an account's container should look like.
+type Runtime struct {
+	Port      uint32
+	MemoryMB  uint32 // 0 = agent default
+	CPUMillis uint32
+	Pids      uint32
+	Vhosts    []*agentv1.Vhost
+	Suspended bool
+}
+
+// EnsureAccountRuntime writes the account's web server config and makes its
+// container match. Recreating a container includes stopping the old one
+// (up to 20 s), hence the timeout.
+func (c *Client) EnsureAccountRuntime(ctx context.Context, a Account, r Runtime) (*agentv1.EnsureAccountRuntimeResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	return c.api.EnsureAccountRuntime(ctx, &agentv1.EnsureAccountRuntimeRequest{
+		Meta: Meta(ctx), Account: a.ref(), HostPort: r.Port, Vhosts: r.Vhosts, Suspended: r.Suspended,
+		Limits: &agentv1.RuntimeLimits{MemoryMb: r.MemoryMB, CpuMillis: r.CPUMillis, Pids: r.Pids},
+	})
+}
+
+// RemoveAccountRuntime removes the account's container, network and config.
+func (c *Client) RemoveAccountRuntime(ctx context.Context, a Account) (*agentv1.RemoveAccountRuntimeResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	return c.api.RemoveAccountRuntime(ctx, &agentv1.RemoveAccountRuntimeRequest{Meta: Meta(ctx), Account: a.ref()})
+}
+
 // knownCodes are the agent's stable error messages that are safe to show.
 var knownCodes = map[string]bool{
 	"invalid_account": true, "agent_not_root": true, "account_conflict": true,
 	"account_missing": true, "account_busy": true, "accounts_root_unsafe": true,
+	"runtime_unavailable": true, "runtime_image_missing": true, "port_in_use": true,
+	"invalid_runtime_request": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

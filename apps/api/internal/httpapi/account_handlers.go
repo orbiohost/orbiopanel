@@ -32,6 +32,8 @@ type accountBody struct {
 	Status        string       `json:"status" enum:"provisioning,active,suspended,deleting,error"`
 	DesiredStatus string       `json:"desired_status" enum:"active,suspended,deleted"`
 	LastError     string       `json:"last_error,omitempty" doc:"Stable error code from the last failed change"`
+	PHPDefault    string       `json:"php_default" example:"8.4" doc:"PHP version for new sites in this account"`
+	RuntimeState  string       `json:"runtime_state,omitempty" example:"running" doc:"Web server container state when last checked; empty before the first apply"`
 	Owner         accountOwner `json:"owner"`
 	CreatedAt     time.Time    `json:"created_at"`
 	UpdatedAt     time.Time    `json:"updated_at"`
@@ -40,11 +42,14 @@ type accountBody struct {
 func toAccountBody(a sqlc.HostingAccount, owner accountOwner) accountBody {
 	b := accountBody{
 		ID: a.ID, Name: a.Name, LinuxUser: "h_" + a.Name, LinuxUID: a.LinuxUid,
-		Status: a.Status, DesiredStatus: a.DesiredStatus, Owner: owner,
+		Status: a.Status, DesiredStatus: a.DesiredStatus, PHPDefault: a.PhpDefault, Owner: owner,
 		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
 	}
 	if a.LastError != nil {
 		b.LastError = *a.LastError
+	}
+	if a.RuntimeState != nil {
+		b.RuntimeState = *a.RuntimeState
 	}
 	return b
 }

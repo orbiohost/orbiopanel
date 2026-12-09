@@ -37,6 +37,20 @@
           "owner": {
             "$ref": "#/components/schemas/AccountOwner"
           },
+          "php_default": {
+            "description": "PHP version for new sites in this account",
+            "examples": [
+              "8.4"
+            ],
+            "type": "string"
+          },
+          "runtime_state": {
+            "description": "Web server container state when last checked; empty before the first apply",
+            "examples": [
+              "running"
+            ],
+            "type": "string"
+          },
           "status": {
             "enum": [
               "provisioning",
@@ -59,6 +73,7 @@
           "linux_uid",
           "status",
           "desired_status",
+          "php_default",
           "owner",
           "created_at",
           "updated_at"
