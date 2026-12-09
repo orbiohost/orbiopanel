@@ -1,0 +1,52 @@
+# The only Orbiopanel process with root. It serves a fixed, typed gRPC API on
+# /run/orbiopanel/agent.sock and accepts connections only from the orbio-api
+# user (checked with SO_PEERCRED on every connection).
+#
+# Phase 0 commands only read /proc, so the sandbox below is as tight as it
+# can be. Each later phase adds exactly the capabilities and paths its new
+# commands need, in this file, with a comment saying which command needs it.
+[Unit]
+Description=Orbiopanel root agent
+Documentation=https://github.com/orbiopanel/orbiopanel/blob/main/SECURITY.md
+After=local-fs.target
+
+[Service]
+Type=simple
+User=root
+Group=orbio-agent
+ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent
+Restart=on-failure
+RestartSec=2s
+
+# /run/orbiopanel is root:orbio-agent 0750; the socket is 0660.
+RuntimeDirectory=orbiopanel
+RuntimeDirectoryMode=0750
+UMask=0077
+
+# Sandbox (Phase 0: no capabilities, no network, read-only system).
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

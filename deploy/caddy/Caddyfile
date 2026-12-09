@@ -1,0 +1,48 @@
+# Edge proxy for the panel. Caddy gets and renews the Let's Encrypt
+# certificate on its own. Set ORBIO_PANEL_DOMAIN (e.g. panel.example.com)
+# in Caddy's environment; it must match ORBIO_PUBLIC_URL in api.env.
+{
+	email {$ORBIO_ACME_EMAIL}
+	servers {
+		# Plain HTTP only redirects; nothing is served over it.
+		protocols h1 h2 h3
+	}
+}
+
+{$ORBIO_PANEL_DOMAIN} {
+	encode zstd gzip
+
+	# The apps set their own security headers (CSP with a nonce, HSTS, ...).
+	# Caddy only removes what reveals the software.
+	header -Server
+	header -X-Powered-By
+
+	request_body {
+		max_size 1MB
+	}
+
+	# The API and job WebSockets. Caddy overwrites X-Forwarded-For with the
+	# real client address (no trusted_proxies), which the API relies on.
+	@api path /api/* /ws/*
+	handle @api {
+		reverse_proxy 127.0.0.1:8081
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	log {
+		output file /var/log/caddy/orbiopanel.log {
+			roll_size 50MiB
+			roll_keep 10
+		}
+		# Never log cookies or tokens.
+		format filter {
+			request>headers>Cookie delete
+			request>headers>X-Csrf-Token delete
+			request>headers>Authorization delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+}
