@@ -1,8 +1,8 @@
-# Orbiopanel — PLAN.md (Phase 0: Foundation)
+# Orbiopanel — PLAN.md
 
-Status: **Phase 0 built; awaiting your review.** What changed from this plan while building it is in §13.
+Status: **Phase 0 built and running (WSL Ubuntu 24.04, 2026-12-09). Phase 1 planned in §14; awaiting your approval before any Phase 1 code.** What changed from the Phase 0 plan while building it is in §13.
 
-This plan covers Phase 0 in detail and sketches later phases only where Phase 0 decisions affect them (tenancy, agent protocol, deployment). Each later phase gets its own plan section before work starts.
+§1–§13 cover Phase 0 and sketch later phases only where Phase 0 decisions affect them (tenancy, agent protocol, deployment). Each later phase gets its own plan section before work starts: Phase 1 is §14.
 
 ---
 
@@ -420,3 +420,192 @@ Everything else was built as planned above.
 | C14 | **Development so far ran on Windows**, with Go 1.27.4 unpacked into a temporary folder, because WSL Ubuntu (D1) is not installed.                                                             | Everything that runs on Windows was run. The Linux-only agent tests, the Go integration tests and the full Playwright suite run first in CI or once WSL is set up.                        |
 
 **Open question for you: Node.js 26.** D14 chose Node 24 LTS for its longer support window. Node 26 has since become LTS (26.14.0) and is now the release with the longest support. CI uses 24.23.0 as approved; I can switch CI and production to 26 if you agree.
+
+---
+
+## 14. Phase 1 plan: core hosting
+
+Scope from the brief: **sites, domains, OpenLiteSpeed, SSL, WordPress + LiteSpeed Cache, PHP versions, databases, file manager, terminal, cron, stats.**
+
+This is the first phase where the root agent changes the server (Linux users, containers, files, web server and certificate config), so most of the design below is about keeping each of those changes narrow, typed and reversible.
+
+### 14.1 Decisions I need from you
+
+Same as §1: reply "approve all", or change any by number.
+
+| #      | Decision                                          | Recommendation                                                                                                                                                                                                                                                                                                                                                                                                                                          | Alternatives                                                                    | Why                                                                                                                                                                                                        |
+| ------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1-D1  | **Unit of isolation**                             | A **hosting account** = one Linux user (`h_<name>`, uid ≥ 20000, home `/srv/orbiopanel/accounts/<name>`) **+ one OpenLiteSpeed container per account** that serves all of that account's sites, on the account's own Docker network                                                                                                                                                                                                                     | One shared host OpenLiteSpeed with suEXEC per user (the CyberPanel model)       | Matches D13 ("Docker only for customer sites") and §11. One customer's compromised PHP cannot read another's files or exhaust the whole server's PHP workers. Costs about 40–80 MB of RAM per account.     |
+| P1-D2  | **Container hardening**                           | Runs as the account's uid (never root inside), `cap-drop ALL`, `no-new-privileges`, read-only root filesystem with only the account home and a tmpfs writable, Docker's default seccomp profile, memory/CPU/PIDs limits, no inter-container traffic, outbound internet allowed (WordPress updates need it)                                                                                                                                              | Outbound blocked by default                                                     | Strong defaults without breaking WordPress.                                                                                                                                                                |
+| P1-D3  | **How the agent drives Docker**                   | The **Docker Engine API over its Unix socket** (official Go SDK), from the agent only. The API and worker never touch Docker.                                                                                                                                                                                                                                                                                                                           | Running the `docker` CLI through `execsafe`                                     | Typed calls, no command-line parsing, and the Docker socket stays root-only.                                                                                                                               |
+| P1-D4  | **TLS and the edge**                              | **Caddy stays the only public listener** (80/443). It terminates TLS and proxies each domain to its account's container on a loopback port. The agent writes Caddy config **per domain** through Caddy's admin API on a Unix socket. Certificates come from **Let's Encrypt** (HTTP-01 / TLS-ALPN, ZeroSSL as fallback). Uploading your own certificate is supported.                                                                                   | Caddy **on-demand TLS** with an "ask" endpoint; OpenLiteSpeed doing its own TLS | Explicit per-domain config means a certificate is only requested for a domain someone added, and every failure shows up on that domain in the panel. On-demand TLS hides issuance until the first visitor. |
+| P1-D5  | **Domain check before SSL**                       | Before asking for a certificate, the worker checks that the domain's A/AAAA records point to this server, and shows the exact records to set if not. Wildcards wait for the DNS manager (Phase 3, DNS-01).                                                                                                                                                                                                                                              | Request blindly and retry                                                       | Avoids burning Let's Encrypt rate limits on domains that cannot validate.                                                                                                                                  |
+| P1-D6  | **PHP versions**                                  | Our own container images, **one per PHP version** (OpenLiteSpeed + lsphp from the LiteSpeed repository), built from Dockerfiles in this repo, pinned by digest and scanned by Trivy in CI. Phase 1 ships **every PHP version that still gets security fixes on the day we build** (checked then; I will not ship an end-of-life version by default). Switching a site's version restarts its container only.                                            | Using a public OpenLiteSpeed image                                              | We control what is inside, the images can be scanned, and PHP extensions are the same on every server.                                                                                                     |
+| P1-D7  | **Customer databases**                            | **MariaDB (current LTS) on the host** from MariaDB's apt repository, separate from the panel's PostgreSQL. Each account gets database names and users prefixed `<account>_`, with grants only on its own databases. Containers reach it on a socket mounted into the container, not over TCP. A minimal phpMyAdmin is **not** included in Phase 1 (see P1-D12).                                                                                         | MariaDB per account container; MySQL 8                                          | WordPress needs MySQL/MariaDB. One shared instance uses far less memory than one per account, and prefix-scoped grants are the standard isolation.                                                         |
+| P1-D8  | **WordPress install**                             | A one-click wizard that runs **WP-CLI inside the account's container** (pinned version, checksum verified), installs WordPress with `core verify-checksums`, then **LiteSpeed Cache** from wordpress.org, and turns on its OpenLiteSpeed integration. Admin password is generated and shown once. Toolkit actions in Phase 1: install, list, update core/plugins/themes, LSCache on/off, purge cache.                                                   | Staging/cloning in Phase 1                                                      | Covers what the brief names. Staging and cloning are larger and fit Phase 3 next to backups.                                                                                                               |
+| P1-D9  | **File manager**                                  | Browse, upload (chunked, size-limited), download, create, rename, move, delete (to a per-account trash, kept 7 days), change permissions, edit text files in **Monaco** (up to 5 MB), zip/unzip with zip-slip and zip-bomb limits. Every path goes through the agent's `pathsafe` (`openat2` `RESOLVE_BENEATH`) and the agent **acts as the account's uid**, never as root, for file I/O.                                                               | Running file operations inside the container                                    | Uses the code Phase 0 already fuzz-tests, and a bug cannot touch files outside the account even if path checks were bypassed, because the operating system enforces the uid.                               |
+| P1-D10 | **Web terminal**                                  | A shell **inside the account's container only**, as the account's uid (xterm.js ↔ WebSocket ↔ API ↔ agent gRPC stream ↔ container exec). Needs step-up re-auth, closes after 15 min idle, and start/stop/duration are audited (keystrokes are not recorded). **No root or host shell in the panel**; admins use SSH for the host.                                                                                                                       | Host shell for admins                                                           | A browser host root shell would make any panel session compromise a full server compromise. Account shells are boxed by the container.                                                                     |
+| P1-D11 | **Cron**                                          | Jobs are stored in the database and run **inside the account's container** by **supercronic** (a cron runner for containers), from a crontab file the agent writes. Schedule is validated server-side; output of the last 20 runs is kept per job; failures can notify.                                                                                                                                                                                 | Host crontab per Linux user                                                     | Cron jobs get exactly the same isolation as the website, and nothing new runs on the host.                                                                                                                 |
+| P1-D12 | **phpMyAdmin**                                    | **Not in Phase 1.** The panel itself covers create/delete database, users, grants, password reset, size, and import/export of `.sql` (export streams through a job). A built-in SQL browser or a sandboxed phpMyAdmin can follow in Phase 3.                                                                                                                                                                                                            | Ship phpMyAdmin now                                                             | phpMyAdmin is a large, frequently attacked surface; it deserves its own hardened setup (own container, panel SSO, no direct login).                                                                        |
+| P1-D13 | **Stats (changes §6's note about node-exporter)** | **No node-exporter or Prometheus.** The agent reads host metrics from `/proc` and per-account usage from each container's cgroup (CPU, RAM, disk I/O, network). The worker stores a sample every minute in PostgreSQL, rolls them up to 5-minute and hourly points, and keeps 7 days / 30 days / 13 months. Per-site requests and bandwidth come from Caddy's JSON access logs. Disk usage per account is measured hourly. Charts use Recharts.         | node-exporter + Prometheus, as §6 suggested                                     | Two fewer services to install, secure and update; everything we need is already in `/proc`, cgroups and Caddy's logs. Prometheus can be added later for people who want Grafana.                           |
+| P1-D14 | **Who can create what**                           | **Admin** creates hosting accounts and assigns them to a user. A **user** manages sites, domains, databases, files, cron and WordPress **in their own accounts**. **Resellers** get the same rights over their users' accounts (the model is already in `authz`; reseller screens are Phase 5). Quotas in Phase 1: per-account limits on sites, databases, CPU, RAM and disk (disk is measured and warned at 90%, enforced from Phase 5 with packages). | Users create their own hosting accounts                                         | Keeps provisioning (which costs server resources) with the admin until packages and billing exist.                                                                                                         |
+| P1-D15 | **Development and CI environment**                | In WSL, the dev agent runs **as root through `sudo`**, confined to `/srv/orbiopanel-dev`, with Caddy, MariaDB and the site containers in Docker. The Phase 0 "agent as your own user" mode (C5) stays for UI-only work. CI's Ubuntu runners have root and Docker, so the same integration tests run there.                                                                                                                                              | A full VM (Multipass/Vagrant) for agent tests                                   | Phase 1 commands need real `useradd`, `chown` and Docker; running them as root inside the WSL distro is the cheapest real environment, and the distro can be reset if something goes wrong.                |
+| P1-D16 | **Delivery: split into 1a and 1b**                | **1a**: accounts, sites, domains, OpenLiteSpeed, PHP, SSL, file manager. **Stop for review.** **1b**: databases, WordPress, terminal, cron, stats. **Stop for review.**                                                                                                                                                                                                                                                                                 | One big Phase 1                                                                 | Each half is usable on its own and keeps reviews a reasonable size. 1a is what everything in 1b depends on.                                                                                                |
+
+Also still open from Phase 0: **Node.js 26** (see the end of §13).
+
+### 14.2 Architecture additions
+
+```
+Browser ─HTTPS─► Caddy :443 ──(per-domain route, TLS)──► 127.0.0.1:<port> ─► ols-<account> container
+                  │                                         (OpenLiteSpeed + lsphp, uid h_<account>,
+                  │                                          /srv/orbiopanel/accounts/<account> mounted,
+                  │                                          MariaDB socket mounted, supercronic)
+                  └─ /api, /ws ─► orbiopanel-api ─► worker ─gRPC─► orbiopanel-agent (root)
+                                                                     ├─ Docker Engine API (unix socket)
+                                                                     ├─ Caddy admin API (unix socket)
+                                                                     ├─ MariaDB (unix socket, admin user)
+                                                                     └─ files as account uid (pathsafe)
+```
+
+- **Every state change is a job.** Creating an account, a site, a certificate, a WordPress install: the API validates, writes the desired state to PostgreSQL, enqueues a job and returns `202 {job_id}`. The worker calls agent RPCs step by step and streams progress through the existing `JobProgress` WebSocket. The UI shows the same live log Phase 0's diagnostics job uses.
+- **Desired state lives in PostgreSQL; the agent holds none.** A `reconcile` job (on demand, at start-up and nightly) compares the database to the server (users, containers, Caddy routes) and repairs drift, so a half-finished job or a reboot does not leave orphans.
+- **Every agent RPC is idempotent** (create-if-missing, delete-if-present), so a retried job step is safe.
+
+### 14.3 Data model additions
+
+```sql
+hosting_accounts
+  id uuid pk, owner_id → users not null, name text unique  -- [a-z][a-z0-9]{2,15}, also the Linux user suffix
+  linux_uid int unique, status text  -- provisioning | active | suspended | deleting | error
+  php_default text, limits jsonb     -- {sites, databases, cpu_millis, memory_mb, disk_mb}
+  container_port int unique          -- loopback port Caddy proxies to
+  created_at, updated_at
+
+sites
+  id uuid pk, account_id → hosting_accounts, primary_domain_id → domains null,
+  doc_root text                       -- relative to the account home, validated by pathsafe rules
+  php_version text, kind text         -- static | php | wordpress
+  status text, created_at, updated_at
+
+domains
+  id uuid pk, site_id → sites, name citext unique   -- IDNA-normalised, validated (validate pkg, fuzzed)
+  is_primary bool, redirect_to_primary bool, www_mode text   -- none | add | redirect
+  dns_check jsonb, dns_checked_at   -- last A/AAAA check result
+  created_at
+
+certificates
+  id uuid pk, domain_id → domains unique, source text   -- acme | uploaded
+  status text   -- pending | issued | failed | expiring | expired
+  not_before, not_after, issuer text, last_error text,
+  uploaded_cert_enc / uploaded_key_enc bytea null, key_version int   -- AES-GCM, like TOTP secrets
+  updated_at
+
+customer_databases
+  id uuid pk, account_id → hosting_accounts, name text unique (prefixed), size_bytes bigint, created_at
+customer_db_users
+  id uuid pk, account_id, name text unique (prefixed), created_at   -- passwords never stored: shown once
+customer_db_grants
+  db_id, db_user_id, privileges text  -- all | read_only
+
+wordpress_installs
+  id uuid pk, site_id → sites unique, path text, version text, lscache_enabled bool,
+  admin_user text, last_scan jsonb, created_at, updated_at
+
+cron_jobs
+  id uuid pk, account_id, schedule text, command text, enabled bool,
+  notify_on_failure bool, created_at, updated_at
+cron_runs
+  id bigint pk, cron_job_id, started_at, finished_at, exit_code int, output text  -- capped 64 KB, last 20 kept
+
+metric_samples        -- partitioned by day; retention by dropping partitions
+  at timestamptz, scope text (host|account|site), scope_id uuid null, metric text, value double
+metric_rollups_5m / metric_rollups_1h  -- same shape plus min/max/avg
+
+terminal_sessions
+  id uuid pk, account_id, user_id, started_at, ended_at, end_reason text, ip inet
+```
+
+All new customer tables carry `owner_id` through `hosting_accounts`, and every handler checks it through `authz.Can`. New authz actions (each with rows in the existing role × action test table): `account.{create,read,update,suspend,delete}`, `site.*`, `domain.*`, `cert.*`, `db.*`, `wp.*`, `file.{read,write}`, `terminal.open`, `cron.*`, `stats.read`.
+
+### 14.4 Agent contract additions
+
+One RPC at a time, each with an integration test and a SECURITY.md entry (§11). Every request carries `RequestMeta`, an account name validated again inside the agent, and only typed fields, never free-form command lines.
+
+| Area      | RPCs                                                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Accounts  | `EnsureAccount` (Linux user, home, permissions, Docker network), `DeleteAccount`, `SetAccountSuspended`                                                                                     |
+| Runtime   | `EnsureAccountContainer` (image for PHP version, limits, mounts), `RestartAccountContainer`, `RemoveAccountContainer`, `WriteVhosts` (OpenLiteSpeed vhost files from a typed list of sites) |
+| Edge      | `UpsertCaddyRoute`, `DeleteCaddyRoute`, `GetCertificateStatus`, `InstallUploadedCertificate`                                                                                                |
+| Files     | `ListDir`, `Stat`, `ReadFile` (stream), `WriteFile` (stream), `Mkdir`, `Rename`, `Trash`, `Restore`, `Chmod`, `Archive`, `Extract`                                                          |
+| Databases | `EnsureDatabase`, `DropDatabase`, `EnsureDbUser`, `DropDbUser`, `SetGrants`, `SetDbUserPassword`, `DatabaseSizes`, `ExportDatabase` (stream), `ImportDatabase` (stream)                     |
+| WordPress | `WpInstall`, `WpUpdate`, `WpList`, `WpLsCache` (typed actions; WP-CLI arguments are built in the agent, never passed through)                                                               |
+| Terminal  | `OpenShell` (bidirectional stream: input, resize, output)                                                                                                                                   |
+| Cron      | `WriteCrontab` (typed list of jobs), `CronRunResults`                                                                                                                                       |
+| Stats     | `HostMetrics`, `AccountMetrics`, `DiskUsage`                                                                                                                                                |
+| Repair    | `Inventory` (users, containers, routes the agent can see, for `reconcile`)                                                                                                                  |
+
+`execsafe` (planned in §4, not yet built) is created in 1a for the few binaries the agent must run on the host (`useradd` and `userdel`; ownership and permissions use syscalls, not binaries): fixed absolute paths, argument arrays, scrubbed environment, timeouts and output caps. The Semgrep rule from Phase 0 already fails CI on `exec.Command` anywhere else.
+
+### 14.5 API additions (base `/api/v1`, same conventions as §6)
+
+- `GET/POST /accounts`, `GET/PATCH/DELETE /accounts/{id}`, `POST /accounts/{id}/suspend|resume`
+- `GET/POST /accounts/{id}/sites`, `GET/PATCH/DELETE /sites/{id}`, `POST /sites/{id}/php` (switch version)
+- `GET/POST /sites/{id}/domains`, `PATCH/DELETE /domains/{id}`, `POST /domains/{id}/dns-check`
+- `GET /domains/{id}/certificate`, `POST /domains/{id}/certificate/issue|renew`, `PUT /domains/{id}/certificate` (upload)
+- `GET /accounts/{id}/files?path=`, `GET /accounts/{id}/files/content?path=`, `PUT` same (edit), `POST /accounts/{id}/files/upload` (chunked), `POST /accounts/{id}/files/ops` (mkdir, rename, move, trash, restore, chmod, zip, unzip)
+- `GET/POST /accounts/{id}/databases`, `DELETE /databases/{id}`, `GET/POST /accounts/{id}/db-users`, `POST /db-users/{id}/password`, `PUT /databases/{id}/grants`, `POST /databases/{id}/export|import`
+- `POST /sites/{id}/wordpress` (install), `GET /sites/{id}/wordpress`, `POST /sites/{id}/wordpress/update|lscache|purge`
+- `GET/POST /accounts/{id}/cron`, `PATCH/DELETE /cron/{id}`, `GET /cron/{id}/runs`
+- `GET /stats/host`, `GET /accounts/{id}/stats`, `GET /sites/{id}/stats` (`?range=1h|24h|7d|30d`)
+- WebSocket `/ws/v1/accounts/{id}/terminal` (step-up required; same Origin and session checks as `/ws/v1/jobs`)
+
+Rate limits: uploads, terminal opens, certificate issuance and WordPress installs get their own buckets.
+
+### 14.6 Front end
+
+Replaces the "Available in Phase 1" empty states for **Sites, WordPress, Databases, Files, Terminal, Cron** and the dashboard charts, using the Phase 0 patterns (`DataTable`, `SideSheetForm`, `Wizard`, `ConfirmDestructive`, `JobProgress`). New: an account switcher in the top bar, a **site detail page** (domains, SSL, PHP, WordPress, stats tabs), the **file manager** (tree + table + Monaco, loaded with `next/dynamic`), the **terminal** (xterm.js, `next/dynamic`), and **Admin → Hosting accounts**. All strings in `en.json` and `hi.json`. Monaco and xterm must work under the strict CSP without `unsafe-eval`; if either needs a CSP change, I will stop and tell you rather than loosen it quietly.
+
+### 14.7 Security additions (SECURITY.md is updated in each step)
+
+| Risk                                   | Control                                                                                                                                                                                                                                       |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One customer attacking another         | Separate uid, container, Docker network and database grants per account; no inter-container traffic; home directories `0710` with Caddy and the container as the only other readers.                                                          |
+| Path traversal / symlink tricks        | `pathsafe` with `openat2` `RESOLVE_BENEATH` and `RESOLVE_NO_MAGICLINKS`, plus file I/O as the account uid, so the kernel refuses anything outside the home even if a check is wrong. Archive extraction limits entries, total size and ratio. |
+| Command injection via names/paths      | Only typed RPC fields; names validated in the API **and** again in the agent; WP-CLI, MariaDB and Caddy are driven with argument arrays or their APIs, never a shell.                                                                         |
+| Container escape                       | Non-root uid, no capabilities, no-new-privileges, read-only rootfs, seccomp default, resource limits, images scanned by Trivy in CI and rebuilt weekly.                                                                                       |
+| Certificate abuse / rate-limit burning | Certificates only for domains in the database, after the DNS check; per-account issuance rate limit.                                                                                                                                          |
+| Terminal misuse                        | Container-only, step-up, idle timeout, audited sessions, one open terminal per user per account.                                                                                                                                              |
+| Secrets                                | Database user passwords and WordPress admin passwords are shown once and never stored. Uploaded private keys are encrypted with the master key, like TOTP secrets.                                                                            |
+| Resource exhaustion                    | Container CPU/RAM/PID limits; upload size limits; job concurrency limits per account.                                                                                                                                                         |
+
+### 14.8 Tests
+
+Each step ships with its tests, as in Phase 0: authz table rows for every new action; fuzzing for domain names, cron schedules, database names and archive entry paths; agent integration tests (as root in CI) for each RPC, including "wrong account cannot reach another account's path" and "container cannot reach another container"; Go integration tests for every API flow against the dev services; Playwright for create account → create site → add domain → (staging ACME against a local Pebble test CA, so CI never calls Let's Encrypt) → file manager edit → WordPress install → terminal → cron; axe scans of every new screen in both themes.
+
+### 14.9 Delivery order
+
+**Phase 1a**
+
+1. `execsafe`; agent `EnsureAccount`/`DeleteAccount`; `hosting_accounts`; reconcile job skeleton; Admin → Hosting accounts screen.
+2. PHP/OpenLiteSpeed image Dockerfiles + CI build and Trivy scan; `EnsureAccountContainer`, `WriteVhosts`.
+3. Sites and domains (API, UI, DNS check).
+4. Caddy routes and certificates (Pebble in dev/CI, Let's Encrypt in production), certificate upload, expiry notifications.
+5. File manager (agent file RPCs, chunked uploads, Monaco).
+6. Tests completed, SECURITY.md and the security checklist. **Stop for your review.**
+
+**Phase 1b**
+
+7. MariaDB setup, database RPCs, Databases screen, import/export jobs.
+8. WordPress wizard and toolkit, LiteSpeed Cache.
+9. Terminal.
+10. Cron with supercronic and run history.
+11. Stats collection, rollups and dashboard/site charts.
+12. Tests completed, SECURITY.md, README and the security checklist. **Stop for your review.**
+
+### 14.10 Commands that will change this machine (each needs your go-ahead when we reach it)
+
+- Install **Caddy** and **MariaDB** for development as Docker containers (bound to 127.0.0.1), added to `deploy/compose.dev.yaml`.
+- Build the PHP/OpenLiteSpeed images locally.
+- Run the dev agent as **root** inside the WSL Ubuntu distro (P1-D15); it creates Linux users and folders only under `/srv/orbiopanel-dev`.
+- Install **sqlc and buf** in WSL (needed from step 1 for code generation).
