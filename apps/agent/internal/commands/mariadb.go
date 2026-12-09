@@ -25,7 +25,9 @@ const (
 // fullNameRe is every database or user name the agent ever puts in SQL:
 // an account name, "_", and a name checked by dbNameRe. Nothing else is
 // spliced into a statement (MariaDB takes no placeholders for names).
-var fullNameRe = regexp.MustCompile(`^[a-z][a-z0-9]{2,15}_[a-z0-9][a-z0-9_]{0,31}$`)
+// The part after the prefix may start with "_" only for the agent's own
+// import user; customer names never do (dbNameRe).
+var fullNameRe = regexp.MustCompile(`^[a-z][a-z0-9]{2,15}_[a-z0-9_][a-z0-9_]{0,31}$`)
 
 // prefixRe is an account prefix, "<account>_".
 var prefixRe = regexp.MustCompile(`^[a-z][a-z0-9]{2,15}_$`)
@@ -242,4 +244,40 @@ func (m *MariaDB) users(ctx context.Context, prefix string) ([]string, error) {
 		out = append(out, u)
 	}
 	return out, rows.Err()
+}
+
+// prepareImportUser creates the account's import user if needed, gives it
+// password, unlocks it and grants it ALL on database.
+func (m *MariaDB) prepareImportUser(ctx context.Context, user, password, database string) error {
+	a, err := account(user)
+	if err != nil {
+		return err
+	}
+	d, err := grantDB(database)
+	if err != nil {
+		return err
+	}
+	if !passwordRe.MatchString(password) {
+		return errors.New("unexpected password alphabet")
+	}
+	for _, q := range []string{
+		fmt.Sprintf("CREATE USER IF NOT EXISTS %s IDENTIFIED BY '%s' WITH MAX_USER_CONNECTIONS 2 ACCOUNT LOCK", a, password),
+		fmt.Sprintf("ALTER USER %s IDENTIFIED BY '%s' ACCOUNT UNLOCK", a, password),
+		"GRANT ALL PRIVILEGES ON " + d + ".* TO " + a,
+	} {
+		if _, err := m.db.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// lockUser stops user from signing in. Objects it defined keep working.
+func (m *MariaDB) lockUser(ctx context.Context, user string) error {
+	a, err := account(user)
+	if err != nil {
+		return err
+	}
+	_, err = m.db.ExecContext(ctx, "ALTER USER "+a+" ACCOUNT LOCK")
+	return err
 }

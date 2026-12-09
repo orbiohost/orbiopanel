@@ -142,9 +142,11 @@ func TestLinuxRuntimeServesSites(t *testing.T) {
 	put("sites/static/secret.php", "<?php // SOURCE-MUST-NOT-LEAK")
 	put("sites/php/public/ip.php", `<?php echo $_SERVER["REMOTE_ADDR"];`)
 	if s.db != nil {
-		t.Cleanup(func() {
+		purge := func() {
 			_, _ = s.PurgeDatabases(context.Background(), &agentv1.PurgeDatabasesRequest{Meta: meta(), Account: account})
-		})
+		}
+		purge() // what an interrupted run left behind
+		t.Cleanup(purge)
 		_, err := s.CreateDatabase(ctx, &agentv1.CreateDatabaseRequest{Meta: meta(), Account: account, Name: "app"})
 		must(t, err)
 		u, err := s.CreateDbUser(ctx, &agentv1.CreateDbUserRequest{Meta: meta(), Account: account, Name: "app"})

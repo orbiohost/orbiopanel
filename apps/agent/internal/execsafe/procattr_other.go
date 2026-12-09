@@ -4,4 +4,9 @@ package execsafe
 
 import "os/exec"
 
-func setProcAttrs(*exec.Cmd) {}
+func setProcAttrs(_ *exec.Cmd, uid, _ uint32) error {
+	if uid != 0 {
+		return ErrBadStream // switching users needs Linux
+	}
+	return nil
+}

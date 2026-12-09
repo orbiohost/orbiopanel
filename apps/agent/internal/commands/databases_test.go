@@ -101,6 +101,18 @@ func (f *fakeDB) users(_ context.Context, prefix string) ([]string, error) {
 	return out, nil
 }
 
+func (f *fakeDB) prepareImportUser(_ context.Context, user, password, database string) error {
+	f.calls = append(f.calls, "import user "+user+" on "+database)
+	f.pw[user] = password
+	f.access[[2]string{user, database}] = agentv1.DbAccess_DB_ACCESS_ALL
+	return nil
+}
+
+func (f *fakeDB) lockUser(_ context.Context, user string) error {
+	f.calls = append(f.calls, "lock "+user)
+	return nil
+}
+
 // newDBService has account "shop" (uid 20010) on the host and a fake MariaDB.
 func newDBService(t *testing.T) (*Service, *fakeDB) {
 	t.Helper()

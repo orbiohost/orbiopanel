@@ -115,3 +115,40 @@ func TestLogSafe(t *testing.T) {
 		t.Fatal("logSafe did not cap length")
 	}
 }
+
+func TestRunStreamChecksOptions(t *testing.T) {
+	cases := []Stream{
+		{Env: []string{"PATH=/tmp"}},
+		{Env: []string{"MYSQL_PWD=short"}},
+		{Env: []string{"MYSQL_PWD"}},
+		{Env: []string{"LD_PRELOAD=/tmp/x.so"}},
+		{UID: 1000},
+		{GID: 1000},
+	}
+	for i, st := range cases {
+		if _, err := RunStream(context.Background(), UserAdd, nil, Options{}, st); !errors.Is(err, ErrBadStream) {
+			t.Errorf("case %d: err = %v, want ErrBadStream", i, err)
+		}
+	}
+}
+
+func TestRunStreamPipesAndEnv(t *testing.T) {
+	const catBin Binary = "/usr/bin/cat"
+	allowForTest(t, catBin)
+	var out strings.Builder
+	if _, err := RunStream(context.Background(), catBin, nil, Options{}, Stream{Stdin: strings.NewReader("hello"), Stdout: &out}); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "hello" {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	const envBin Binary = "/usr/bin/env"
+	allowForTest(t, envBin)
+	out.Reset()
+	if _, err := RunStream(context.Background(), envBin, nil, Options{}, Stream{Stdout: &out, Env: []string{"MYSQL_PWD=ABCDEFGHIJKLMNOPQRSTUVWXYZ"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "MYSQL_PWD=ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+		t.Fatalf("env = %q", out.String())
+	}
+}

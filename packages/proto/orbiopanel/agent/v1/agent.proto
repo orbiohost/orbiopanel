@@ -121,7 +121,8 @@ service AgentService {
   // read-only) with a random password the agent generates and returns
   // once; it is never stored. Errors are stable codes:
   // "databases_unavailable", "invalid_db_name", "invalid_db_access", "db_exists",
-  // "db_not_found", "db_user_exists", "db_user_not_found".
+  // "db_not_found", "db_user_exists", "db_user_not_found", "invalid_dump_path",
+  // "db_export_failed", "db_busy".
 
   // Creates an empty database (utf8mb4).
   rpc CreateDatabase(CreateDatabaseRequest) returns (CreateDatabaseResponse);
@@ -138,6 +139,15 @@ service AgentService {
   rpc ListDatabases(ListDatabasesRequest) returns (ListDatabasesResponse);
   // Drops every database and user of the account (account deletion).
   rpc PurgeDatabases(PurgeDatabasesRequest) returns (PurgeDatabasesResponse);
+  // Writes a dump of a database (mariadb-dump, run as root) to a new file
+  // in the account's home, as the account's user. dest ends in .sql or
+  // .sql.gz (gzip); missing parent folders are created.
+  rpc ExportDatabase(ExportDatabaseRequest) returns (ExportDatabaseResponse);
+  // Runs a .sql or .sql.gz file from the account's home against a database.
+  // The mariadb client runs as the account's Linux user, signed in as the
+  // account's import user, which may only use that database; DEFINER
+  // clauses are removed. SQL errors are a result (ok false), not a failure.
+  rpc ImportDatabase(ImportDatabaseRequest) returns (ImportDatabaseResponse);
 }
 
 enum FileKind {
@@ -654,4 +664,30 @@ message PurgeDatabasesRequest {
 message PurgeDatabasesResponse {
   uint32 databases_dropped = 1;
   uint32 users_dropped = 2;
+}
+
+message ExportDatabaseRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+  string dest = 4;
+}
+
+message ExportDatabaseResponse {
+  FileEntry info = 1;
+}
+
+message ImportDatabaseRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+  string path = 4;
+}
+
+message ImportDatabaseResponse {
+  bool ok = 1;
+  // When not ok: MariaDB's message about the file, one line, at most 300 bytes.
+  string error = 2;
+  // Bytes of SQL read (after decompressing).
+  uint64 bytes_read = 3;
 }

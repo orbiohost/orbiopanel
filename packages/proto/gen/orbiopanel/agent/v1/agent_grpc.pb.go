@@ -55,6 +55,8 @@ const (
 	AgentService_SetDbAccess_FullMethodName          = "/orbiopanel.agent.v1.AgentService/SetDbAccess"
 	AgentService_ListDatabases_FullMethodName        = "/orbiopanel.agent.v1.AgentService/ListDatabases"
 	AgentService_PurgeDatabases_FullMethodName       = "/orbiopanel.agent.v1.AgentService/PurgeDatabases"
+	AgentService_ExportDatabase_FullMethodName       = "/orbiopanel.agent.v1.AgentService/ExportDatabase"
+	AgentService_ImportDatabase_FullMethodName       = "/orbiopanel.agent.v1.AgentService/ImportDatabase"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -145,6 +147,15 @@ type AgentServiceClient interface {
 	ListDatabases(ctx context.Context, in *ListDatabasesRequest, opts ...grpc.CallOption) (*ListDatabasesResponse, error)
 	// Drops every database and user of the account (account deletion).
 	PurgeDatabases(ctx context.Context, in *PurgeDatabasesRequest, opts ...grpc.CallOption) (*PurgeDatabasesResponse, error)
+	// Writes a dump of a database (mariadb-dump, run as root) to a new file
+	// in the account's home, as the account's user. dest ends in .sql or
+	// .sql.gz (gzip); missing parent folders are created.
+	ExportDatabase(ctx context.Context, in *ExportDatabaseRequest, opts ...grpc.CallOption) (*ExportDatabaseResponse, error)
+	// Runs a .sql or .sql.gz file from the account's home against a database.
+	// The mariadb client runs as the account's Linux user, signed in as the
+	// account's import user, which may only use that database; DEFINER
+	// clauses are removed. SQL errors are a result (ok false), not a failure.
+	ImportDatabase(ctx context.Context, in *ImportDatabaseRequest, opts ...grpc.CallOption) (*ImportDatabaseResponse, error)
 }
 
 type agentServiceClient struct {
@@ -484,6 +495,26 @@ func (c *agentServiceClient) PurgeDatabases(ctx context.Context, in *PurgeDataba
 	return out, nil
 }
 
+func (c *agentServiceClient) ExportDatabase(ctx context.Context, in *ExportDatabaseRequest, opts ...grpc.CallOption) (*ExportDatabaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExportDatabaseResponse)
+	err := c.cc.Invoke(ctx, AgentService_ExportDatabase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportDatabase(ctx context.Context, in *ImportDatabaseRequest, opts ...grpc.CallOption) (*ImportDatabaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportDatabaseResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImportDatabase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -572,6 +603,15 @@ type AgentServiceServer interface {
 	ListDatabases(context.Context, *ListDatabasesRequest) (*ListDatabasesResponse, error)
 	// Drops every database and user of the account (account deletion).
 	PurgeDatabases(context.Context, *PurgeDatabasesRequest) (*PurgeDatabasesResponse, error)
+	// Writes a dump of a database (mariadb-dump, run as root) to a new file
+	// in the account's home, as the account's user. dest ends in .sql or
+	// .sql.gz (gzip); missing parent folders are created.
+	ExportDatabase(context.Context, *ExportDatabaseRequest) (*ExportDatabaseResponse, error)
+	// Runs a .sql or .sql.gz file from the account's home against a database.
+	// The mariadb client runs as the account's Linux user, signed in as the
+	// account's import user, which may only use that database; DEFINER
+	// clauses are removed. SQL errors are a result (ok false), not a failure.
+	ImportDatabase(context.Context, *ImportDatabaseRequest) (*ImportDatabaseResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -677,6 +717,12 @@ func (UnimplementedAgentServiceServer) ListDatabases(context.Context, *ListDatab
 }
 func (UnimplementedAgentServiceServer) PurgeDatabases(context.Context, *PurgeDatabasesRequest) (*PurgeDatabasesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PurgeDatabases not implemented")
+}
+func (UnimplementedAgentServiceServer) ExportDatabase(context.Context, *ExportDatabaseRequest) (*ExportDatabaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ExportDatabase not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportDatabase(context.Context, *ImportDatabaseRequest) (*ImportDatabaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportDatabase not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -1268,6 +1314,42 @@ func _AgentService_PurgeDatabases_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_ExportDatabase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExportDatabaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ExportDatabase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ExportDatabase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ExportDatabase(ctx, req.(*ExportDatabaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportDatabase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportDatabaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportDatabase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportDatabase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportDatabase(ctx, req.(*ImportDatabaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1398,6 +1480,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PurgeDatabases",
 			Handler:    _AgentService_PurgeDatabases_Handler,
+		},
+		{
+			MethodName: "ExportDatabase",
+			Handler:    _AgentService_ExportDatabase_Handler,
+		},
+		{
+			MethodName: "ImportDatabase",
+			Handler:    _AgentService_ImportDatabase_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

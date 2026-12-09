@@ -63,6 +63,9 @@ type dbOps interface {
 	databases(ctx context.Context, prefix string) (map[string]uint64, error)
 	// users lists every user starting with prefix.
 	users(ctx context.Context, prefix string) ([]string, error)
+	// prepareImportUser creates or updates the import user for one import.
+	prepareImportUser(ctx context.Context, user, password, database string) error
+	lockUser(ctx context.Context, user string) error
 }
 
 // dbAccount checks the account (as the other commands do, including its
@@ -254,7 +257,9 @@ func (s *Service) ListDatabases(ctx context.Context, req *agentv1.ListDatabasesR
 	}
 	sort.Slice(res.Databases, func(i, j int) bool { return res.Databases[i].GetName() < res.Databases[j].GetName() })
 	for _, u := range users {
-		res.Users = append(res.Users, strings.TrimPrefix(u, prefix))
+		if short := strings.TrimPrefix(u, prefix); !strings.HasPrefix(short, "_") { // the import user is the agent's
+			res.Users = append(res.Users, short)
+		}
 	}
 	sort.Strings(res.Users)
 	return res, nil
