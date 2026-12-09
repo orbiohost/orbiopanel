@@ -27,3 +27,6 @@ func (otherHost) writeRuntime(string, string, uint32, map[string][]byte) error {
 	return errUnsupported
 }
 func (otherHost) removeRuntime(string, string) (bool, error) { return false, errUnsupported }
+func (otherHost) ensureDocRoots(string, string, uint32, uint32, []string) error {
+	return errUnsupported
+}

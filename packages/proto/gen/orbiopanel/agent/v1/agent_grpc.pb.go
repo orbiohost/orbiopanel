@@ -54,7 +54,10 @@ type AgentServiceClient interface {
 	// makes the container match it: the agent's configured image, the given
 	// limits and loopback port, running (or stopped when suspended). A change
 	// to the config or the container spec recreates the container. Idempotent.
-	// The account's Linux user must exist (EnsureAccount first).
+	// The account's Linux user must exist (EnsureAccount first). Missing
+	// document roots are created inside the home as the account's user (with
+	// a starter index.html); a symlink or file in the way fails the call with
+	// "doc_root_blocked" and nothing else is changed.
 	EnsureAccountRuntime(ctx context.Context, in *EnsureAccountRuntimeRequest, opts ...grpc.CallOption) (*EnsureAccountRuntimeResponse, error)
 	// Removes the container, its network and its config. Succeeds if they are
 	// already gone. Leaves the account's home untouched.
@@ -161,7 +164,10 @@ type AgentServiceServer interface {
 	// makes the container match it: the agent's configured image, the given
 	// limits and loopback port, running (or stopped when suspended). A change
 	// to the config or the container spec recreates the container. Idempotent.
-	// The account's Linux user must exist (EnsureAccount first).
+	// The account's Linux user must exist (EnsureAccount first). Missing
+	// document roots are created inside the home as the account's user (with
+	// a starter index.html); a symlink or file in the way fails the call with
+	// "doc_root_blocked" and nothing else is changed.
 	EnsureAccountRuntime(context.Context, *EnsureAccountRuntimeRequest) (*EnsureAccountRuntimeResponse, error)
 	// Removes the container, its network and its config. Succeeds if they are
 	// already gone. Leaves the account's home untouched.

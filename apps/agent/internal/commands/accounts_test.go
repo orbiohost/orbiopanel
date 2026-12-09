@@ -27,6 +27,9 @@ type fakeHost struct {
 	runErr error
 	// runtime holds what writeRuntime was given, per account.
 	runtime map[string]map[string][]byte
+	// docRoots holds what ensureDocRoots was given, per account.
+	docRoots   map[string][]string
+	docRootErr error
 }
 
 func (f *fakeHost) isRoot() bool { return f.root }
@@ -36,6 +39,17 @@ func (f *fakeHost) writeRuntime(_, name string, _ uint32, files map[string][]byt
 		f.runtime = map[string]map[string][]byte{}
 	}
 	f.runtime[name] = files
+	return nil
+}
+
+func (f *fakeHost) ensureDocRoots(_, name string, _, _ uint32, roots []string) error {
+	if f.docRootErr != nil {
+		return f.docRootErr
+	}
+	if f.docRoots == nil {
+		f.docRoots = map[string][]string{}
+	}
+	f.docRoots[name] = slices.Clone(roots)
 	return nil
 }
 

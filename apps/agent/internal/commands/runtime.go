@@ -472,6 +472,23 @@ func (s *Service) EnsureAccountRuntime(ctx context.Context, req *agentv1.EnsureA
 	}
 	lim := resolveLimits(req.GetLimits())
 
+	// Every site needs its document root; create the missing ones as the
+	// account's user before the web server is pointed at them.
+	var roots []string
+	for _, v := range vhosts {
+		if !slices.Contains(roots, v.DocRoot) {
+			roots = append(roots, v.DocRoot)
+		}
+	}
+	if len(roots) > 0 {
+		if err := s.host.ensureDocRoots(s.Accounts.Root, name, e.UID, e.GID, roots); err != nil {
+			if errors.Is(err, errDocRootBlocked) || errors.Is(err, errRootUnsafe) {
+				return nil, err
+			}
+			return nil, status.Error(codes.Internal, "create document roots")
+		}
+	}
+
 	files := renderRuntimeFiles(e.UID, e.GID, vhosts, lim)
 	if err := s.host.writeRuntime(s.Runtime.Root, name, e.GID, files); err != nil {
 		if errors.Is(err, errRootUnsafe) {

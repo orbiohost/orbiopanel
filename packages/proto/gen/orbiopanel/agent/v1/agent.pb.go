@@ -149,8 +149,8 @@ type Vhost struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The panel's site id (UUID); names the vhost in the config.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Host names, lower-case ASCII (IDNs in punycode), no wildcards. The first
-	// is the primary name. At most 100.
+	// Host names, lower-case ASCII (IDNs in punycode), no wildcards. At most
+	// 100. Order does not matter to the web server.
 	Domains []string `protobuf:"bytes,2,rep,name=domains,proto3" json:"domains,omitempty"`
 	// Document root relative to the account home, e.g. "sites/example.com/public".
 	// Plain path segments of [A-Za-z0-9._-] only; no "..", no leading "/".

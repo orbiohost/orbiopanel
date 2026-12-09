@@ -257,6 +257,27 @@ func TestStaticVhostRefusesPHPSource(t *testing.T) {
 	}
 }
 
+func TestEnsureAccountRuntimeCreatesDocRoots(t *testing.T) {
+	s, h, _ := newRuntimeService(t)
+	if _, err := s.EnsureAccountRuntime(context.Background(), ensureReq(
+		&agentv1.Vhost{Id: siteA, Domains: []string{"a.example.com"}, DocRoot: "sites/a/public", PhpVersion: "8.4"},
+		&agentv1.Vhost{Id: siteB, Domains: []string{"b.example.com"}, DocRoot: "sites/a/public"},
+	)); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.docRoots["shop"]; !slices.Equal(got, []string{"sites/a/public"}) {
+		t.Fatalf("doc roots = %v, want one shared root", got)
+	}
+	// No sites: nothing to create.
+	h.docRoots = nil
+	if _, err := s.EnsureAccountRuntime(context.Background(), ensureReq()); err != nil {
+		t.Fatal(err)
+	}
+	if h.docRoots != nil {
+		t.Fatalf("doc roots created for an account without sites: %v", h.docRoots)
+	}
+}
+
 func TestEnsureAccountRuntimeRefuses(t *testing.T) {
 	good := func() *agentv1.Vhost {
 		return &agentv1.Vhost{Id: siteA, Domains: []string{"a.example.com"}, DocRoot: "sites/a", PhpVersion: "8.4"}
@@ -298,6 +319,9 @@ func TestEnsureAccountRuntimeRefuses(t *testing.T) {
 		"bad site id": {func(_ *Service, _ *fakeHost, _ *fakeDocker, r *agentv1.EnsureAccountRuntimeRequest) {
 			r.Vhosts[0].Id = "../x"
 		}, codes.InvalidArgument, "invalid_runtime_request"},
+		"doc root blocked by a symlink": {func(_ *Service, h *fakeHost, _ *fakeDocker, _ *agentv1.EnsureAccountRuntimeRequest) {
+			h.docRootErr = errDocRootBlocked
+		}, codes.FailedPrecondition, "doc_root_blocked"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -405,7 +429,9 @@ func FuzzRuntimeInputs(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		bad := func(r rune) bool { return r <= ' ' || r == '}' || r == '{' || r == '$' || r == ',' || r == '"' || r > '~' }
+		bad := func(r rune) bool {
+			return r <= ' ' || r == '}' || r == '{' || r == '$' || r == ',' || r == '"' || r > '~'
+		}
 		if ValidHostname(s) && strings.ContainsFunc(s, bad) {
 			t.Fatalf("hostname %q accepted", s)
 		}

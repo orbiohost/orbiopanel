@@ -47,6 +47,7 @@ var (
 	errMissing        = status.Error(codes.NotFound, "account_missing")
 	errBusy           = status.Error(codes.FailedPrecondition, "account_busy")
 	errRootUnsafe     = status.Error(codes.FailedPrecondition, "accounts_root_unsafe")
+	errDocRootBlocked = status.Error(codes.FailedPrecondition, "doc_root_blocked")
 )
 
 // hostOps is everything account commands do to the host besides reading
@@ -65,6 +66,12 @@ type hostOps interface {
 	writeRuntime(root, name string, gid uint32, files map[string][]byte) error
 	// removeRuntime deletes root/name; false if it did not exist.
 	removeRuntime(root, name string) (bool, error)
+	// ensureDocRoots creates each missing directory of every relative path
+	// under the home root/name, owned by uid:gid (0755), and puts a starter
+	// index.html into each document root it had to create. Existing folders
+	// and files are left alone. Returns errDocRootBlocked when a path runs
+	// into a file or a symlink.
+	ensureDocRoots(root, name string, uid, gid uint32, docRoots []string) error
 }
 
 func (s *Service) checkRef(ref *agentv1.AccountRef) (name string, uid uint32, err error) {
