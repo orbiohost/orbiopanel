@@ -49,6 +49,7 @@ for (const theme of ["light", "dark"] as const) {
       "/settings/login-history",
       "/settings/hosting-accounts",
       "/sites",
+      "/files",
     ]) {
       await page.goto(path)
       await expect(page.locator("html")).toHaveClass(themeClass)

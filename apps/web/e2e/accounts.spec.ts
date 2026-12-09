@@ -15,6 +15,8 @@ test("admin creates, suspends, resumes and deletes a hosting account", async ({ 
   await page.getByTestId("new-account").click()
   await page.getByLabel("Account name").fill(name)
   await page.getByRole("button", { name: "Create account" }).click()
+  // Search, so accounts left by earlier runs cannot push the row off page one.
+  await page.getByRole("searchbox").fill(name)
   const row = page.getByRole("row", { name: new RegExp(`\\b${name}\\b`) })
   await expect(row.getByText("Active", { exact: true })).toBeVisible({ timeout: 30_000 })
   await expect(row).toContainText(`h_${name}`)

@@ -8,6 +8,7 @@ import { TLSSocket } from "node:tls"
 
 import type { Page } from "@playwright/test"
 
+import { createAccount, deleteAccount } from "./support/accounts"
 import { expect, signIn, test } from "./support/fixtures"
 
 // Runs against the real root agent, Docker and Caddy: the site is served by
@@ -164,36 +165,6 @@ async function untilJobDone(page: Page, method: string, path: RegExp, action: ()
     "succeeded",
     { timeout: 90_000 },
   )
-}
-
-async function createAccount(page: Page, name: string) {
-  await page.goto("/settings/hosting-accounts")
-  await page.getByTestId("new-account").click()
-  await page.getByLabel("Account name").fill(name)
-  await page.getByRole("button", { name: "Create account" }).click()
-  const row = page.getByRole("row", { name: new RegExp(`\\b${name}\\b`) })
-  await expect(row.getByText("Active", { exact: true })).toBeVisible({ timeout: 60_000 })
-}
-
-async function deleteAccount(page: Page, name: string, password: string) {
-  await page.goto("/settings/hosting-accounts")
-  const row = page.getByRole("row", { name: new RegExp(`\\b${name}\\b`) })
-  await row.getByRole("button", { name: `Actions for ${name}` }).click()
-  await page.getByRole("menuitem", { name: "Delete" }).click()
-  const confirm = page.getByRole("alertdialog")
-  await confirm.getByRole("textbox").fill(name)
-  await confirm.getByRole("button", { name: "Delete" }).click()
-  const reauth = page.getByRole("dialog", { name: "Confirm it's you" })
-  if (
-    await reauth.waitFor({ state: "visible", timeout: 3_000 }).then(
-      () => true,
-      () => false,
-    )
-  ) {
-    await reauth.getByLabel("Password", { exact: true }).fill(password)
-    await reauth.getByRole("button", { name: "Confirm" }).click()
-  }
-  await expect(row).toHaveCount(0, { timeout: 60_000 })
 }
 
 test("a site is created, served, changed and deleted", async ({ page, user }) => {
