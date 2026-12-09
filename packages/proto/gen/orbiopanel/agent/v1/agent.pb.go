@@ -81,6 +81,526 @@ func (x *RequestMeta) GetActorUserId() string {
 	return ""
 }
 
+// An account the request refers to. Both fields are checked by the agent:
+// name must match ^[a-z][a-z0-9]{2,15}$ and uid must be inside the agent's
+// account uid range.
+type AccountRef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Uid           uint32                 `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountRef) Reset() {
+	*x = AccountRef{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountRef) ProtoMessage() {}
+
+func (x *AccountRef) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountRef.ProtoReflect.Descriptor instead.
+func (*AccountRef) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *AccountRef) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AccountRef) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+type EnsureAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account       *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnsureAccountRequest) Reset() {
+	*x = EnsureAccountRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnsureAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnsureAccountRequest) ProtoMessage() {}
+
+func (x *EnsureAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnsureAccountRequest.ProtoReflect.Descriptor instead.
+func (*EnsureAccountRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *EnsureAccountRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *EnsureAccountRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+type EnsureAccountResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True if the Linux user was created by this call.
+	Created bool `protobuf:"varint,1,opt,name=created,proto3" json:"created,omitempty"`
+	// Absolute home directory path.
+	Home          string `protobuf:"bytes,2,opt,name=home,proto3" json:"home,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnsureAccountResponse) Reset() {
+	*x = EnsureAccountResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnsureAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnsureAccountResponse) ProtoMessage() {}
+
+func (x *EnsureAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnsureAccountResponse.ProtoReflect.Descriptor instead.
+func (*EnsureAccountResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *EnsureAccountResponse) GetCreated() bool {
+	if x != nil {
+		return x.Created
+	}
+	return false
+}
+
+func (x *EnsureAccountResponse) GetHome() string {
+	if x != nil {
+		return x.Home
+	}
+	return ""
+}
+
+type DeleteAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account       *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAccountRequest) Reset() {
+	*x = DeleteAccountRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAccountRequest) ProtoMessage() {}
+
+func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
+func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DeleteAccountRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *DeleteAccountRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+type DeleteAccountResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True if anything was removed by this call.
+	Removed       bool `protobuf:"varint,1,opt,name=removed,proto3" json:"removed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteAccountResponse) Reset() {
+	*x = DeleteAccountResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteAccountResponse) ProtoMessage() {}
+
+func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
+func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *DeleteAccountResponse) GetRemoved() bool {
+	if x != nil {
+		return x.Removed
+	}
+	return false
+}
+
+type SetAccountSuspendedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account       *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Suspended     bool                   `protobuf:"varint,3,opt,name=suspended,proto3" json:"suspended,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAccountSuspendedRequest) Reset() {
+	*x = SetAccountSuspendedRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAccountSuspendedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAccountSuspendedRequest) ProtoMessage() {}
+
+func (x *SetAccountSuspendedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAccountSuspendedRequest.ProtoReflect.Descriptor instead.
+func (*SetAccountSuspendedRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SetAccountSuspendedRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *SetAccountSuspendedRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *SetAccountSuspendedRequest) GetSuspended() bool {
+	if x != nil {
+		return x.Suspended
+	}
+	return false
+}
+
+type SetAccountSuspendedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAccountSuspendedResponse) Reset() {
+	*x = SetAccountSuspendedResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAccountSuspendedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAccountSuspendedResponse) ProtoMessage() {}
+
+func (x *SetAccountSuspendedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAccountSuspendedResponse.ProtoReflect.Descriptor instead.
+func (*SetAccountSuspendedResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+}
+
+type ListAccountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAccountsRequest) Reset() {
+	*x = ListAccountsRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAccountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAccountsRequest) ProtoMessage() {}
+
+func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAccountsRequest.ProtoReflect.Descriptor instead.
+func (*ListAccountsRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListAccountsRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+type ListAccountsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Accounts      []*AccountState        `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAccountsResponse) Reset() {
+	*x = ListAccountsResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAccountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAccountsResponse) ProtoMessage() {}
+
+func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAccountsResponse.ProtoReflect.Descriptor instead.
+func (*ListAccountsResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListAccountsResponse) GetAccounts() []*AccountState {
+	if x != nil {
+		return x.Accounts
+	}
+	return nil
+}
+
+// What the agent found on the server for one account name.
+type AccountState struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// 0 when there is no Linux user for this name.
+	Uid           uint32 `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	UserExists    bool   `protobuf:"varint,3,opt,name=user_exists,json=userExists,proto3" json:"user_exists,omitempty"`
+	HomeExists    bool   `protobuf:"varint,4,opt,name=home_exists,json=homeExists,proto3" json:"home_exists,omitempty"`
+	Locked        bool   `protobuf:"varint,5,opt,name=locked,proto3" json:"locked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountState) Reset() {
+	*x = AccountState{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountState) ProtoMessage() {}
+
+func (x *AccountState) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountState.ProtoReflect.Descriptor instead.
+func (*AccountState) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *AccountState) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AccountState) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *AccountState) GetUserExists() bool {
+	if x != nil {
+		return x.UserExists
+	}
+	return false
+}
+
+func (x *AccountState) GetHomeExists() bool {
+	if x != nil {
+		return x.HomeExists
+	}
+	return false
+}
+
+func (x *AccountState) GetLocked() bool {
+	if x != nil {
+		return x.Locked
+	}
+	return false
+}
+
 type SystemInfoRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
@@ -90,7 +610,7 @@ type SystemInfoRequest struct {
 
 func (x *SystemInfoRequest) Reset() {
 	*x = SystemInfoRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[1]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -102,7 +622,7 @@ func (x *SystemInfoRequest) String() string {
 func (*SystemInfoRequest) ProtoMessage() {}
 
 func (x *SystemInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[1]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -115,7 +635,7 @@ func (x *SystemInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemInfoRequest.ProtoReflect.Descriptor instead.
 func (*SystemInfoRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{1}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SystemInfoRequest) GetMeta() *RequestMeta {
@@ -147,7 +667,7 @@ type SystemInfoResponse struct {
 
 func (x *SystemInfoResponse) Reset() {
 	*x = SystemInfoResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[2]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -159,7 +679,7 @@ func (x *SystemInfoResponse) String() string {
 func (*SystemInfoResponse) ProtoMessage() {}
 
 func (x *SystemInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[2]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -172,7 +692,7 @@ func (x *SystemInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemInfoResponse.ProtoReflect.Descriptor instead.
 func (*SystemInfoResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{2}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SystemInfoResponse) GetHostname() string {
@@ -274,7 +794,39 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\vRequestMeta\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\"\n" +
-	"\ractor_user_id\x18\x02 \x01(\tR\vactorUserId\"I\n" +
+	"\ractor_user_id\x18\x02 \x01(\tR\vactorUserId\"2\n" +
+	"\n" +
+	"AccountRef\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\"\x87\x01\n" +
+	"\x14EnsureAccountRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\"E\n" +
+	"\x15EnsureAccountResponse\x12\x18\n" +
+	"\acreated\x18\x01 \x01(\bR\acreated\x12\x12\n" +
+	"\x04home\x18\x02 \x01(\tR\x04home\"\x87\x01\n" +
+	"\x14DeleteAccountRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\"1\n" +
+	"\x15DeleteAccountResponse\x12\x18\n" +
+	"\aremoved\x18\x01 \x01(\bR\aremoved\"\xab\x01\n" +
+	"\x1aSetAccountSuspendedRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x1c\n" +
+	"\tsuspended\x18\x03 \x01(\bR\tsuspended\"\x1d\n" +
+	"\x1bSetAccountSuspendedResponse\"K\n" +
+	"\x13ListAccountsRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\"U\n" +
+	"\x14ListAccountsResponse\x12=\n" +
+	"\baccounts\x18\x01 \x03(\v2!.orbiopanel.agent.v1.AccountStateR\baccounts\"\x8e\x01\n" +
+	"\fAccountState\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x1f\n" +
+	"\vuser_exists\x18\x03 \x01(\bR\n" +
+	"userExists\x12\x1f\n" +
+	"\vhome_exists\x18\x04 \x01(\bR\n" +
+	"homeExists\x12\x16\n" +
+	"\x06locked\x18\x05 \x01(\bR\x06locked\"I\n" +
 	"\x11SystemInfoRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\"\xdf\x03\n" +
 	"\x12SystemInfoResponse\x12\x1a\n" +
@@ -292,10 +844,14 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x06load15\x18\v \x01(\x01R\x06load15\x12#\n" +
 	"\ragent_version\x18\f \x01(\tR\fagentVersion\x12;\n" +
 	"\vserver_time\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"serverTime2m\n" +
+	"serverTime2\x9c\x04\n" +
 	"\fAgentService\x12]\n" +
 	"\n" +
-	"SystemInfo\x12&.orbiopanel.agent.v1.SystemInfoRequest\x1a'.orbiopanel.agent.v1.SystemInfoResponseBQZOgithub.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1;agentv1b\x06proto3"
+	"SystemInfo\x12&.orbiopanel.agent.v1.SystemInfoRequest\x1a'.orbiopanel.agent.v1.SystemInfoResponse\x12f\n" +
+	"\rEnsureAccount\x12).orbiopanel.agent.v1.EnsureAccountRequest\x1a*.orbiopanel.agent.v1.EnsureAccountResponse\x12f\n" +
+	"\rDeleteAccount\x12).orbiopanel.agent.v1.DeleteAccountRequest\x1a*.orbiopanel.agent.v1.DeleteAccountResponse\x12x\n" +
+	"\x13SetAccountSuspended\x12/.orbiopanel.agent.v1.SetAccountSuspendedRequest\x1a0.orbiopanel.agent.v1.SetAccountSuspendedResponse\x12c\n" +
+	"\fListAccounts\x12(.orbiopanel.agent.v1.ListAccountsRequest\x1a).orbiopanel.agent.v1.ListAccountsResponseBQZOgithub.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1;agentv1b\x06proto3"
 
 var (
 	file_orbiopanel_agent_v1_agent_proto_rawDescOnce sync.Once
@@ -309,23 +865,49 @@ func file_orbiopanel_agent_v1_agent_proto_rawDescGZIP() []byte {
 	return file_orbiopanel_agent_v1_agent_proto_rawDescData
 }
 
-var file_orbiopanel_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_orbiopanel_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_orbiopanel_agent_v1_agent_proto_goTypes = []any{
-	(*RequestMeta)(nil),           // 0: orbiopanel.agent.v1.RequestMeta
-	(*SystemInfoRequest)(nil),     // 1: orbiopanel.agent.v1.SystemInfoRequest
-	(*SystemInfoResponse)(nil),    // 2: orbiopanel.agent.v1.SystemInfoResponse
-	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
+	(*RequestMeta)(nil),                 // 0: orbiopanel.agent.v1.RequestMeta
+	(*AccountRef)(nil),                  // 1: orbiopanel.agent.v1.AccountRef
+	(*EnsureAccountRequest)(nil),        // 2: orbiopanel.agent.v1.EnsureAccountRequest
+	(*EnsureAccountResponse)(nil),       // 3: orbiopanel.agent.v1.EnsureAccountResponse
+	(*DeleteAccountRequest)(nil),        // 4: orbiopanel.agent.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),       // 5: orbiopanel.agent.v1.DeleteAccountResponse
+	(*SetAccountSuspendedRequest)(nil),  // 6: orbiopanel.agent.v1.SetAccountSuspendedRequest
+	(*SetAccountSuspendedResponse)(nil), // 7: orbiopanel.agent.v1.SetAccountSuspendedResponse
+	(*ListAccountsRequest)(nil),         // 8: orbiopanel.agent.v1.ListAccountsRequest
+	(*ListAccountsResponse)(nil),        // 9: orbiopanel.agent.v1.ListAccountsResponse
+	(*AccountState)(nil),                // 10: orbiopanel.agent.v1.AccountState
+	(*SystemInfoRequest)(nil),           // 11: orbiopanel.agent.v1.SystemInfoRequest
+	(*SystemInfoResponse)(nil),          // 12: orbiopanel.agent.v1.SystemInfoResponse
+	(*timestamppb.Timestamp)(nil),       // 13: google.protobuf.Timestamp
 }
 var file_orbiopanel_agent_v1_agent_proto_depIdxs = []int32{
-	0, // 0: orbiopanel.agent.v1.SystemInfoRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	3, // 1: orbiopanel.agent.v1.SystemInfoResponse.server_time:type_name -> google.protobuf.Timestamp
-	1, // 2: orbiopanel.agent.v1.AgentService.SystemInfo:input_type -> orbiopanel.agent.v1.SystemInfoRequest
-	2, // 3: orbiopanel.agent.v1.AgentService.SystemInfo:output_type -> orbiopanel.agent.v1.SystemInfoResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	0,  // 0: orbiopanel.agent.v1.EnsureAccountRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	1,  // 1: orbiopanel.agent.v1.EnsureAccountRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	0,  // 2: orbiopanel.agent.v1.DeleteAccountRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	1,  // 3: orbiopanel.agent.v1.DeleteAccountRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	0,  // 4: orbiopanel.agent.v1.SetAccountSuspendedRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	1,  // 5: orbiopanel.agent.v1.SetAccountSuspendedRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	0,  // 6: orbiopanel.agent.v1.ListAccountsRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	10, // 7: orbiopanel.agent.v1.ListAccountsResponse.accounts:type_name -> orbiopanel.agent.v1.AccountState
+	0,  // 8: orbiopanel.agent.v1.SystemInfoRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	13, // 9: orbiopanel.agent.v1.SystemInfoResponse.server_time:type_name -> google.protobuf.Timestamp
+	11, // 10: orbiopanel.agent.v1.AgentService.SystemInfo:input_type -> orbiopanel.agent.v1.SystemInfoRequest
+	2,  // 11: orbiopanel.agent.v1.AgentService.EnsureAccount:input_type -> orbiopanel.agent.v1.EnsureAccountRequest
+	4,  // 12: orbiopanel.agent.v1.AgentService.DeleteAccount:input_type -> orbiopanel.agent.v1.DeleteAccountRequest
+	6,  // 13: orbiopanel.agent.v1.AgentService.SetAccountSuspended:input_type -> orbiopanel.agent.v1.SetAccountSuspendedRequest
+	8,  // 14: orbiopanel.agent.v1.AgentService.ListAccounts:input_type -> orbiopanel.agent.v1.ListAccountsRequest
+	12, // 15: orbiopanel.agent.v1.AgentService.SystemInfo:output_type -> orbiopanel.agent.v1.SystemInfoResponse
+	3,  // 16: orbiopanel.agent.v1.AgentService.EnsureAccount:output_type -> orbiopanel.agent.v1.EnsureAccountResponse
+	5,  // 17: orbiopanel.agent.v1.AgentService.DeleteAccount:output_type -> orbiopanel.agent.v1.DeleteAccountResponse
+	7,  // 18: orbiopanel.agent.v1.AgentService.SetAccountSuspended:output_type -> orbiopanel.agent.v1.SetAccountSuspendedResponse
+	9,  // 19: orbiopanel.agent.v1.AgentService.ListAccounts:output_type -> orbiopanel.agent.v1.ListAccountsResponse
+	15, // [15:20] is the sub-list for method output_type
+	10, // [10:15] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_orbiopanel_agent_v1_agent_proto_init() }
@@ -339,7 +921,7 @@ func file_orbiopanel_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orbiopanel_agent_v1_agent_proto_rawDesc), len(file_orbiopanel_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

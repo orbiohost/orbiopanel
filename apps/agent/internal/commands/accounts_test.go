@@ -1,0 +1,318 @@
+package commands
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/orbiopanel/orbiopanel/apps/agent/internal/execsafe"
+)
+
+// fakeHost emulates useradd/userdel/usermod by editing fixture files, and
+// keeps home directories in a map.
+type fakeHost struct {
+	t      *testing.T
+	etc    string
+	root   bool
+	homes  map[string][2]uint32 // name -> uid, gid
+	calls  []string
+	runErr error
+}
+
+func (f *fakeHost) isRoot() bool { return f.root }
+
+func (f *fakeHost) run(_ context.Context, bin execsafe.Binary, args []string) error {
+	f.calls = append(f.calls, string(bin)+" "+strings.Join(args, " "))
+	if f.runErr != nil {
+		return f.runErr
+	}
+	// Every call must end with "--", name: the name can never be read as an option.
+	if len(args) < 2 || args[len(args)-2] != "--" {
+		f.t.Fatalf("%s called without -- before the name: %v", bin, args)
+	}
+	name := args[len(args)-1]
+	pw := filepath.Join(f.etc, "passwd")
+	b, _ := os.ReadFile(pw)
+	switch bin {
+	case execsafe.UserAdd:
+		uid := args[slices.Index(args, "--uid")+1]
+		home := args[slices.Index(args, "--home-dir")+1]
+		b = append(b, fmt.Sprintf("%s:x:%s:%s::%s:/usr/sbin/nologin\n", name, uid, uid, home)...)
+	case execsafe.UserDel:
+		var keep []string
+		for l := range strings.SplitSeq(string(b), "\n") {
+			if l != "" && !strings.HasPrefix(l, name+":") {
+				keep = append(keep, l)
+			}
+		}
+		b = []byte(strings.Join(keep, "\n") + "\n")
+	case execsafe.UserMod:
+		exp := args[slices.Index(args, "--expiredate")+1]
+		sh := fmt.Sprintf("%s:!:20000:0:99999:7::%s:\n", name, exp)
+		if err := os.WriteFile(filepath.Join(f.etc, "shadow"), []byte(sh), 0o600); err != nil {
+			f.t.Fatal(err)
+		}
+		return nil
+	default:
+		f.t.Fatalf("unexpected binary %s", bin)
+	}
+	return os.WriteFile(pw, b, 0o600)
+}
+
+func (f *fakeHost) ensureHome(_, name string, uid, gid uint32) error {
+	f.homes[name] = [2]uint32{uid, gid}
+	return nil
+}
+
+func (f *fakeHost) removeHome(_, name string) (bool, error) {
+	_, ok := f.homes[name]
+	delete(f.homes, name)
+	return ok, nil
+}
+
+func (f *fakeHost) listHomes(string) ([]string, error) {
+	out := []string{}
+	for n := range f.homes {
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+const basePasswd = `root:x:0:0:root:/root:/bin/bash
+www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin
+alice:x:20005:20005::/home/alice:/bin/bash
+h_outside:x:1500:1500::/srv/x:/usr/sbin/nologin
+`
+
+func newTestService(t *testing.T) (*Service, *fakeHost) {
+	t.Helper()
+	etc := t.TempDir()
+	if err := os.WriteFile(filepath.Join(etc, "passwd"), []byte(basePasswd), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := &fakeHost{t: t, etc: etc, root: true, homes: map[string][2]uint32{}}
+	return &Service{EtcRoot: etc, Accounts: AccountConfig{Root: "/srv/acc", UIDMin: 20000, UIDMax: 29999}, host: h}, h
+}
+
+func meta() *agentv1.RequestMeta { return &agentv1.RequestMeta{RequestId: "test"} }
+
+func ref(name string, uid uint32) *agentv1.AccountRef {
+	return &agentv1.AccountRef{Name: name, Uid: uid}
+}
+
+func wantCode(t *testing.T, err error, code codes.Code, msg string) {
+	t.Helper()
+	st, _ := status.FromError(err)
+	if st.Code() != code || st.Message() != msg {
+		t.Fatalf("err = %v, want %s %q", err, code, msg)
+	}
+}
+
+func TestEnsureAccountCreatesThenIsIdempotent(t *testing.T) {
+	s, h := newTestService(t)
+	ctx := context.Background()
+	r, err := s.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: meta(), Account: ref("shop1", 20010)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.GetCreated() || r.GetHome() != "/srv/acc/shop1" {
+		t.Fatalf("got %+v", r)
+	}
+	if h.homes["shop1"] != [2]uint32{20010, 20010} {
+		t.Fatalf("home owner = %v", h.homes["shop1"])
+	}
+	add := h.calls[0]
+	for _, want := range []string{"--uid 20010", "--no-create-home", "--shell /usr/sbin/nologin", "-- h_shop1"} {
+		if !strings.Contains(add, want) {
+			t.Errorf("useradd call %q lacks %q", add, want)
+		}
+	}
+
+	r, err = s.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: meta(), Account: ref("shop1", 20010)})
+	if err != nil || r.GetCreated() {
+		t.Fatalf("second call: %+v, %v; want created=false", r, err)
+	}
+	if len(h.calls) != 1 {
+		t.Fatalf("second call ran %v", h.calls[1:])
+	}
+}
+
+func TestEnsureAccountRejects(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := context.Background()
+	cases := []struct {
+		name string
+		ref  *agentv1.AccountRef
+		code codes.Code
+		msg  string
+	}{
+		{"nil ref", nil, codes.InvalidArgument, "invalid_account"},
+		{"uppercase", ref("Shop", 20010), codes.InvalidArgument, "invalid_account"},
+		{"too short", ref("ab", 20010), codes.InvalidArgument, "invalid_account"},
+		{"leading digit", ref("1shop", 20010), codes.InvalidArgument, "invalid_account"},
+		{"option-like", ref("-shop", 20010), codes.InvalidArgument, "invalid_account"},
+		{"traversal", ref("../etc", 20010), codes.InvalidArgument, "invalid_account"},
+		{"uid below range", ref("shop", 1000), codes.InvalidArgument, "invalid_account"},
+		{"uid zero", ref("shop", 0), codes.InvalidArgument, "invalid_account"},
+		{"uid above range", ref("shop", 30000), codes.InvalidArgument, "invalid_account"},
+		{"uid owned by someone else", ref("shop", 20005), codes.FailedPrecondition, "account_conflict"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := s.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: meta(), Account: c.ref})
+			wantCode(t, err, c.code, c.msg)
+		})
+	}
+
+	if _, err := s.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: meta(), Account: ref("shop", 20011)}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: meta(), Account: ref("shop", 20012)})
+	wantCode(t, err, codes.FailedPrecondition, "account_conflict")
+}
+
+func TestAccountCommandsNeedRoot(t *testing.T) {
+	s, h := newTestService(t)
+	h.root = false
+	ctx := context.Background()
+	_, err := s.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: meta(), Account: ref("shop", 20010)})
+	wantCode(t, err, codes.FailedPrecondition, "agent_not_root")
+	_, err = s.DeleteAccount(ctx, &agentv1.DeleteAccountRequest{Meta: meta(), Account: ref("shop", 20010)})
+	wantCode(t, err, codes.FailedPrecondition, "agent_not_root")
+	_, err = s.SetAccountSuspended(ctx, &agentv1.SetAccountSuspendedRequest{Meta: meta(), Account: ref("shop", 20010)})
+	wantCode(t, err, codes.FailedPrecondition, "agent_not_root")
+	if len(h.calls) != 0 {
+		t.Fatalf("ran %v without root", h.calls)
+	}
+}
+
+func TestDeleteAccount(t *testing.T) {
+	s, h := newTestService(t)
+	ctx := context.Background()
+	if _, err := s.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: meta(), Account: ref("shop", 20010)}); err != nil {
+		t.Fatal(err)
+	}
+	// Wrong uid for an existing name must not delete anything.
+	_, err := s.DeleteAccount(ctx, &agentv1.DeleteAccountRequest{Meta: meta(), Account: ref("shop", 20011)})
+	wantCode(t, err, codes.FailedPrecondition, "account_conflict")
+	if _, ok := h.homes["shop"]; !ok {
+		t.Fatal("home removed despite uid mismatch")
+	}
+
+	r, err := s.DeleteAccount(ctx, &agentv1.DeleteAccountRequest{Meta: meta(), Account: ref("shop", 20010)})
+	if err != nil || !r.GetRemoved() {
+		t.Fatalf("delete: %+v, %v", r, err)
+	}
+	if _, ok := h.homes["shop"]; ok {
+		t.Fatal("home not removed")
+	}
+	r, err = s.DeleteAccount(ctx, &agentv1.DeleteAccountRequest{Meta: meta(), Account: ref("shop", 20010)})
+	if err != nil || r.GetRemoved() {
+		t.Fatalf("repeat delete: %+v, %v; want removed=false", r, err)
+	}
+}
+
+func TestDeleteAccountBusy(t *testing.T) {
+	s, h := newTestService(t)
+	ctx := context.Background()
+	if _, err := s.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: meta(), Account: ref("shop", 20010)}); err != nil {
+		t.Fatal(err)
+	}
+	h.runErr = &execsafe.ExitError{Binary: execsafe.UserDel, Code: 8}
+	_, err := s.DeleteAccount(ctx, &agentv1.DeleteAccountRequest{Meta: meta(), Account: ref("shop", 20010)})
+	wantCode(t, err, codes.FailedPrecondition, "account_busy")
+	if _, ok := h.homes["shop"]; !ok {
+		t.Fatal("home removed although the user could not be deleted")
+	}
+}
+
+func TestSuspendAndList(t *testing.T) {
+	s, h := newTestService(t)
+	ctx := context.Background()
+	_, err := s.SetAccountSuspended(ctx, &agentv1.SetAccountSuspendedRequest{Meta: meta(), Account: ref("shop", 20010), Suspended: true})
+	wantCode(t, err, codes.NotFound, "account_missing")
+
+	if _, err := s.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: meta(), Account: ref("shop", 20010)}); err != nil {
+		t.Fatal(err)
+	}
+	h.homes["orphan"] = [2]uint32{0, 0}
+	h.homes["Not_Valid"] = [2]uint32{0, 0}
+	if _, err := s.SetAccountSuspended(ctx, &agentv1.SetAccountSuspendedRequest{Meta: meta(), Account: ref("shop", 20010), Suspended: true}); err != nil {
+		t.Fatal(err)
+	}
+	if last := h.calls[len(h.calls)-1]; !strings.Contains(last, "--expiredate 1 -- h_shop") {
+		t.Fatalf("usermod call = %q", last)
+	}
+
+	list, err := s.ListAccounts(ctx, &agentv1.ListAccountsRequest{Meta: meta()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]*agentv1.AccountState{}
+	for _, a := range list.GetAccounts() {
+		got[a.GetName()] = a
+	}
+	if len(got) != 2 {
+		t.Fatalf("listed %v; want shop and orphan only (h_outside is outside the uid range)", got)
+	}
+	if a := got["shop"]; !a.GetUserExists() || !a.GetHomeExists() || !a.GetLocked() || a.GetUid() != 20010 {
+		t.Errorf("shop = %+v", a)
+	}
+	if a := got["orphan"]; a.GetUserExists() || !a.GetHomeExists() {
+		t.Errorf("orphan = %+v", a)
+	}
+
+	if _, err := s.SetAccountSuspended(ctx, &agentv1.SetAccountSuspendedRequest{Meta: meta(), Account: ref("shop", 20010)}); err != nil {
+		t.Fatal(err)
+	}
+	if last := h.calls[len(h.calls)-1]; !strings.Contains(last, "--expiredate  -- h_shop") {
+		t.Fatalf("resume usermod call = %q", last)
+	}
+}
+
+func TestParsePasswdSkipsMalformed(t *testing.T) {
+	in := "ok:x:1:2::/h:/s\nshort:x:1\nbad:x:a:2::/h:/s\n:x:1:2::/h:/s\nbig:x:99999999999:2::/h:/s\n"
+	got := ParsePasswd([]byte(in))
+	if len(got) != 1 || got[0].Name != "ok" || got[0].UID != 1 || got[0].GID != 2 || got[0].Home != "/h" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func FuzzAccountName(f *testing.F) {
+	for _, s := range []string{"shop", "a1b2c3", "../x", "-rf", "h_x", "abcdefghijklmnop", "ab\x00c"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		if !ValidAccountName(s) {
+			return
+		}
+		if len(s) < 3 || len(s) > 16 || s[0] < 'a' || s[0] > 'z' {
+			t.Fatalf("accepted %q", s)
+		}
+		for _, c := range s {
+			if (c < 'a' || c > 'z') && (c < '0' || c > '9') {
+				t.Fatalf("accepted %q", s)
+			}
+		}
+	})
+}
+
+func FuzzParsePasswd(f *testing.F) {
+	f.Add([]byte(basePasswd))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		for _, e := range ParsePasswd(b) {
+			if e.Name == "" || strings.ContainsAny(e.Name, ":\n") {
+				t.Fatalf("bad entry %+v", e)
+			}
+		}
+		_ = ParseShadowExpiring(b)
+	})
+}

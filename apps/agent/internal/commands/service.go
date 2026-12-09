@@ -24,10 +24,16 @@ type Service struct {
 	// ProcRoot and EtcRoot let tests point at fixture trees. Production: "/proc", "/etc".
 	ProcRoot string
 	EtcRoot  string
+	// Accounts configures hosting accounts (Phase 1).
+	Accounts AccountConfig
+
+	host hostOps
 }
 
-// New returns a Service reading the real host.
-func New() *Service { return &Service{ProcRoot: "/proc", EtcRoot: "/etc"} }
+// New returns a Service working on the real host.
+func New(accounts AccountConfig) *Service {
+	return &Service{ProcRoot: "/proc", EtcRoot: "/etc", Accounts: accounts, host: newHost()}
+}
 
 // SystemInfo returns read-only host facts. It starts no processes.
 func (s *Service) SystemInfo(_ context.Context, _ *agentv1.SystemInfoRequest) (*agentv1.SystemInfoResponse, error) {

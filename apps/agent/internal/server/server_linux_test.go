@@ -35,7 +35,7 @@ func startAgent(t *testing.T, allowed uint32) string {
 	if st.Mode().Perm() != 0o660 {
 		t.Fatalf("socket mode %v, want 0660", st.Mode().Perm())
 	}
-	s := server.New(commands.New(), server.Options{
+	s := server.New(commands.New(commands.DefaultAccounts), server.Options{
 		AllowedUIDs: []uint32{allowed},
 		Logger:      slog.New(slog.NewJSONHandler(io.Discard, nil)),
 	})

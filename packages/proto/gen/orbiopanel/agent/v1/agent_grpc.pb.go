@@ -23,7 +23,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentService_SystemInfo_FullMethodName = "/orbiopanel.agent.v1.AgentService/SystemInfo"
+	AgentService_SystemInfo_FullMethodName          = "/orbiopanel.agent.v1.AgentService/SystemInfo"
+	AgentService_EnsureAccount_FullMethodName       = "/orbiopanel.agent.v1.AgentService/EnsureAccount"
+	AgentService_DeleteAccount_FullMethodName       = "/orbiopanel.agent.v1.AgentService/DeleteAccount"
+	AgentService_SetAccountSuspended_FullMethodName = "/orbiopanel.agent.v1.AgentService/SetAccountSuspended"
+	AgentService_ListAccounts_FullMethodName        = "/orbiopanel.agent.v1.AgentService/ListAccounts"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -32,6 +36,18 @@ const (
 type AgentServiceClient interface {
 	// Read-only host facts. Reads /proc and syscalls only; spawns no processes.
 	SystemInfo(ctx context.Context, in *SystemInfoRequest, opts ...grpc.CallOption) (*SystemInfoResponse, error)
+	// Creates the Linux user and home directory if missing, and repairs their
+	// ownership and mode if present. Fails if the name or uid belongs to
+	// someone else.
+	EnsureAccount(ctx context.Context, in *EnsureAccountRequest, opts ...grpc.CallOption) (*EnsureAccountResponse, error)
+	// Removes the Linux user and deletes its home directory. Succeeds if they
+	// are already gone. Never touches a user outside the account uid range.
+	DeleteAccount(ctx context.Context, in *DeleteAccountRequest, opts ...grpc.CallOption) (*DeleteAccountResponse, error)
+	// Locks or unlocks the Linux user. Later phases also stop the account's container.
+	SetAccountSuspended(ctx context.Context, in *SetAccountSuspendedRequest, opts ...grpc.CallOption) (*SetAccountSuspendedResponse, error)
+	// Lists the account users and home directories the agent can see, for the
+	// panel's reconcile job. Read-only.
+	ListAccounts(ctx context.Context, in *ListAccountsRequest, opts ...grpc.CallOption) (*ListAccountsResponse, error)
 }
 
 type agentServiceClient struct {
@@ -52,12 +68,64 @@ func (c *agentServiceClient) SystemInfo(ctx context.Context, in *SystemInfoReque
 	return out, nil
 }
 
+func (c *agentServiceClient) EnsureAccount(ctx context.Context, in *EnsureAccountRequest, opts ...grpc.CallOption) (*EnsureAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EnsureAccountResponse)
+	err := c.cc.Invoke(ctx, AgentService_EnsureAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DeleteAccount(ctx context.Context, in *DeleteAccountRequest, opts ...grpc.CallOption) (*DeleteAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAccountResponse)
+	err := c.cc.Invoke(ctx, AgentService_DeleteAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetAccountSuspended(ctx context.Context, in *SetAccountSuspendedRequest, opts ...grpc.CallOption) (*SetAccountSuspendedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetAccountSuspendedResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetAccountSuspended_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListAccounts(ctx context.Context, in *ListAccountsRequest, opts ...grpc.CallOption) (*ListAccountsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAccountsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListAccounts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
 type AgentServiceServer interface {
 	// Read-only host facts. Reads /proc and syscalls only; spawns no processes.
 	SystemInfo(context.Context, *SystemInfoRequest) (*SystemInfoResponse, error)
+	// Creates the Linux user and home directory if missing, and repairs their
+	// ownership and mode if present. Fails if the name or uid belongs to
+	// someone else.
+	EnsureAccount(context.Context, *EnsureAccountRequest) (*EnsureAccountResponse, error)
+	// Removes the Linux user and deletes its home directory. Succeeds if they
+	// are already gone. Never touches a user outside the account uid range.
+	DeleteAccount(context.Context, *DeleteAccountRequest) (*DeleteAccountResponse, error)
+	// Locks or unlocks the Linux user. Later phases also stop the account's container.
+	SetAccountSuspended(context.Context, *SetAccountSuspendedRequest) (*SetAccountSuspendedResponse, error)
+	// Lists the account users and home directories the agent can see, for the
+	// panel's reconcile job. Read-only.
+	ListAccounts(context.Context, *ListAccountsRequest) (*ListAccountsResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -70,6 +138,18 @@ type UnimplementedAgentServiceServer struct{}
 
 func (UnimplementedAgentServiceServer) SystemInfo(context.Context, *SystemInfoRequest) (*SystemInfoResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SystemInfo not implemented")
+}
+func (UnimplementedAgentServiceServer) EnsureAccount(context.Context, *EnsureAccountRequest) (*EnsureAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EnsureAccount not implemented")
+}
+func (UnimplementedAgentServiceServer) DeleteAccount(context.Context, *DeleteAccountRequest) (*DeleteAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAccount not implemented")
+}
+func (UnimplementedAgentServiceServer) SetAccountSuspended(context.Context, *SetAccountSuspendedRequest) (*SetAccountSuspendedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetAccountSuspended not implemented")
+}
+func (UnimplementedAgentServiceServer) ListAccounts(context.Context, *ListAccountsRequest) (*ListAccountsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAccounts not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -110,6 +190,78 @@ func _AgentService_SystemInfo_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_EnsureAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EnsureAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).EnsureAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_EnsureAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).EnsureAccount(ctx, req.(*EnsureAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DeleteAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DeleteAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DeleteAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DeleteAccount(ctx, req.(*DeleteAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetAccountSuspended_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetAccountSuspendedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetAccountSuspended(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetAccountSuspended_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetAccountSuspended(ctx, req.(*SetAccountSuspendedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListAccounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAccountsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListAccounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListAccounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListAccounts(ctx, req.(*ListAccountsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -120,6 +272,22 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SystemInfo",
 			Handler:    _AgentService_SystemInfo_Handler,
+		},
+		{
+			MethodName: "EnsureAccount",
+			Handler:    _AgentService_EnsureAccount_Handler,
+		},
+		{
+			MethodName: "DeleteAccount",
+			Handler:    _AgentService_DeleteAccount_Handler,
+		},
+		{
+			MethodName: "SetAccountSuspended",
+			Handler:    _AgentService_SetAccountSuspended_Handler,
+		},
+		{
+			MethodName: "ListAccounts",
+			Handler:    _AgentService_ListAccounts_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
