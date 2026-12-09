@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -515,6 +516,62 @@ func (s *Server) registerDatabases() {
 			Items []dbUserBody `json:"items"`
 		}
 	}
+	type dbJobOut struct {
+		Body struct {
+			Job  jobBody `json:"job"`
+			Path string  `json:"path" doc:"The dump file, relative to the account home"`
+		}
+	}
+	accepted := func(id, method, path, summary string) huma.Operation {
+		o := op(id, method, path, summary, tags, false)
+		o.DefaultStatus = http.StatusAccepted
+		return o
+	}
+	startDbJob := func(ctx context.Context, d sqlc.CustomerDatabase, a sqlc.HostingAccount, export bool, path string) (*dbJobOut, error) {
+		p, err := s.active(ctx)
+		if err != nil {
+			return nil, err
+		}
+		enqueue, action := s.Jobs.EnqueueDbImport, "db.import"
+		if export {
+			enqueue, action = s.Jobs.EnqueueDbExport, "db.export"
+		}
+		job, err := enqueue(ctx, p.UserID, a.ID, d.ID, path)
+		if err != nil {
+			return nil, errInternal()
+		}
+		s.auditDB(ctx, a, action, "customer_database", d.ID, nil, map[string]any{"name": d.Name, "path": path, "job_id": job.ID.String()})
+		o := &dbJobOut{}
+		o.Body.Job, o.Body.Path = toJobBody(job), path
+		return o, nil
+	}
+	huma.Register(s.api, accepted("exportDatabase", http.MethodPost, "/api/v1/databases/{id}/export", "Dump a database to a new .sql.gz file in the account home"),
+		func(ctx context.Context, in *idIn) (*dbJobOut, error) {
+			d, a, err := s.loadDatabaseFor(ctx, in.ID, true)
+			if err != nil {
+				return nil, err
+			}
+			return startDbJob(ctx, d, a, true, exportPath(d.Name, time.Now()))
+		})
+	type importIn struct {
+		ID   uuid.UUID `path:"id"`
+		Body struct {
+			Path string `json:"path" minLength:"1" maxLength:"4096" example:"backups/site.sql.gz" doc:"A .sql or .sql.gz file in the account home (upload it with the file manager)"`
+		}
+	}
+	huma.Register(s.api, accepted("importDatabase", http.MethodPost, "/api/v1/databases/{id}/import", "Run a .sql or .sql.gz file from the account home against a database"),
+		func(ctx context.Context, in *importIn) (*dbJobOut, error) {
+			path, err := dumpPathOf(in.Body.Path)
+			if err != nil {
+				return nil, err
+			}
+			d, a, err := s.loadDatabaseFor(ctx, in.ID, true)
+			if err != nil {
+				return nil, err
+			}
+			return startDbJob(ctx, d, a, false, path)
+		})
+
 	huma.Register(s.api, op("listDbUsers", http.MethodGet, "/api/v1/accounts/{id}/db-users", "List a hosting account's database users", tags, false),
 		func(ctx context.Context, in *accountIn) (*listUsersOut, error) {
 			a, err := s.dbAccount(ctx, in.AccountID, false)
@@ -614,6 +671,22 @@ func (s *Server) registerDatabases() {
 			s.auditDB(ctx, a, "db.user.drop", "customer_db_user", u.ID, err, map[string]any{"name": u.Name})
 			return nil, err
 		})
+}
+
+// dumpPathOf checks a dump path in the account home: .sql or .sql.gz. The
+// agent checks it again, as the account's user.
+func dumpPathOf(raw string) (string, error) {
+	p, err := filePath(strings.TrimSpace(raw))
+	if err != nil || p == "" || slices.Contains(strings.Split(p, "/"), "..") ||
+		(!strings.HasSuffix(p, ".sql") && !strings.HasSuffix(p, ".sql.gz")) {
+		return "", apiErr(http.StatusUnprocessableEntity, "invalid_dump_path")
+	}
+	return p, nil
+}
+
+// exportPath is where an export of database lands: a new, dated file.
+func exportPath(full string, now time.Time) string {
+	return "backups/databases/" + full + "-" + now.UTC().Format("20060102-150405") + ".sql.gz"
 }
 
 // databaseLimit is the account's limits.databases, capped at the server's.

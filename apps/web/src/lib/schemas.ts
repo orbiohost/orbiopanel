@@ -152,6 +152,17 @@ export const accountCreateSchema = z.object({
 
 /** The part of a database or database user name after "<account>_" (the agent's rule). */
 export const DB_NAME_MAX = 32
+/** A .sql or .sql.gz file in the account home, for a database import. */
+export const dumpPathSchema = z.object({
+  path: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .max(4096, "dump_path")
+    .regex(/^[^\0]*\.sql(\.gz)?$/, "dump_path")
+    .refine((p) => !p.split("/").includes(".."), "dump_path"),
+})
+
 export const dbNameSchema = z.object({
   name: z
     .string()

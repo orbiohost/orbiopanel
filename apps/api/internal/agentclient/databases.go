@@ -90,3 +90,21 @@ func (c *Client) PurgeDatabases(ctx context.Context, a Account) (*agentv1.PurgeD
 	defer cancel()
 	return c.api.PurgeDatabases(ctx, &agentv1.PurgeDatabasesRequest{Meta: Meta(ctx), Account: a.ref()})
 }
+
+// dbIOTimeout bounds export and import calls (the agent allows 6 h).
+const dbIOTimeout = 6 * time.Hour
+
+// ExportDatabase dumps <account>_<name> to dest in the account home.
+func (c *Client) ExportDatabase(ctx context.Context, a Account, name, dest string) (*agentv1.ExportDatabaseResponse, error) {
+	ctx, cancel := c.call(ctx, dbIOTimeout)
+	defer cancel()
+	return c.api.ExportDatabase(ctx, &agentv1.ExportDatabaseRequest{Meta: Meta(ctx), Account: a.ref(), Name: name, Dest: dest})
+}
+
+// ImportDatabase runs the dump at path (in the account home) against
+// <account>_<name>. SQL errors come back as Ok false with the message.
+func (c *Client) ImportDatabase(ctx context.Context, a Account, name, path string) (*agentv1.ImportDatabaseResponse, error) {
+	ctx, cancel := c.call(ctx, dbIOTimeout)
+	defer cancel()
+	return c.api.ImportDatabase(ctx, &agentv1.ImportDatabaseRequest{Meta: Meta(ctx), Account: a.ref(), Name: name, Path: path})
+}

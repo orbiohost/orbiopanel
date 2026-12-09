@@ -515,6 +515,23 @@
         ],
         "type": "object"
       },
+      "DbJobOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobBody"
+          },
+          "path": {
+            "description": "The dump file, relative to the account home",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job",
+          "path"
+        ],
+        "type": "object"
+      },
       "DbPasswordOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -945,6 +962,24 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "ImportInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "A .sql or .sql.gz file in the account home (upload it with the file manager)",
+            "examples": [
+              "backups/site.sql.gz"
+            ],
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
         ],
         "type": "object"
       },
@@ -4411,6 +4446,53 @@
         ]
       }
     },
+    "/api/v1/databases/{id}/export": {
+      "post": {
+        "operationId": "exportDatabase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DbJobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Dump a database to a new .sql.gz file in the account home",
+        "tags": [
+          "databases"
+        ]
+      }
+    },
     "/api/v1/databases/{id}/grants": {
       "put": {
         "operationId": "setDatabaseGrants",
@@ -4463,6 +4545,63 @@
           }
         ],
         "summary": "Set which database users may use a database",
+        "tags": [
+          "databases"
+        ]
+      }
+    },
+    "/api/v1/databases/{id}/import": {
+      "post": {
+        "operationId": "importDatabase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DbJobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Run a .sql or .sql.gz file from the account home against a database",
         "tags": [
           "databases"
         ]

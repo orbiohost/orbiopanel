@@ -37,7 +37,8 @@ import {
   SelectValue,
 } from "@orbiopanel/ui/components/select"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Copy, Database, MoreHorizontal, Plus, UserPlus } from "lucide-react"
+import { Copy, Database, FolderOpen, MoreHorizontal, Plus, UserPlus } from "lucide-react"
+import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { useId, useMemo, useState } from "react"
@@ -48,6 +49,7 @@ import type { z } from "zod"
 import { ConfirmDestructive } from "@/components/confirm-destructive"
 import { columnHelper, DataTable } from "@/components/data-table/data-table"
 import { DateTime } from "@/components/date-time"
+import { JobProgress } from "@/components/job-progress/job-progress"
 import { TextField } from "@/components/form-field"
 import { PageHeader } from "@/components/page-header"
 import { SideSheetForm } from "@/components/side-sheet-form"
@@ -56,7 +58,7 @@ import { api } from "@/lib/api/client"
 import { call } from "@/lib/api/errors"
 import { formatBytes } from "@/lib/format"
 import { keys, type CustomerDatabase, type DbUser, type HostingAccount } from "@/lib/queries"
-import { dbNameSchema } from "@/lib/schemas"
+import { dbNameSchema, dumpPathSchema } from "@/lib/schemas"
 
 type Access = "all" | "read_only"
 const NONE = "none"
@@ -122,7 +124,7 @@ export function DatabasesView() {
 
 type Dialog =
   | { kind: "newdb" | "newuser" }
-  | { kind: "access"; db: CustomerDatabase }
+  | { kind: "access" | "import"; db: CustomerDatabase }
   | { kind: "dropdb"; db: CustomerDatabase }
   | { kind: "dropuser" | "reset"; user: DbUser }
 
@@ -134,6 +136,7 @@ function AccountDatabases({ account }: { account: HostingAccount }) {
   const ro = readOnly(account)
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [secret, setSecret] = useState<{ user: string; password: string } | null>(null)
+  const [running, setRunning] = useState<DbRun | null>(null)
   const close = () => setDialog(null)
   const refresh = () => qc.invalidateQueries({ queryKey: keys.databasesAll(account.id) })
 
@@ -159,6 +162,14 @@ function AccountDatabases({ account }: { account: HostingAccount }) {
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
+  const exportDb = useMutation({
+    mutationFn: (db: CustomerDatabase) =>
+      call(api.POST("/api/v1/databases/{id}/export", { params: { path: { id: db.id } } })),
+    onSuccess: (res, db) => setRunning({ db, jobId: res.job.id, path: res.path, export: true }),
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  // mutate is stable across renders, so the column definitions can use it.
+  const startExport = exportDb.mutate
   const dropUser = useMutation({
     mutationFn: (u: DbUser) => call(api.DELETE("/api/v1/db-users/{id}", { params: { path: { id: u.id } } })),
     onSuccess: (_, u) => {
@@ -216,6 +227,10 @@ function AccountDatabases({ account }: { account: HostingAccount }) {
                 <DropdownMenuItem onSelect={() => setDialog({ kind: "access", db })}>
                   {t("manage_access")}
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => startExport(db)}>{t("export")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setDialog({ kind: "import", db })}>
+                  {t("import")}
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => setDialog({ kind: "dropdb", db })}>
                   {t("drop_db")}
@@ -226,7 +241,7 @@ function AccountDatabases({ account }: { account: HostingAccount }) {
         },
       }),
     ])
-  }, [t, locale, ro])
+  }, [t, locale, ro, startExport])
 
   const userColumns = useMemo(() => {
     const h = columnHelper<DbUser>()
@@ -376,6 +391,21 @@ function AccountDatabases({ account }: { account: HostingAccount }) {
             void refresh()
             if (password) setSecret({ user: name, password })
           }}
+        />
+      ) : null}
+      {dialog?.kind === "import" ? (
+        <ImportSheet
+          db={dialog.db}
+          onClose={close}
+          onStarted={(jobId, path) => setRunning({ db: dialog.db, jobId, path, export: false })}
+        />
+      ) : null}
+      {running ? (
+        <DbJobDialog
+          account={account}
+          run={running}
+          onFinished={() => void refresh()}
+          onClose={() => setRunning(null)}
         />
       ) : null}
       {dialog?.kind === "access" ? (
@@ -566,6 +596,108 @@ function AccessSheet({
         </div>
       )}
     </SideSheetForm>
+  )
+}
+
+type DbRun = { db: CustomerDatabase; jobId: string; path: string; export: boolean }
+
+function ImportSheet({
+  db,
+  onClose,
+  onStarted,
+}: {
+  db: CustomerDatabase
+  onClose: () => void
+  onStarted: (jobId: string, path: string) => void
+}) {
+  const t = useTranslations("databases")
+  const errorMessage = useErrorMessage()
+  const form = useForm<z.input<typeof dumpPathSchema>>({
+    resolver: zodResolver(dumpPathSchema),
+    defaultValues: { path: "" },
+  })
+  const start = useMutation({
+    mutationFn: (v: z.output<typeof dumpPathSchema>) =>
+      call(
+        api.POST("/api/v1/databases/{id}/import", {
+          params: { path: { id: db.id } },
+          body: { path: v.path },
+        }),
+      ),
+    onSuccess: (res) => {
+      onClose()
+      onStarted(res.job.id, res.path)
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  return (
+    <SideSheetForm
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("import_title", { name: db.name })}
+      description={t("import_desc")}
+      submitLabel={t("import_submit")}
+      pending={start.isPending}
+      onSubmit={form.handleSubmit((v) => start.mutate(dumpPathSchema.parse(v)))}
+    >
+      <TextField
+        control={form.control}
+        name="path"
+        label={t("import_path_label")}
+        description={t("import_path_help")}
+        placeholder="backups/site.sql.gz"
+        autoComplete="off"
+        autoFocus
+      />
+    </SideSheetForm>
+  )
+}
+
+/** Follows an export or import job; an export ends with a link to its file. */
+function DbJobDialog({
+  account,
+  run,
+  onFinished,
+  onClose,
+}: {
+  account: HostingAccount
+  run: DbRun
+  onFinished: () => void
+  onClose: () => void
+}) {
+  const t = useTranslations("databases")
+  const [status, setStatus] = useState<string | null>(null)
+  const folder = run.path.includes("/") ? run.path.slice(0, run.path.lastIndexOf("/")) : ""
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {run.export
+              ? t("export_title", { name: run.db.name })
+              : t("import_running_title", { name: run.db.name })}
+          </DialogTitle>
+          <DialogDescription className="font-mono break-all">{run.path}</DialogDescription>
+        </DialogHeader>
+        <JobProgress
+          jobId={run.jobId}
+          onDone={(s) => {
+            setStatus(s)
+            onFinished()
+          }}
+        />
+        <DialogFooter>
+          {run.export && status === "succeeded" ? (
+            <Button asChild variant="outline">
+              <Link href={`/files?account=${account.id}&path=${encodeURIComponent(folder)}`}>
+                <FolderOpen /> {t("open_in_files")}
+              </Link>
+            </Button>
+          ) : null}
+          <Button onClick={onClose}>{t("close")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

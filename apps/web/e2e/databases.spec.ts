@@ -28,6 +28,23 @@ async function createNamed(page: Page, button: string, name: string) {
   await sheet.getByRole("button", { name: "Create", exact: true }).click()
 }
 
+/** Writes a file into the account's home through the API, as the file manager does. */
+async function writeFile(page: Page, account: string, path: string, content: string) {
+  const { items } = (await (await page.request.get("/api/v1/accounts")).json()) as {
+    items: { id: string; name: string }[]
+  }
+  const id = items.find((a) => a.name === account)?.id ?? ""
+  const { csrf_token } = (await (await page.request.get("/api/v1/auth/csrf")).json()) as {
+    csrf_token: string
+  }
+  const origin = new URL(page.url()).origin
+  const res = await page.request.put(`/api/v1/accounts/${id}/files/content`, {
+    headers: { "X-CSRF-Token": csrf_token, Origin: origin },
+    data: { path, content, create: true },
+  })
+  expect(res.status(), await res.text()).toBe(200)
+}
+
 /** Reads the one-time password dialog and closes it. */
 async function takePassword(page: Page, user: string): Promise<string> {
   const dialog = page.getByRole("dialog", { name: "Save this password" })
@@ -104,6 +121,37 @@ test("databases and users are created, granted, reset and dropped", async ({ pag
   const second = await takePassword(page, `${account}_app`)
   expect(second).not.toBe(first)
   await page.getByRole("button", { name: "Done" }).click()
+
+  // Export: a job writes a dated .sql.gz into the account's files.
+  await rowAction(page, `${account}_wp`, "Export")
+  const job = page.getByRole("dialog", { name: `Exporting ${account}_wp` })
+  await expect(job).toContainText(/backups\/databases\/.+\.sql\.gz/)
+  await expect(job.getByText("Succeeded")).toBeVisible({ timeout: 60_000 })
+  const exported = ((await job.getByText(/^backups\/databases\//).textContent()) ?? "").trim()
+  await axe(page, "database export job")
+  await job.getByRole("button", { name: "Close" }).last().click()
+
+  // Import that file back.
+  await rowAction(page, `${account}_wp`, "Import…")
+  const importSheet = page.getByRole("dialog", { name: `Import into ${account}_wp` })
+  await importSheet.getByLabel("File").fill(exported)
+  await importSheet.getByRole("button", { name: "Start import" }).click()
+  const importing = page.getByRole("dialog", { name: `Importing into ${account}_wp` })
+  await expect(importing.getByText("Succeeded")).toBeVisible({ timeout: 60_000 })
+  await importing.getByRole("button", { name: "Close" }).last().click()
+
+  // A file with an SQL error fails, and the job log says where.
+  await writeFile(page, account, "bad.sql", "CREATE TABLE ok (a int);\nSELECT nope FROM nowhere;\n")
+  await rowAction(page, `${account}_wp`, "Import…")
+  await page
+    .getByRole("dialog", { name: `Import into ${account}_wp` })
+    .getByLabel("File")
+    .fill("bad.sql")
+  await page.getByRole("button", { name: "Start import" }).click()
+  const failing = page.getByRole("dialog", { name: `Importing into ${account}_wp` })
+  await expect(failing.getByText("Failed", { exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(failing).toContainText(/ERROR 1146 .* at line 2/)
+  await failing.getByRole("button", { name: "Close" }).last().click()
 
   // Dropping a database needs its name typed.
   await rowAction(page, `${account}_wp`, "Drop database")

@@ -4,6 +4,7 @@ package httpapi
 
 import (
 	"context"
+	"regexp"
 	"sync"
 	"testing"
 
@@ -347,4 +348,43 @@ func TestDatabaseGrantsRollBack(t *testing.T) {
 	if e.auditCount("db.grants.set", dbID) != 1 {
 		t.Fatal("the failed change was not audited")
 	}
+}
+
+func TestDatabaseExportImportStartJobs(t *testing.T) {
+	agent := newFakeDatabases()
+	e := newEnvWith(t, agent)
+	owner, email := e.createUser(authz.RoleUser)
+	acc := e.createAccount(owner.ID)
+	b := e.browser()
+	b.login(email)
+	dbID := b.must(201, "POST", "/api/v1/accounts/"+acc.ID.String()+"/databases", map[string]any{"name": "wp"})["id"].(string)
+
+	ex := b.must(202, "POST", "/api/v1/databases/"+dbID+"/export", nil)
+	path, _ := ex["path"].(string)
+	if !regexp.MustCompile(`^backups/databases/` + acc.Name + `_wp-\d{8}-\d{6}\.sql\.gz$`).MatchString(path) {
+		t.Fatalf("export path %q", path)
+	}
+	if job := ex["job"].(map[string]any); job["kind"] != "database:export" || job["status"] != "queued" {
+		t.Fatalf("export job %v", job)
+	}
+
+	for _, bad := range []string{"x.txt", "../x.sql", "dump.gz", ""} {
+		if c, r := b.do("POST", "/api/v1/databases/"+dbID+"/import", map[string]any{"path": bad}); c != 422 {
+			t.Errorf("import %q: %d %v", bad, c, r)
+		}
+	}
+	im := b.must(202, "POST", "/api/v1/databases/"+dbID+"/import", map[string]any{"path": "/uploads/site.sql.gz"})
+	if im["path"] != "uploads/site.sql.gz" || im["job"].(map[string]any)["kind"] != "database:import" {
+		t.Fatalf("import %v", im)
+	}
+	if e.auditCount("db.export", dbID) != 1 || e.auditCount("db.import", dbID) != 1 {
+		t.Fatal("export/import not audited")
+	}
+
+	// Another customer cannot start either.
+	_, otherEmail := e.createUser(authz.RoleUser)
+	ob := e.browser()
+	ob.login(otherEmail)
+	ob.must(404, "POST", "/api/v1/databases/"+dbID+"/export", nil)
+	ob.must(404, "POST", "/api/v1/databases/"+dbID+"/import", map[string]any{"path": "a.sql"})
 }

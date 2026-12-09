@@ -67,6 +67,8 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	m.HandleFunc(TypeAccountApply, w.accountApply)
 	m.HandleFunc(TypeReconcile, w.reconcile)
 	m.HandleFunc(TypeCertCheck, w.certCheck)
+	m.HandleFunc(TypeDbExport, w.dbJob)
+	m.HandleFunc(TypeDbImport, w.dbJob)
 	return m
 }
 

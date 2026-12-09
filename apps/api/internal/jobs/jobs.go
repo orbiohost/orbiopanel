@@ -24,6 +24,8 @@ const (
 	TypePasswordReset = "email:password_reset"
 	TypeAccountApply  = "account:apply"
 	TypeReconcile     = "system:reconcile"
+	TypeDbExport      = "database:export"
+	TypeDbImport      = "database:import"
 )
 
 // Job statuses.
@@ -64,6 +66,10 @@ type jobPayload struct {
 	// SiteID is set when a site change started the account apply; failure
 	// notifications then link to the site.
 	SiteID uuid.UUID `json:"site_id,omitzero"`
+	// DatabaseID and Path: a database export (Path is the new file) or
+	// import (Path is the dump), relative to the account home.
+	DatabaseID uuid.UUID `json:"database_id,omitzero"`
+	Path       string    `json:"path,omitempty"`
 }
 
 // enqueue creates a job row owned by owner and queues its task. A job that
@@ -106,6 +112,16 @@ func (c *Client) EnqueueSiteApply(ctx context.Context, owner, accountID, siteID 
 // EnqueueReconcile queues a check of every hosting account against the server.
 func (c *Client) EnqueueReconcile(ctx context.Context, owner uuid.UUID) (sqlc.Job, error) {
 	return c.enqueue(ctx, owner, TypeReconcile, jobPayload{}, 30*time.Minute)
+}
+
+// EnqueueDbExport queues a dump of a database to path in its account home.
+func (c *Client) EnqueueDbExport(ctx context.Context, owner, accountID, databaseID uuid.UUID, path string) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeDbExport, jobPayload{AccountID: accountID, DatabaseID: databaseID, Path: path}, dbJobTimeout)
+}
+
+// EnqueueDbImport queues running the dump at path against a database.
+func (c *Client) EnqueueDbImport(ctx context.Context, owner, accountID, databaseID uuid.UUID, path string) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeDbImport, jobPayload{AccountID: accountID, DatabaseID: databaseID, Path: path}, dbJobTimeout)
 }
 
 type resetPayload struct {

@@ -81,7 +81,8 @@
     "doc_root": "Use folder names made of letters, digits, dots, dashes and underscores, separated by /. Not logs, tmp or trash.",
     "certificate_pem": "Paste the certificate in PEM form, starting with -----BEGIN CERTIFICATE-----.",
     "private_key_pem": "Paste the private key in PEM form, starting with -----BEGIN PRIVATE KEY-----.",
-    "db_name": "Use lower-case letters, digits and _ (up to 32), starting with a letter or digit."
+    "db_name": "Use lower-case letters, digits and _ (up to 32), starting with a letter or digit.",
+    "dump_path": "Enter the path of a .sql or .sql.gz file in the account's files."
   },
   "password_strength": {
     "empty": "",
@@ -211,7 +212,10 @@
     "databases_unavailable": "The database server isn't available. Ask an administrator to check MariaDB.",
     "db_limit_reached": "This account has reached its database limit.",
     "db_user_limit_reached": "This account has reached its database user limit.",
-    "duplicate_db_user": "Each user can be listed only once."
+    "duplicate_db_user": "Each user can be listed only once.",
+    "invalid_dump_path": "Choose a .sql or .sql.gz file inside the account's files.",
+    "db_export_failed": "The export failed. Check that the database is reachable and try again.",
+    "db_busy": "Another export or import for this account is still running. Wait for it to finish."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -463,7 +467,11 @@
     "db_grants_set": "Changed database access",
     "db_user_create": "Created a database user",
     "db_user_password_reset": "Reset a database password",
-    "db_user_drop": "Dropped a database user"
+    "db_user_drop": "Dropped a database user",
+    "db_export": "Started a database export",
+    "db_import": "Started a database import",
+    "db_export_finish": "Finished a database export",
+    "db_import_finish": "Finished a database import"
   },
   "settings": {
     "title": "Settings",
@@ -937,6 +945,17 @@
     "password_label": "Password",
     "copy": "Copy password",
     "copied": "Password copied",
-    "password_done": "Done"
+    "password_done": "Done",
+    "export": "Export",
+    "import": "Import…",
+    "import_title": "Import into {name}",
+    "import_desc": "Runs a .sql or .sql.gz file from this account's files against the database. Upload the file with the file manager first. Statements in the file may replace existing tables.",
+    "import_submit": "Start import",
+    "import_path_label": "File",
+    "import_path_help": "Path in the account's files, for example backups/site.sql.gz",
+    "export_title": "Exporting {name}",
+    "import_running_title": "Importing into {name}",
+    "open_in_files": "Open in file manager",
+    "close": "Close"
   }
 }

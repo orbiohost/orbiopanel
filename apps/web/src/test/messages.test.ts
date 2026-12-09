@@ -140,6 +140,9 @@ describe("translations", () => {
       "db_limit_reached",
       "db_user_limit_reached",
       "duplicate_db_user",
+      "invalid_dump_path",
+      "db_export_failed",
+      "db_busy",
     ]
     const missing = codes.filter((c) => !enFlat.has(`errors.${c}`))
     expect(missing).toEqual([])

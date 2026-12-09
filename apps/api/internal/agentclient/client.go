@@ -149,6 +149,7 @@ var knownCodes = map[string]bool{
 	// Databases.
 	"databases_unavailable": true, "invalid_db_name": true, "invalid_db_access": true,
 	"db_exists": true, "db_not_found": true, "db_user_exists": true, "db_user_not_found": true,
+	"invalid_dump_path": true, "db_export_failed": true, "db_busy": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

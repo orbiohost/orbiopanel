@@ -606,6 +606,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/databases/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dump a database to a new .sql.gz file in the account home */
+        post: operations["exportDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/databases/{id}/grants": {
         parameters: {
             query?: never;
@@ -617,6 +634,23 @@ export interface paths {
         /** Set which database users may use a database */
         put: operations["setDatabaseGrants"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{id}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a .sql or .sql.gz file from the account home against a database */
+        post: operations["importDatabase"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1383,6 +1417,11 @@ export interface components {
             /** @example shop_app */
             user_name: string;
         };
+        DbJobOutBody: {
+            job: components["schemas"]["JobBody"];
+            /** @description The dump file, relative to the account home */
+            path: string;
+        };
         DbPasswordOutBody: {
             /** @description Shown once; the panel does not keep it */
             password: string;
@@ -1543,6 +1582,13 @@ export interface components {
         };
         HealthOutBody: {
             status: string;
+        };
+        ImportInBody: {
+            /**
+             * @description A .sql or .sql.gz file in the account home (upload it with the file manager)
+             * @example backups/site.sql.gz
+             */
+            path: string;
         };
         InfoOutBody: {
             agent_version: string;
@@ -1960,6 +2006,7 @@ export type CreateInBody1 = components['schemas']['CreateInBody1'];
 export type CsrfBody = components['schemas']['CsrfBody'];
 export type DatabaseBody = components['schemas']['DatabaseBody'];
 export type DbGrantBody = components['schemas']['DbGrantBody'];
+export type DbJobOutBody = components['schemas']['DbJobOutBody'];
 export type DbPasswordOutBody = components['schemas']['DbPasswordOutBody'];
 export type DbUserBody = components['schemas']['DbUserBody'];
 export type DbUserGrantBody = components['schemas']['DbUserGrantBody'];
@@ -1978,6 +2025,7 @@ export type FileEntryOutBody = components['schemas']['FileEntryOutBody'];
 export type ForgotInputBody = components['schemas']['ForgotInputBody'];
 export type GrantsInBody = components['schemas']['GrantsInBody'];
 export type HealthOutBody = components['schemas']['HealthOutBody'];
+export type ImportInBody = components['schemas']['ImportInBody'];
 export type InfoOutBody = components['schemas']['InfoOutBody'];
 export type Item = components['schemas']['Item'];
 export type JobBody = components['schemas']['JobBody'];
@@ -3392,6 +3440,37 @@ export interface operations {
             };
         };
     };
+    exportDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     setDatabaseGrants: {
         parameters: {
             query?: never;
@@ -3414,6 +3493,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatabaseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    importDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbJobOutBody"];
                 };
             };
             /** @description Error */
