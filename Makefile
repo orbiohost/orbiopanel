@@ -38,6 +38,17 @@ admin: ## Create an admin user: make admin EMAIL=you@example.com NAME="Your Name
 dev: ## Run agent, API, worker, web and the dev proxy on http://localhost:8080
 	bash deploy/dev/run.sh
 
+## --- site runtime image ------------------------------------------------
+OLS_IMAGE ?= orbiopanel/ols:dev
+LITESPEED_KEY_FPR := 3E892522DB44E1B063D366C5011AA62DEDA1F085
+
+.PHONY: images
+images: ## Build the OpenLiteSpeed + PHP site image (OLS_IMAGE=orbiopanel/ols:dev)
+	@gpg --show-keys --with-colons deploy/images/ols/litespeed-archive-keyring.gpg 2>/dev/null \
+	  | grep -q '^fpr:::::::::$(LITESPEED_KEY_FPR):' \
+	  || { echo "LiteSpeed key fingerprint mismatch in deploy/images/ols"; exit 1; }
+	docker build -t "$(OLS_IMAGE)" deploy/images/ols
+
 ## --- code generation ---------------------------------------------------
 .PHONY: gen gen-check
 gen: ## Regenerate sqlc, protobuf, OpenAPI and TS types
@@ -63,9 +74,10 @@ lint: ## Lint Go, proto and TypeScript
 test-go: ## Go unit tests (with the race detector)
 	go test -race ./apps/api/... ./apps/agent/... ./packages/proto/...
 
-test-agent-root: ## Agent tests that need root (real users, ownership, symlink checks)
+test-agent-root: ## Agent tests that need root (real users, ownership, symlink checks; containers with ORBIO_TEST_OLS_IMAGE)
 	@# Root gets its own build cache, so it never leaves root-owned files in yours.
 	sudo env "PATH=$$PATH" GOCACHE=/tmp/orbiopanel-root-gocache GOMODCACHE="$$(go env GOMODCACHE)" \
+	  ORBIO_TEST_OLS_IMAGE="$(ORBIO_TEST_OLS_IMAGE)" \
 	  go test -count=1 -run Linux ./apps/agent/internal/commands/
 
 test-go-integration: ## Go integration tests against the dev Postgres and Redis
@@ -82,7 +94,9 @@ e2e: ## Playwright end-to-end tests (needs `make dev` running)
 fuzz: ## Run each Go fuzz target for 30s
 	for t in FuzzClean:./apps/agent/internal/pathsafe FuzzParsers:./apps/agent/internal/commands FuzzValidateMeta:./apps/agent/internal/server \
 	         FuzzEmail:./apps/api/internal/validate FuzzDomain:./apps/api/internal/validate FuzzRedact:./apps/api/internal/audit \
-	         FuzzCSRF:./apps/api/internal/auth FuzzBackupCode:./apps/api/internal/auth FuzzOpen:./apps/api/internal/crypto \n	         FuzzAccountName:./apps/agent/internal/commands FuzzParsePasswd:./apps/agent/internal/commands; do \
+	         FuzzCSRF:./apps/api/internal/auth FuzzBackupCode:./apps/api/internal/auth FuzzOpen:./apps/api/internal/crypto \
+	         FuzzAccountName:./apps/agent/internal/commands FuzzParsePasswd:./apps/agent/internal/commands \
+	         FuzzRuntimeInputs:./apps/agent/internal/commands; do \
 	  go test -run '^$$' -fuzz "^$${t%%:*}$$" -fuzztime 30s "$${t#*:}"; \
 	done
 
