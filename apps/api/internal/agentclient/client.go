@@ -150,6 +150,9 @@ var knownCodes = map[string]bool{
 	"databases_unavailable": true, "invalid_db_name": true, "invalid_db_access": true,
 	"db_exists": true, "db_not_found": true, "db_user_exists": true, "db_user_not_found": true,
 	"invalid_dump_path": true, "db_export_failed": true, "db_busy": true,
+	// WordPress.
+	"invalid_wp_request": true, "wp_busy": true, "wp_runtime_not_running": true,
+	"wp_docroot_missing": true, "wp_docroot_not_empty": true, "wp_not_installed": true, "wp_bad_output": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

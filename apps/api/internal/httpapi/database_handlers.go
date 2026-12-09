@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
@@ -26,8 +25,8 @@ import (
 // Limits on what one account may hold; an account's limits.databases can
 // lower the first.
 const (
-	maxDatabasesPerAccount = 100
-	maxDbUsersPerAccount   = 100
+	maxDatabasesPerAccount = jobs.MaxDatabasesPerAccount
+	maxDbUsersPerAccount   = jobs.MaxDbUsersPerAccount
 )
 
 // dbShortName is the part after "<account>_"; the agent checks the same rule.
@@ -690,12 +689,4 @@ func exportPath(full string, now time.Time) string {
 }
 
 // databaseLimit is the account's limits.databases, capped at the server's.
-func databaseLimit(a sqlc.HostingAccount) int {
-	var lim struct {
-		Databases int `json:"databases"`
-	}
-	if json.Unmarshal(a.Limits, &lim) == nil && lim.Databases > 0 {
-		return min(lim.Databases, maxDatabasesPerAccount)
-	}
-	return maxDatabasesPerAccount
-}
+func databaseLimit(a sqlc.HostingAccount) int { return jobs.DatabaseLimit(a) }

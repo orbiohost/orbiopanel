@@ -70,6 +70,8 @@ type jobPayload struct {
 	// import (Path is the dump), relative to the account home.
 	DatabaseID uuid.UUID `json:"database_id,omitzero"`
 	Path       string    `json:"path,omitempty"`
+	// Wp: a WordPress job's inputs (SiteID names the site).
+	Wp *wpPayload `json:"wp,omitempty"`
 }
 
 // enqueue creates a job row owned by owner and queues its task. A job that

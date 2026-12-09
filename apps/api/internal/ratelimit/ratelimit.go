@@ -39,6 +39,9 @@ var (
 	// DatabasesPerUser bounds database changes (create, drop, grants,
 	// password resets); each one runs statements as MariaDB's root.
 	DatabasesPerUser = Rule{"db_user", 60, time.Minute}
+	// WordPressPerUser bounds WordPress jobs, which download from
+	// wordpress.org and run PHP; the agent runs one per site at a time.
+	WordPressPerUser = Rule{"wp_user", 30, time.Minute}
 )
 
 // Limiter checks rules against Redis.

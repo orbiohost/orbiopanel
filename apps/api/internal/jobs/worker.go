@@ -69,6 +69,9 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	m.HandleFunc(TypeCertCheck, w.certCheck)
 	m.HandleFunc(TypeDbExport, w.dbJob)
 	m.HandleFunc(TypeDbImport, w.dbJob)
+	for _, t := range []string{TypeWpInstall, TypeWpScan, TypeWpUpdate, TypeWpLsCache, TypeWpPurge} {
+		m.HandleFunc(t, w.wpJob)
+	}
 	return m
 }
 

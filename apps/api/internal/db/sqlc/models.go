@@ -218,3 +218,21 @@ type WebauthnCredential struct {
 	CreatedAt      time.Time
 	LastUsedAt     *time.Time
 }
+
+type WordpressInstall struct {
+	ID             uuid.UUID
+	SiteID         uuid.UUID
+	Status         string
+	Path           string
+	Version        string
+	LscacheEnabled bool
+	AdminUser      string
+	AdminEmail     string
+	DatabaseID     *uuid.UUID
+	DbUserID       *uuid.UUID
+	LastScan       []byte
+	ScannedAt      *time.Time
+	LastError      *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}

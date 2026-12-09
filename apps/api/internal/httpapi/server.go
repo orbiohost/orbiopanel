@@ -110,6 +110,7 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerSites()
 	s.registerFiles()
 	s.registerDatabases()
+	s.registerWordPress()
 	// Raw handlers: streamed downloads and upload chunks are not JSON.
 	r.Get("/api/v1/accounts/{id}/files/download", s.filesDownload)
 	r.Put("/api/v1/accounts/{id}/files/uploads/{upload_id}", s.filesUploadChunk)

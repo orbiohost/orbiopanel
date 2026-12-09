@@ -265,6 +265,18 @@
         ],
         "type": "object"
       },
+      "CacheInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
       "CertBody": {
         "additionalProperties": false,
         "properties": {
@@ -933,6 +945,26 @@
         ],
         "type": "object"
       },
+      "GetOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "blocker": {
+            "description": "Why it cannot be installed now (an error code)",
+            "type": "string"
+          },
+          "can_install": {
+            "type": "boolean"
+          },
+          "install": {
+            "$ref": "#/components/schemas/WpBody",
+            "description": "Absent when WordPress was never installed on the site"
+          }
+        },
+        "required": [
+          "can_install"
+        ],
+        "type": "object"
+      },
       "GrantsInBody": {
         "additionalProperties": false,
         "properties": {
@@ -1052,6 +1084,75 @@
         ],
         "type": "object"
       },
+      "InstallInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "admin_email": {
+            "examples": [
+              "me@example.com"
+            ],
+            "maxLength": 254,
+            "type": "string"
+          },
+          "admin_user": {
+            "description": "Not \"admin\": a guessable name invites attacks",
+            "examples": [
+              "editor"
+            ],
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.@-]+$",
+            "type": "string"
+          },
+          "locale": {
+            "description": "Language WordPress is installed in; default en_US",
+            "enum": [
+              "en_US",
+              "hi_IN"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "examples": [
+              "My blog"
+            ],
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "admin_user",
+          "admin_email"
+        ],
+        "type": "object"
+      },
+      "InstallOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "admin_password": {
+            "description": "Shown once; never stored",
+            "type": "string"
+          },
+          "admin_user": {
+            "type": "string"
+          },
+          "install": {
+            "$ref": "#/components/schemas/WpBody"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobBody"
+          }
+        },
+        "required": [
+          "job",
+          "admin_user",
+          "admin_password",
+          "install"
+        ],
+        "type": "object"
+      },
       "Item": {
         "additionalProperties": false,
         "properties": {
@@ -1117,6 +1218,18 @@
           "status",
           "progress",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "JobOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobBody"
+          }
+        },
+        "required": [
+          "job"
         ],
         "type": "object"
       },
@@ -2330,6 +2443,38 @@
         },
         "type": "object"
       },
+      "UpdateInBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "core": {
+            "description": "Update WordPress itself to the newest version",
+            "type": "boolean"
+          },
+          "plugins": {
+            "description": "Plugin slugs to update",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "themes": {
+            "description": "Theme slugs to update",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "UploadInBody": {
         "additionalProperties": false,
         "properties": {
@@ -2412,6 +2557,125 @@
         "required": [
           "received",
           "size"
+        ],
+        "type": "object"
+      },
+      "WpBody": {
+        "additionalProperties": false,
+        "properties": {
+          "admin_email": {
+            "type": "string"
+          },
+          "admin_user": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "database_id": {
+            "type": "string"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "lscache_active": {
+            "description": "The LiteSpeed Cache plugin is installed and active",
+            "type": "boolean"
+          },
+          "lscache_enabled": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Folder WordPress is in, relative to the account home",
+            "type": "string"
+          },
+          "plugins": {
+            "items": {
+              "$ref": "#/components/schemas/WpComponent"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "scanned_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "site_id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "installing",
+              "active",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/WpComponent"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "update_version": {
+            "description": "Newest WordPress version offered; empty when up to date",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "status",
+          "path",
+          "version",
+          "update_version",
+          "lscache_enabled",
+          "lscache_active",
+          "admin_user",
+          "admin_email",
+          "plugins",
+          "themes",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "WpComponent": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "update_version": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "status",
+          "version"
         ],
         "type": "object"
       }
@@ -6345,6 +6609,315 @@
         "summary": "Add a domain to a site",
         "tags": [
           "sites"
+        ]
+      }
+    },
+    "/api/v1/sites/{id}/wordpress": {
+      "get": {
+        "operationId": "getWordPress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "WordPress on a site: version, plugins, themes, cache (as last checked)",
+        "tags": [
+          "wordpress"
+        ]
+      },
+      "post": {
+        "operationId": "installWordPress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstallInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Install WordPress and LiteSpeed Cache on a site; the admin password is shown once",
+        "tags": [
+          "wordpress"
+        ]
+      }
+    },
+    "/api/v1/sites/{id}/wordpress/lscache": {
+      "post": {
+        "operationId": "setWordPressLsCache",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CacheInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Turn LiteSpeed Cache on or off",
+        "tags": [
+          "wordpress"
+        ]
+      }
+    },
+    "/api/v1/sites/{id}/wordpress/purge": {
+      "post": {
+        "operationId": "purgeWordPressCache",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Purge the site's page cache",
+        "tags": [
+          "wordpress"
+        ]
+      }
+    },
+    "/api/v1/sites/{id}/wordpress/scan": {
+      "post": {
+        "operationId": "scanWordPress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Read WordPress versions, plugins and themes again, and check for updates",
+        "tags": [
+          "wordpress"
+        ]
+      }
+    },
+    "/api/v1/sites/{id}/wordpress/update": {
+      "post": {
+        "operationId": "updateWordPress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Update WordPress core, plugins and themes",
+        "tags": [
+          "wordpress"
         ]
       }
     },
