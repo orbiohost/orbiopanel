@@ -94,7 +94,7 @@ func TestLinuxRuntimeServesSites(t *testing.T) {
 	defer docker.Close()
 	acc := AccountConfig{Root: filepath.Join(base, "accounts"), UIDMin: 59900, UIDMax: 59999}
 	rt := RuntimeConfig{Root: filepath.Join(base, "runtime"), Image: image, PHPVersions: []string{"8.3", "8.4", "8.5", "8.6"}}
-	s := New(acc, rt, docker)
+	s := New(acc, rt, EdgeConfig{}, docker)
 	ctx := context.Background()
 	account := ref("zrtest", 59977)
 	const port = 39977

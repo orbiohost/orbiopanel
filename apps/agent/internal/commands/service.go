@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"sync"
 	"time"
 
 	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
@@ -28,17 +29,25 @@ type Service struct {
 	Accounts AccountConfig
 	// Runtime configures account containers (Phase 1).
 	Runtime RuntimeConfig
+	// Edge configures Caddy (Phase 1).
+	Edge EdgeConfig
 
 	host   hostOps
 	docker dockerOps // nil when no runtime image is configured
+	caddy  caddyOps  // nil when the edge is off
+	// edgeMu serialises ApplyEdge: writing and loading must not interleave.
+	edgeMu sync.Mutex
 }
 
 // New returns a Service working on the real host. A nil docker turns the
-// runtime commands off.
-func New(accounts AccountConfig, runtime RuntimeConfig, docker *Docker) *Service {
-	s := &Service{ProcRoot: "/proc", EtcRoot: "/etc", Accounts: accounts, Runtime: runtime, host: newHost()}
+// runtime commands off; an empty edge.Dir turns the edge off.
+func New(accounts AccountConfig, runtime RuntimeConfig, edge EdgeConfig, docker *Docker) *Service {
+	s := &Service{ProcRoot: "/proc", EtcRoot: "/etc", Accounts: accounts, Runtime: runtime, Edge: edge, host: newHost()}
 	if docker != nil {
 		s.docker = docker
+	}
+	if edge.Dir != "" {
+		s.caddy = NewCaddyAdmin(edge.AdminSocket)
 	}
 	return s
 }

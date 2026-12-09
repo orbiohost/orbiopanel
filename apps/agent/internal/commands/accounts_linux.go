@@ -183,14 +183,36 @@ func writeFileAt(dir int, name string, gid uint32, data []byte) error {
 var runtimeDirs = []string{"ols", "ols/vhosts"}
 
 func (linuxHost) writeRuntime(root, name string, gid uint32, files map[string][]byte) error {
+	_, err := writeTree(root, name, gid, runtimeDirs, files, "ols/vhosts")
+	return err
+}
+
+// edgeDirs are the only directories writeEdge creates.
+var edgeDirs = []string{"certs"}
+
+func (linuxHost) writeEdge(dir string, gid uint32, files map[string][]byte, prune bool) (bool, error) {
+	pruneDir := ""
+	if prune {
+		pruneDir = "certs"
+	}
+	return writeTree(filepath.Dir(dir), filepath.Base(dir), gid, edgeDirs, files, pruneDir)
+}
+
+// writeTree makes root/name (root:gid, 0750) and its subdirectories dirs
+// (parents first) hold files (paths relative to root/name; root:gid, 0640),
+// replacing changed files atomically and never following a symlink. If
+// pruneDir is set, files in it that are not in files are deleted. root must
+// be root-owned and not writable by group or others. Reports whether
+// anything was written or deleted.
+func writeTree(root, name string, gid uint32, dirs []string, files map[string][]byte, pruneDir string) (bool, error) {
 	rfd, err := openRoot(root, true)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer unix.Close(rfd)
 	top, err := ensureDirAt(rfd, name, gid)
 	if err != nil {
-		return err
+		return false, err
 	}
 	fds := map[string]int{"": top}
 	defer func() {
@@ -198,47 +220,55 @@ func (linuxHost) writeRuntime(root, name string, gid uint32, files map[string][]
 			_ = unix.Close(fd)
 		}
 	}()
-	for _, d := range runtimeDirs {
+	for _, d := range dirs {
 		parent, base := filepath.Split(d)
 		fd, err := ensureDirAt(fds[strings.TrimSuffix(parent, "/")], base, gid)
 		if err != nil {
-			return err
+			return false, err
 		}
 		fds[d] = fd
 	}
+	changed := false
 	for rel, data := range files {
 		parent, base := filepath.Split(rel)
 		dir, ok := fds[strings.TrimSuffix(parent, "/")]
 		if !ok || base == "" || strings.HasPrefix(base, ".") {
-			return errors.New("runtime file outside the known directories")
+			return changed, errors.New("file outside the known directories")
 		}
 		if sameContent(dir, base, data) {
 			continue
 		}
 		if err := writeFileAt(dir, base, gid, data); err != nil {
-			return err
+			return changed, err
 		}
+		changed = true
 	}
-	// Remove vhost files for sites that are gone.
-	vfd := fds["ols/vhosts"]
-	dup, err := unix.Dup(vfd) // os.File closes its fd; fds keeps the original
-	if err != nil {
-		return err
+	if pruneDir == "" {
+		return changed, nil
 	}
-	vf := os.NewFile(uintptr(dup), "vhosts")
-	names, err := vf.Readdirnames(-1)
-	_ = vf.Close()
+	pfd, ok := fds[pruneDir]
+	if !ok {
+		return changed, errors.New("prune directory not managed")
+	}
+	dup, err := unix.Dup(pfd) // os.File closes its fd; fds keeps the original
 	if err != nil {
-		return err
+		return changed, err
+	}
+	pf := os.NewFile(uintptr(dup), pruneDir)
+	names, err := pf.Readdirnames(-1)
+	_ = pf.Close()
+	if err != nil {
+		return changed, err
 	}
 	for _, n := range names {
-		if _, keep := files["ols/vhosts/"+n]; !keep {
-			if err := unix.Unlinkat(vfd, n, 0); err != nil && !errors.Is(err, unix.ENOENT) {
-				return err
+		if _, keep := files[pruneDir+"/"+n]; !keep {
+			if err := unix.Unlinkat(pfd, n, 0); err != nil && !errors.Is(err, unix.ENOENT) {
+				return changed, err
 			}
+			changed = true
 		}
 	}
-	return nil
+	return changed, nil
 }
 
 func (h linuxHost) removeRuntime(root, name string) (bool, error) { return h.removeHome(root, name) }

@@ -39,6 +39,18 @@ func run() error {
 	olsImage := flag.String("ols-image", "", "site runtime image (pin by digest in production); empty turns account containers off")
 	phpVersions := flag.String("php-versions", "8.3,8.4,8.5,8.6", "PHP versions the site image offers (its PHP_VERSIONS build argument)")
 	dockerHost := flag.String("docker-host", commands.DefaultDockerHost, "Docker Engine socket")
+	edgeDir := flag.String("edge-dir", "", "directory for Caddy's config and uploaded certificates (e.g. /etc/caddy/orbiopanel); empty turns the edge off")
+	caddySocket := flag.String("caddy-admin-socket", "/run/caddy/admin.sock", "Caddy's admin API Unix socket")
+	caddyGroup := flag.String("caddy-group", "caddy", "group Caddy runs as (may read the edge directory)")
+	edgeHTTP := flag.String("edge-http-addr", ":80", "Caddy's HTTP listen address")
+	edgeHTTPS := flag.String("edge-https-addr", ":443", "Caddy's HTTPS listen address")
+	panelHost := flag.String("panel-host", "", "the panel's own host name, served by Caddy (empty: none, as in development)")
+	panelAPI := flag.String("panel-api-upstream", "127.0.0.1:8081", "the panel API's address")
+	panelWeb := flag.String("panel-web-upstream", "127.0.0.1:3000", "the panel web app's address")
+	acmeEmail := flag.String("acme-email", "", "contact address for ACME accounts")
+	acmeCA := flag.String("acme-ca", "", "ACME directory URL replacing Let's Encrypt and ZeroSSL (e.g. Pebble in development)")
+	acmeCARoot := flag.String("acme-ca-root", "", "PEM file Caddy trusts for --acme-ca's HTTPS")
+	edgeLogDir := flag.String("edge-log-dir", "", "directory for the panel's access log (e.g. /var/log/caddy)")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -94,11 +106,43 @@ func run() error {
 		log.Warn("agent.runtime_off", "reason", "no --ols-image; account containers are disabled")
 	}
 
+	edge := commands.EdgeConfig{
+		Dir: *edgeDir, AdminSocket: *caddySocket, HTTPAddr: *edgeHTTP, HTTPSAddr: *edgeHTTPS,
+		PanelHost: *panelHost, PanelAPI: *panelAPI, PanelWeb: *panelWeb,
+		ACMEEmail: *acmeEmail, ACMECA: *acmeCA, ACMECARoot: *acmeCARoot, LogDir: *edgeLogDir,
+	}
+	if edge.Dir != "" {
+		edge.Dir = filepath.Clean(edge.Dir)
+		cg, err := user.LookupGroup(*caddyGroup)
+		if err != nil {
+			return fmt.Errorf("lookup caddy group %q: %w", *caddyGroup, err)
+		}
+		cgid, err := strconv.ParseUint(cg.Gid, 10, 32)
+		if err != nil {
+			return err
+		}
+		edge.GID = uint32(cgid)
+	}
+	if err := edge.Validate(); err != nil {
+		return err
+	}
+	slog.SetDefault(log)
+	svc := commands.New(accounts, rt, edge, docker)
+	if edge.Dir == "" {
+		log.Warn("agent.edge_off", "reason", "no --edge-dir; sites are not routed through Caddy")
+	} else if os.Geteuid() == 0 {
+		// A new server has no Caddy config yet: write one without sites so
+		// Caddy can start. An existing one is left alone.
+		if err := svc.BootstrapEdge(func(p string) bool { _, err := os.Lstat(p); return err == nil }); err != nil {
+			return fmt.Errorf("bootstrap edge config: %w", err)
+		}
+	}
+
 	l, err := server.ListenUnix(*socket, gid)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
-	srv := server.New(commands.New(accounts, rt, docker), server.Options{AllowedUIDs: []uint32{uint32(uid)}, Logger: log})
+	srv := server.New(svc, server.Options{AllowedUIDs: []uint32{uint32(uid)}, Logger: log})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -109,6 +153,7 @@ func run() error {
 	}()
 
 	log.Info("agent.start", "version", version.Version, "socket", *socket, "api_uid", uid,
-		"accounts_root", accounts.Root, "runtime_root", rt.Root, "ols_image", rt.Image, "root", os.Geteuid() == 0)
+		"accounts_root", accounts.Root, "runtime_root", rt.Root, "ols_image", rt.Image, "edge_dir", edge.Dir,
+		"root", os.Geteuid() == 0)
 	return srv.Serve(l)
 }

@@ -30,6 +30,7 @@ const (
 	AgentService_ListAccounts_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ListAccounts"
 	AgentService_EnsureAccountRuntime_FullMethodName = "/orbiopanel.agent.v1.AgentService/EnsureAccountRuntime"
 	AgentService_RemoveAccountRuntime_FullMethodName = "/orbiopanel.agent.v1.AgentService/RemoveAccountRuntime"
+	AgentService_ApplyEdge_FullMethodName            = "/orbiopanel.agent.v1.AgentService/ApplyEdge"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -62,6 +63,15 @@ type AgentServiceClient interface {
 	// Removes the container, its network and its config. Succeeds if they are
 	// already gone. Leaves the account's home untouched.
 	RemoveAccountRuntime(ctx context.Context, in *RemoveAccountRuntimeRequest, opts ...grpc.CallOption) (*RemoveAccountRuntimeResponse, error)
+	// Replaces every site route on the edge with the complete list given and
+	// loads the result into Caddy through its admin socket. Hosts that are not
+	// in the list stop being served. The config is built by the agent from the
+	// typed fields only (the panel's own route comes from the agent's flags)
+	// and is also saved, so Caddy starts with it after a reboot. Idempotent.
+	// "edge_disabled" if the agent has no edge configured; "edge_unavailable"
+	// if Caddy could not be reached or refused the config (the saved file is
+	// then left as it was).
+	ApplyEdge(ctx context.Context, in *ApplyEdgeRequest, opts ...grpc.CallOption) (*ApplyEdgeResponse, error)
 }
 
 type agentServiceClient struct {
@@ -142,6 +152,16 @@ func (c *agentServiceClient) RemoveAccountRuntime(ctx context.Context, in *Remov
 	return out, nil
 }
 
+func (c *agentServiceClient) ApplyEdge(ctx context.Context, in *ApplyEdgeRequest, opts ...grpc.CallOption) (*ApplyEdgeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApplyEdgeResponse)
+	err := c.cc.Invoke(ctx, AgentService_ApplyEdge_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -172,6 +192,15 @@ type AgentServiceServer interface {
 	// Removes the container, its network and its config. Succeeds if they are
 	// already gone. Leaves the account's home untouched.
 	RemoveAccountRuntime(context.Context, *RemoveAccountRuntimeRequest) (*RemoveAccountRuntimeResponse, error)
+	// Replaces every site route on the edge with the complete list given and
+	// loads the result into Caddy through its admin socket. Hosts that are not
+	// in the list stop being served. The config is built by the agent from the
+	// typed fields only (the panel's own route comes from the agent's flags)
+	// and is also saved, so Caddy starts with it after a reboot. Idempotent.
+	// "edge_disabled" if the agent has no edge configured; "edge_unavailable"
+	// if Caddy could not be reached or refused the config (the saved file is
+	// then left as it was).
+	ApplyEdge(context.Context, *ApplyEdgeRequest) (*ApplyEdgeResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -202,6 +231,9 @@ func (UnimplementedAgentServiceServer) EnsureAccountRuntime(context.Context, *En
 }
 func (UnimplementedAgentServiceServer) RemoveAccountRuntime(context.Context, *RemoveAccountRuntimeRequest) (*RemoveAccountRuntimeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveAccountRuntime not implemented")
+}
+func (UnimplementedAgentServiceServer) ApplyEdge(context.Context, *ApplyEdgeRequest) (*ApplyEdgeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ApplyEdge not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -350,6 +382,24 @@ func _AgentService_RemoveAccountRuntime_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_ApplyEdge_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApplyEdgeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ApplyEdge(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ApplyEdge_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ApplyEdge(ctx, req.(*ApplyEdgeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -384,6 +434,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RemoveAccountRuntime",
 			Handler:    _AgentService_RemoveAccountRuntime_Handler,
+		},
+		{
+			MethodName: "ApplyEdge",
+			Handler:    _AgentService_ApplyEdge_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

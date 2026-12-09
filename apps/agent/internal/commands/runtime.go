@@ -301,6 +301,10 @@ func renderRuntimeFiles(uid, gid uint32, vhosts []vhost, lim limits) map[string]
 	}
 	files["ols/php-workers"] = []byte(workers.String())
 
+	// useIpInProxyHeader 1 takes the client address from X-Forwarded-For.
+	// Only processes on the host can reach the container's loopback-published
+	// port (other containers cannot), and Caddy, the one that does, replaces
+	// any X-Forwarded-For a visitor sends with the visitor's real address.
 	var c strings.Builder
 	c.WriteString(`# Written by the Orbiopanel agent. Do not edit: changes are overwritten.
 serverName                orbio
@@ -314,7 +318,7 @@ gracefulRestartTimeout    30
 mime                      conf/mime.properties
 showVersionNumber         0
 enableIpGeo               0
-useIpInProxyHeader        0
+useIpInProxyHeader        1
 
 errorlog /home/site/logs/error.log {
   logLevel                WARN

@@ -66,6 +66,11 @@ type hostOps interface {
 	writeRuntime(root, name string, gid uint32, files map[string][]byte) error
 	// removeRuntime deletes root/name; false if it did not exist.
 	removeRuntime(root, name string) (bool, error)
+	// writeEdge makes the absolute directory dir (root:gid, 0750, its parent
+	// root-owned) and dir/certs hold files the same way writeRuntime does;
+	// with prune, files in certs that are not in files are deleted. Reports
+	// whether anything changed.
+	writeEdge(dir string, gid uint32, files map[string][]byte, prune bool) (bool, error)
 	// ensureDocRoots creates each missing directory of every relative path
 	// under the home root/name, owned by uid:gid (0755), and puts a starter
 	// index.html into each document root it had to create. Existing folders

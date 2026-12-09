@@ -30,3 +30,6 @@ func (otherHost) removeRuntime(string, string) (bool, error) { return false, err
 func (otherHost) ensureDocRoots(string, string, uint32, uint32, []string) error {
 	return errUnsupported
 }
+func (otherHost) writeEdge(string, uint32, map[string][]byte, bool) (bool, error) {
+	return false, errUnsupported
+}

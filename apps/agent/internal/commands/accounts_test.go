@@ -30,9 +30,35 @@ type fakeHost struct {
 	// docRoots holds what ensureDocRoots was given, per account.
 	docRoots   map[string][]string
 	docRootErr error
+	// edge holds the edge directory's files after writeEdge calls.
+	edge      map[string][]byte
+	edgeCalls int
 }
 
 func (f *fakeHost) isRoot() bool { return f.root }
+
+func (f *fakeHost) writeEdge(_ string, _ uint32, files map[string][]byte, prune bool) (bool, error) {
+	f.edgeCalls++
+	if f.edge == nil {
+		f.edge = map[string][]byte{}
+	}
+	changed := false
+	for k, v := range files {
+		if string(f.edge[k]) != string(v) {
+			f.edge[k] = slices.Clone(v)
+			changed = true
+		}
+	}
+	if prune {
+		for k := range f.edge {
+			if _, keep := files[k]; !keep && strings.HasPrefix(k, "certs/") {
+				delete(f.edge, k)
+				changed = true
+			}
+		}
+	}
+	return changed, nil
+}
 
 func (f *fakeHost) writeRuntime(_, name string, _ uint32, files map[string][]byte) error {
 	if f.runtime == nil {

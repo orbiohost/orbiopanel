@@ -52,6 +52,62 @@ service AgentService {
   // Removes the container, its network and its config. Succeeds if they are
   // already gone. Leaves the account's home untouched.
   rpc RemoveAccountRuntime(RemoveAccountRuntimeRequest) returns (RemoveAccountRuntimeResponse);
+
+  // Edge proxy (Phase 1a): Caddy, the only public listener.
+
+  // Replaces every site route on the edge with the complete list given and
+  // loads the result into Caddy through its admin socket. Hosts that are not
+  // in the list stop being served. The config is built by the agent from the
+  // typed fields only (the panel's own route comes from the agent's flags)
+  // and is also saved, so Caddy starts with it after a reboot. Idempotent.
+  // "edge_disabled" if the agent has no edge configured; "edge_unavailable"
+  // if Caddy could not be reached or refused the config (the saved file is
+  // then left as it was).
+  rpc ApplyEdge(ApplyEdgeRequest) returns (ApplyEdgeResponse);
+}
+
+// How the edge serves a host.
+enum EdgeTls {
+  EDGE_TLS_UNSPECIFIED = 0; // refused
+  // Plain HTTP only: no certificate yet (for example while DNS is not ready).
+  EDGE_TLS_NONE = 1;
+  // HTTPS with a certificate Caddy obtains and renews over ACME; HTTP
+  // redirects to HTTPS.
+  EDGE_TLS_ACME = 2;
+  // HTTPS with the certificate and key in the request; HTTP redirects to HTTPS.
+  EDGE_TLS_UPLOADED = 3;
+}
+
+// One host name the edge answers for.
+message EdgeHost {
+  // Lower-case ASCII (IDNs in punycode), no wildcards; unique in the request
+  // and never the panel's own host.
+  string name = 1;
+  // Loopback port of the account container that serves it (1024..65535).
+  uint32 upstream_port = 2;
+  // If set, another host in the same request: requests are redirected there
+  // (301, path and query kept) instead of being proxied.
+  string redirect_to = 3;
+  // Answer 503 instead of proxying (the account is suspended).
+  bool suspended = 4;
+  EdgeTls tls = 5;
+  // EDGE_TLS_UPLOADED only: PEM certificate chain (leaf first, at most 32 KiB)
+  // valid for name, and its PEM private key (at most 16 KiB).
+  string cert_pem = 6;
+  string key_pem = 7;
+}
+
+message ApplyEdgeRequest {
+  RequestMeta meta = 1;
+  // At most 10000 hosts.
+  repeated EdgeHost hosts = 2;
+}
+
+message ApplyEdgeResponse {
+  // Hosts now served.
+  uint32 hosts = 1;
+  // False if the config was already exactly this one (nothing was reloaded).
+  bool changed = 2;
 }
 
 // Resource limits for an account's container. Zero means the agent default.
