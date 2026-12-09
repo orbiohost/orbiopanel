@@ -80,8 +80,24 @@ func TestStatusFor(t *testing.T) {
 		-time.Hour:          Expired,
 	}
 	for d, want := range cases {
-		if got := StatusFor(now.Add(d), now); got != want {
-			t.Errorf("%v left: %s, want %s", d, got, want)
+		// A 90-day certificate, and one whose start is unknown, use 14 days.
+		if got := StatusFor(now.Add(d-90*24*time.Hour), now.Add(d), now); got != want {
+			t.Errorf("90-day, %v left: %s, want %s", d, got, want)
+		}
+		if got := StatusFor(time.Time{}, now.Add(d), now); got != want {
+			t.Errorf("unknown start, %v left: %s, want %s", d, got, want)
+		}
+	}
+	// Short-lived (6-day) certificates: expiring only in their last 36 hours.
+	short := map[time.Duration]string{
+		5 * 24 * time.Hour: Issued,
+		37 * time.Hour:     Issued,
+		35 * time.Hour:     Expiring,
+		-time.Minute:       Expired,
+	}
+	for d, want := range short {
+		if got := StatusFor(now.Add(d-6*24*time.Hour), now.Add(d), now); got != want {
+			t.Errorf("6-day, %v left: %s, want %s", d, got, want)
 		}
 	}
 }

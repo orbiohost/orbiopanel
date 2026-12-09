@@ -123,7 +123,7 @@ func nextCertState(c sqlc.Certificate, leaf *x509.Certificate, probeErr error, n
 	switch {
 	case leaf != nil:
 		info := certs.InfoOf(leaf)
-		s.info, s.status = &info, certs.StatusFor(info.NotAfter, now)
+		s.info, s.status = &info, certs.StatusFor(info.NotBefore, info.NotAfter, now)
 	case c.NotAfter != nil:
 		// Served before (or uploaded): judge by the dates we know.
 		info := certs.Info{NotAfter: *c.NotAfter}
@@ -133,7 +133,7 @@ func nextCertState(c sqlc.Certificate, leaf *x509.Certificate, probeErr error, n
 		if c.Issuer != nil {
 			info.Issuer = *c.Issuer
 		}
-		s.info, s.status = &info, certs.StatusFor(*c.NotAfter, now)
+		s.info, s.status = &info, certs.StatusFor(info.NotBefore, info.NotAfter, now)
 		why := "it presented a different one"
 		if probeErr != nil {
 			why = certs.Clean(probeErr.Error(), 300)
@@ -159,7 +159,7 @@ func certNotice(status, domain string) (title, body string, ok bool) {
 	case certs.Failed:
 		return "HTTPS certificate not issued", fmt.Sprintf("%s still has no HTTPS certificate. Check its DNS records.", domain), true
 	case certs.Expiring:
-		return "HTTPS certificate expires soon", fmt.Sprintf("The certificate for %s expires in less than 14 days.", domain), true
+		return "HTTPS certificate expires soon", fmt.Sprintf("The certificate for %s expires soon and has not been renewed yet.", domain), true
 	case certs.Expired:
 		return "HTTPS certificate expired", fmt.Sprintf("The certificate for %s has expired; visitors see a warning.", domain), true
 	}

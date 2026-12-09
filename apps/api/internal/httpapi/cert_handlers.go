@@ -90,7 +90,7 @@ func (s *Server) registerCertificates(accepted func(id, method, path, summary st
 			meta := map[string]any{"name": d.Name, "issuer": issuer, "not_after": na}
 			return s.changeSites(ctx, a, "certificate.upload", meta, func(q *sqlc.Queries) (sqlc.Site, error) {
 				if _, err := q.UploadCertificate(ctx, sqlc.UploadCertificateParams{
-					DomainID: d.ID, Status: certs.StatusFor(na, s.now()), NotBefore: &nb, NotAfter: &na,
+					DomainID: d.ID, Status: certs.StatusFor(nb, na, s.now()), NotBefore: &nb, NotAfter: &na,
 					Issuer: &issuer, CertPem: &up.CertPEM, KeyEnc: sealed,
 				}); err != nil {
 					return site, err

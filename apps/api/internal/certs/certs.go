@@ -36,9 +36,10 @@ const (
 )
 
 const (
-	// ExpiringWithin is when a certificate counts as expiring. Caddy renews
-	// ACME certificates with about a third of their lifetime left (30 days
-	// for Let's Encrypt), so one this close to its end did not renew.
+	// ExpiringWithin is when a certificate counts as expiring, or a quarter
+	// of its lifetime if that is shorter (see StatusFor). Caddy renews ACME
+	// certificates with a third of their lifetime left (30 days for 90-day
+	// ones), so one this close to its end did not renew.
 	ExpiringWithin = 14 * 24 * time.Hour
 	// PendingTimeout is how long an ACME request may stay pending before it
 	// is shown as failed. Caddy keeps retrying in the background.
@@ -54,12 +55,18 @@ const (
 func KeyAAD(domainID string) string { return "certificate-key:" + domainID }
 
 // StatusFor returns issued, expiring or expired for a certificate valid
-// until notAfter.
-func StatusFor(notAfter, now time.Time) string {
+// from notBefore (zero if unknown) until notAfter. Short-lived certificates
+// (days, not months) count as expiring only in the last quarter of their
+// lifetime, so a fresh one is not reported as a problem.
+func StatusFor(notBefore, notAfter, now time.Time) string {
+	within := ExpiringWithin
+	if !notBefore.IsZero() && notAfter.After(notBefore) {
+		within = min(within, notAfter.Sub(notBefore)/4)
+	}
 	switch {
 	case !now.Before(notAfter):
 		return Expired
-	case notAfter.Sub(now) < ExpiringWithin:
+	case notAfter.Sub(now) < within:
 		return Expiring
 	}
 	return Issued
