@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+**/.next
+**/node_modules
+apps/api/openapi.json
+packages/types/src/api.ts
+apps/api/internal/db/sqlc
+packages/proto/gen
+**/next-env.d.ts
