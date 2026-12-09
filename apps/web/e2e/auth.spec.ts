@@ -1,4 +1,4 @@
-import { expect, signIn, signOut, test } from "./support/fixtures"
+import { expect, formAlert, signIn, signOut, test } from "./support/fixtures"
 import { waitForMessageTo } from "./support/mailpit"
 
 test("password sign-in lands on the dashboard; sign-out ends the session", async ({ page, user }) => {
@@ -17,20 +17,20 @@ test("password sign-in lands on the dashboard; sign-out ends the session", async
 
 test("a wrong password shows one generic message", async ({ page, user }) => {
   await signIn(page, { ...user, password: "definitely not it" })
-  await expect(page.getByRole("alert")).toHaveText("That email and password don't match.")
+  await expect(formAlert(page)).toHaveText("That email and password don't match.")
   // An unknown account gets exactly the same answer.
   await signIn(page, { ...user, email: "nobody-here@example.com" })
-  await expect(page.getByRole("alert")).toHaveText("That email and password don't match.")
+  await expect(formAlert(page)).toHaveText("That email and password don't match.")
 })
 
 test("repeated failures are rate limited and lock the account", async ({ page, user }) => {
   for (let i = 0; i < 5; i++) {
     await signIn(page, { ...user, password: `wrong ${i}` })
-    await expect(page.getByRole("alert")).toBeVisible()
+    await expect(formAlert(page)).toBeVisible()
   }
   // Even the right password is refused now.
   await signIn(page, user)
-  await expect(page.getByRole("alert")).toContainText(/Too many attempts|don't match/)
+  await expect(formAlert(page)).toContainText(/Too many attempts|don't match/)
   await expect(page).toHaveURL(/\/login/)
 })
 
