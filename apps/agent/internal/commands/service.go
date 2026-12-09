@@ -26,13 +26,21 @@ type Service struct {
 	EtcRoot  string
 	// Accounts configures hosting accounts (Phase 1).
 	Accounts AccountConfig
+	// Runtime configures account containers (Phase 1).
+	Runtime RuntimeConfig
 
-	host hostOps
+	host   hostOps
+	docker dockerOps // nil when no runtime image is configured
 }
 
-// New returns a Service working on the real host.
-func New(accounts AccountConfig) *Service {
-	return &Service{ProcRoot: "/proc", EtcRoot: "/etc", Accounts: accounts, host: newHost()}
+// New returns a Service working on the real host. A nil docker turns the
+// runtime commands off.
+func New(accounts AccountConfig, runtime RuntimeConfig, docker *Docker) *Service {
+	s := &Service{ProcRoot: "/proc", EtcRoot: "/etc", Accounts: accounts, Runtime: runtime, host: newHost()}
+	if docker != nil {
+		s.docker = docker
+	}
+	return s
 }
 
 // SystemInfo returns read-only host facts. It starts no processes.
@@ -81,7 +89,15 @@ func (s *Service) SystemInfo(_ context.Context, _ *agentv1.SystemInfoRequest) (*
 		Load15:               l15,
 		AgentVersion:         version.Version,
 		ServerTime:           timestamppb.New(time.Now()),
+		PhpVersions:          s.phpVersions(),
 	}, nil
+}
+
+func (s *Service) phpVersions() []string {
+	if s.docker == nil || s.Runtime.Image == "" {
+		return nil
+	}
+	return s.Runtime.PHPVersions
 }
 
 func readCapped(path string) ([]byte, error) {

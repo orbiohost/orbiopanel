@@ -59,6 +59,12 @@ type hostOps interface {
 	// removeHome deletes root/name and everything in it; false if it did not exist.
 	removeHome(root, name string) (bool, error)
 	listHomes(root string) ([]string, error)
+	// writeRuntime makes root/name (root:gid, 0750) hold exactly files
+	// (paths relative to it, files root:gid 0640), replacing changed files
+	// atomically and deleting stale ones under ols/vhosts.
+	writeRuntime(root, name string, gid uint32, files map[string][]byte) error
+	// removeRuntime deletes root/name; false if it did not exist.
+	removeRuntime(root, name string) (bool, error)
 }
 
 func (s *Service) checkRef(ref *agentv1.AccountRef) (name string, uid uint32, err error) {
@@ -267,7 +273,7 @@ func (s *Service) SetAccountSuspended(ctx context.Context, req *agentv1.SetAccou
 }
 
 // ListAccounts reports every account user and home directory on the host.
-func (s *Service) ListAccounts(_ context.Context, _ *agentv1.ListAccountsRequest) (*agentv1.ListAccountsResponse, error) {
+func (s *Service) ListAccounts(ctx context.Context, _ *agentv1.ListAccountsRequest) (*agentv1.ListAccountsResponse, error) {
 	idx, err := s.passwd()
 	if err != nil {
 		return nil, err
@@ -302,6 +308,17 @@ func (s *Service) ListAccounts(_ context.Context, _ *agentv1.ListAccountsRequest
 	for _, h := range homes {
 		if ValidAccountName(h) {
 			get(h).HomeExists = true
+		}
+	}
+	if s.docker != nil {
+		ctrs, err := s.docker.states(ctx)
+		if err != nil {
+			return nil, dockerFailure(err, "list containers")
+		}
+		for name, state := range ctrs {
+			if ValidAccountName(name) {
+				get(name).ContainerState = state
+			}
 		}
 	}
 	out := &agentv1.ListAccountsResponse{Accounts: make([]*agentv1.AccountState, 0, len(states))}

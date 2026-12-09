@@ -3,10 +3,13 @@
 package commands
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/unix"
 
@@ -108,3 +111,134 @@ func (linuxHost) listHomes(root string) ([]string, error) {
 	}
 	return out, nil
 }
+
+// ensureDirAt makes parent/name a directory owned by root:gid with mode
+// 0750 and returns an fd for it. O_NOFOLLOW refuses a symlink in its place.
+func ensureDirAt(parent int, name string, gid uint32) (int, error) {
+	if err := unix.Mkdirat(parent, name, 0o750); err != nil && !errors.Is(err, unix.EEXIST) {
+		return -1, err
+	}
+	fd, err := unix.Openat(parent, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return -1, err
+	}
+	if err := unix.Fchown(fd, 0, int(gid)); err != nil {
+		unix.Close(fd)
+		return -1, err
+	}
+	if err := unix.Fchmod(fd, 0o750); err != nil {
+		unix.Close(fd)
+		return -1, err
+	}
+	return fd, nil
+}
+
+// sameContent reports whether dir/name is a regular file holding want.
+func sameContent(dir int, name string, want []byte) bool {
+	fd, err := unix.Openat(dir, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return false
+	}
+	f := os.NewFile(uintptr(fd), name)
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() || st.Size() != int64(len(want)) {
+		return false
+	}
+	got, err := io.ReadAll(io.LimitReader(f, int64(len(want))+1))
+	return err == nil && bytes.Equal(got, want)
+}
+
+// writeFileAt replaces dir/name with data (root:gid, 0640) through a
+// temporary file and rename, so a reader never sees a half-written file.
+func writeFileAt(dir int, name string, gid uint32, data []byte) error {
+	tmp := ".tmp-" + name
+	_ = unix.Unlinkat(dir, tmp, 0)
+	fd, err := unix.Openat(dir, tmp, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o600)
+	if err != nil {
+		return err
+	}
+	f := os.NewFile(uintptr(fd), tmp)
+	_, werr := f.Write(data)
+	if werr == nil {
+		werr = f.Chown(0, int(gid))
+	}
+	if werr == nil {
+		werr = f.Chmod(0o640)
+	}
+	if werr == nil {
+		werr = f.Sync()
+	}
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr != nil {
+		_ = unix.Unlinkat(dir, tmp, 0)
+		return werr
+	}
+	return unix.Renameat(dir, tmp, dir, name)
+}
+
+// runtimeDirs are the only directories writeRuntime creates, parents first.
+var runtimeDirs = []string{"ols", "ols/vhosts"}
+
+func (linuxHost) writeRuntime(root, name string, gid uint32, files map[string][]byte) error {
+	rfd, err := openRoot(root, true)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(rfd)
+	top, err := ensureDirAt(rfd, name, gid)
+	if err != nil {
+		return err
+	}
+	fds := map[string]int{"": top}
+	defer func() {
+		for _, fd := range fds {
+			unix.Close(fd)
+		}
+	}()
+	for _, d := range runtimeDirs {
+		parent, base := filepath.Split(d)
+		fd, err := ensureDirAt(fds[strings.TrimSuffix(parent, "/")], base, gid)
+		if err != nil {
+			return err
+		}
+		fds[d] = fd
+	}
+	for rel, data := range files {
+		parent, base := filepath.Split(rel)
+		dir, ok := fds[strings.TrimSuffix(parent, "/")]
+		if !ok || base == "" || strings.HasPrefix(base, ".") {
+			return errors.New("runtime file outside the known directories")
+		}
+		if sameContent(dir, base, data) {
+			continue
+		}
+		if err := writeFileAt(dir, base, gid, data); err != nil {
+			return err
+		}
+	}
+	// Remove vhost files for sites that are gone.
+	vfd := fds["ols/vhosts"]
+	dup, err := unix.Dup(vfd) // os.File closes its fd; fds keeps the original
+	if err != nil {
+		return err
+	}
+	vf := os.NewFile(uintptr(dup), "vhosts")
+	names, err := vf.Readdirnames(-1)
+	_ = vf.Close()
+	if err != nil {
+		return err
+	}
+	for _, n := range names {
+		if _, keep := files["ols/vhosts/"+n]; !keep {
+			if err := unix.Unlinkat(vfd, n, 0); err != nil && !errors.Is(err, unix.ENOENT) {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (h linuxHost) removeRuntime(root, name string) (bool, error) { return h.removeHome(root, name) }

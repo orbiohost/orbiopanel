@@ -35,6 +35,10 @@ func run() error {
 	accountsRoot := flag.String("accounts-root", commands.DefaultAccounts.Root, "directory that holds hosting account homes")
 	uidMin := flag.Uint("account-uid-min", uint(commands.DefaultAccounts.UIDMin), "lowest uid for hosting accounts")
 	uidMax := flag.Uint("account-uid-max", uint(commands.DefaultAccounts.UIDMax), "highest uid for hosting accounts")
+	runtimeRoot := flag.String("runtime-root", commands.DefaultRuntimeRoot, "directory that holds each account's web server config")
+	olsImage := flag.String("ols-image", "", "site runtime image (pin by digest in production); empty turns account containers off")
+	phpVersions := flag.String("php-versions", "8.3,8.4,8.5,8.6", "PHP versions the site image offers (its PHP_VERSIONS build argument)")
+	dockerHost := flag.String("docker-host", commands.DefaultDockerHost, "Docker Engine socket")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -73,11 +77,28 @@ func run() error {
 		return errors.New("account uid range must be within 1000..2^31 and min <= max")
 	}
 
+	rt := commands.RuntimeConfig{Root: filepath.Clean(*runtimeRoot), Image: *olsImage}
+	if !filepath.IsAbs(rt.Root) || rt.Root == "/" || rt.Root == accounts.Root {
+		return fmt.Errorf("runtime root %q must be an absolute directory below / and not the accounts root", *runtimeRoot)
+	}
+	if rt.PHPVersions, err = commands.ParsePHPVersions(*phpVersions); err != nil {
+		return err
+	}
+	var docker *commands.Docker
+	if rt.Image != "" {
+		if docker, err = commands.NewDocker(*dockerHost); err != nil {
+			return fmt.Errorf("docker client: %w", err)
+		}
+		defer docker.Close()
+	} else {
+		log.Warn("agent.runtime_off", "reason", "no --ols-image; account containers are disabled")
+	}
+
 	l, err := server.ListenUnix(*socket, gid)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
-	srv := server.New(commands.New(accounts), server.Options{AllowedUIDs: []uint32{uint32(uid)}, Logger: log})
+	srv := server.New(commands.New(accounts, rt, docker), server.Options{AllowedUIDs: []uint32{uint32(uid)}, Logger: log})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -88,6 +109,6 @@ func run() error {
 	}()
 
 	log.Info("agent.start", "version", version.Version, "socket", *socket, "api_uid", uid,
-		"accounts_root", accounts.Root, "root", os.Geteuid() == 0)
+		"accounts_root", accounts.Root, "runtime_root", rt.Root, "ols_image", rt.Image, "root", os.Geteuid() == 0)
 	return srv.Serve(l)
 }

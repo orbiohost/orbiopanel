@@ -23,3 +23,7 @@ func (otherHost) run(context.Context, execsafe.Binary, []string) error {
 func (otherHost) ensureHome(string, string, uint32, uint32) error { return errUnsupported }
 func (otherHost) removeHome(string, string) (bool, error)         { return false, errUnsupported }
 func (otherHost) listHomes(string) ([]string, error)              { return nil, errUnsupported }
+func (otherHost) writeRuntime(string, string, uint32, map[string][]byte) error {
+	return errUnsupported
+}
+func (otherHost) removeRuntime(string, string) (bool, error) { return false, errUnsupported }

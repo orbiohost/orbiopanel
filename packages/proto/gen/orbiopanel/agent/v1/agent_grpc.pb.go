@@ -23,11 +23,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentService_SystemInfo_FullMethodName          = "/orbiopanel.agent.v1.AgentService/SystemInfo"
-	AgentService_EnsureAccount_FullMethodName       = "/orbiopanel.agent.v1.AgentService/EnsureAccount"
-	AgentService_DeleteAccount_FullMethodName       = "/orbiopanel.agent.v1.AgentService/DeleteAccount"
-	AgentService_SetAccountSuspended_FullMethodName = "/orbiopanel.agent.v1.AgentService/SetAccountSuspended"
-	AgentService_ListAccounts_FullMethodName        = "/orbiopanel.agent.v1.AgentService/ListAccounts"
+	AgentService_SystemInfo_FullMethodName           = "/orbiopanel.agent.v1.AgentService/SystemInfo"
+	AgentService_EnsureAccount_FullMethodName        = "/orbiopanel.agent.v1.AgentService/EnsureAccount"
+	AgentService_DeleteAccount_FullMethodName        = "/orbiopanel.agent.v1.AgentService/DeleteAccount"
+	AgentService_SetAccountSuspended_FullMethodName  = "/orbiopanel.agent.v1.AgentService/SetAccountSuspended"
+	AgentService_ListAccounts_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ListAccounts"
+	AgentService_EnsureAccountRuntime_FullMethodName = "/orbiopanel.agent.v1.AgentService/EnsureAccountRuntime"
+	AgentService_RemoveAccountRuntime_FullMethodName = "/orbiopanel.agent.v1.AgentService/RemoveAccountRuntime"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -48,6 +50,15 @@ type AgentServiceClient interface {
 	// Lists the account users and home directories the agent can see, for the
 	// panel's reconcile job. Read-only.
 	ListAccounts(ctx context.Context, in *ListAccountsRequest, opts ...grpc.CallOption) (*ListAccountsResponse, error)
+	// Writes the account's web server config from a typed list of sites and
+	// makes the container match it: the agent's configured image, the given
+	// limits and loopback port, running (or stopped when suspended). A change
+	// to the config or the container spec recreates the container. Idempotent.
+	// The account's Linux user must exist (EnsureAccount first).
+	EnsureAccountRuntime(ctx context.Context, in *EnsureAccountRuntimeRequest, opts ...grpc.CallOption) (*EnsureAccountRuntimeResponse, error)
+	// Removes the container, its network and its config. Succeeds if they are
+	// already gone. Leaves the account's home untouched.
+	RemoveAccountRuntime(ctx context.Context, in *RemoveAccountRuntimeRequest, opts ...grpc.CallOption) (*RemoveAccountRuntimeResponse, error)
 }
 
 type agentServiceClient struct {
@@ -108,6 +119,26 @@ func (c *agentServiceClient) ListAccounts(ctx context.Context, in *ListAccountsR
 	return out, nil
 }
 
+func (c *agentServiceClient) EnsureAccountRuntime(ctx context.Context, in *EnsureAccountRuntimeRequest, opts ...grpc.CallOption) (*EnsureAccountRuntimeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EnsureAccountRuntimeResponse)
+	err := c.cc.Invoke(ctx, AgentService_EnsureAccountRuntime_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RemoveAccountRuntime(ctx context.Context, in *RemoveAccountRuntimeRequest, opts ...grpc.CallOption) (*RemoveAccountRuntimeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveAccountRuntimeResponse)
+	err := c.cc.Invoke(ctx, AgentService_RemoveAccountRuntime_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -126,6 +157,15 @@ type AgentServiceServer interface {
 	// Lists the account users and home directories the agent can see, for the
 	// panel's reconcile job. Read-only.
 	ListAccounts(context.Context, *ListAccountsRequest) (*ListAccountsResponse, error)
+	// Writes the account's web server config from a typed list of sites and
+	// makes the container match it: the agent's configured image, the given
+	// limits and loopback port, running (or stopped when suspended). A change
+	// to the config or the container spec recreates the container. Idempotent.
+	// The account's Linux user must exist (EnsureAccount first).
+	EnsureAccountRuntime(context.Context, *EnsureAccountRuntimeRequest) (*EnsureAccountRuntimeResponse, error)
+	// Removes the container, its network and its config. Succeeds if they are
+	// already gone. Leaves the account's home untouched.
+	RemoveAccountRuntime(context.Context, *RemoveAccountRuntimeRequest) (*RemoveAccountRuntimeResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -150,6 +190,12 @@ func (UnimplementedAgentServiceServer) SetAccountSuspended(context.Context, *Set
 }
 func (UnimplementedAgentServiceServer) ListAccounts(context.Context, *ListAccountsRequest) (*ListAccountsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAccounts not implemented")
+}
+func (UnimplementedAgentServiceServer) EnsureAccountRuntime(context.Context, *EnsureAccountRuntimeRequest) (*EnsureAccountRuntimeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EnsureAccountRuntime not implemented")
+}
+func (UnimplementedAgentServiceServer) RemoveAccountRuntime(context.Context, *RemoveAccountRuntimeRequest) (*RemoveAccountRuntimeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveAccountRuntime not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -262,6 +308,42 @@ func _AgentService_ListAccounts_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_EnsureAccountRuntime_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EnsureAccountRuntimeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).EnsureAccountRuntime(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_EnsureAccountRuntime_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).EnsureAccountRuntime(ctx, req.(*EnsureAccountRuntimeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RemoveAccountRuntime_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveAccountRuntimeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RemoveAccountRuntime(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RemoveAccountRuntime_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RemoveAccountRuntime(ctx, req.(*RemoveAccountRuntimeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -288,6 +370,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListAccounts",
 			Handler:    _AgentService_ListAccounts_Handler,
+		},
+		{
+			MethodName: "EnsureAccountRuntime",
+			Handler:    _AgentService_EnsureAccountRuntime_Handler,
+		},
+		{
+			MethodName: "RemoveAccountRuntime",
+			Handler:    _AgentService_RemoveAccountRuntime_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

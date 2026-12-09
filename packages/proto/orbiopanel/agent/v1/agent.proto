@@ -37,6 +37,73 @@ service AgentService {
   // Lists the account users and home directories the agent can see, for the
   // panel's reconcile job. Read-only.
   rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+
+  // Account runtime (Phase 1a): one OpenLiteSpeed + PHP container per account.
+
+  // Writes the account's web server config from a typed list of sites and
+  // makes the container match it: the agent's configured image, the given
+  // limits and loopback port, running (or stopped when suspended). A change
+  // to the config or the container spec recreates the container. Idempotent.
+  // The account's Linux user must exist (EnsureAccount first).
+  rpc EnsureAccountRuntime(EnsureAccountRuntimeRequest) returns (EnsureAccountRuntimeResponse);
+  // Removes the container, its network and its config. Succeeds if they are
+  // already gone. Leaves the account's home untouched.
+  rpc RemoveAccountRuntime(RemoveAccountRuntimeRequest) returns (RemoveAccountRuntimeResponse);
+}
+
+// Resource limits for an account's container. Zero means the agent default.
+message RuntimeLimits {
+  uint32 memory_mb = 1;
+  // CPU in thousandths of a core (1000 = one core).
+  uint32 cpu_millis = 2;
+  // Maximum number of processes and threads.
+  uint32 pids = 3;
+}
+
+// One site served by the account's web server.
+message Vhost {
+  // The panel's site id (UUID); names the vhost in the config.
+  string id = 1;
+  // Host names, lower-case ASCII (IDNs in punycode), no wildcards. The first
+  // is the primary name. At most 100.
+  repeated string domains = 2;
+  // Document root relative to the account home, e.g. "sites/example.com/public".
+  // Plain path segments of [A-Za-z0-9._-] only; no "..", no leading "/".
+  string doc_root = 3;
+  // PHP version such as "8.4", one of the agent's --php-versions; empty serves
+  // static files only.
+  string php_version = 4;
+}
+
+message EnsureAccountRuntimeRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // Loopback port the container's web server is published on (127.0.0.1 only).
+  uint32 host_port = 3;
+  RuntimeLimits limits = 4;
+  // At most 200 sites per account.
+  repeated Vhost vhosts = 5;
+  // Create the container but keep it stopped.
+  bool suspended = 6;
+}
+
+message EnsureAccountRuntimeResponse {
+  // True if the container was created (first time or because something changed).
+  bool recreated = 1;
+  // Docker's state after the call: "running", "exited", "created", ...
+  string state = 2;
+  // The image the container runs, as configured on the agent.
+  string image = 3;
+}
+
+message RemoveAccountRuntimeRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message RemoveAccountRuntimeResponse {
+  // True if anything was removed by this call.
+  bool removed = 1;
 }
 
 // An account the request refers to. Both fields are checked by the agent:
@@ -93,6 +160,8 @@ message AccountState {
   bool user_exists = 3;
   bool home_exists = 4;
   bool locked = 5;
+  // Docker state of the account's container, empty when there is none.
+  string container_state = 6;
 }
 
 message SystemInfoRequest {
@@ -114,4 +183,7 @@ message SystemInfoResponse {
   double load15 = 11;
   string agent_version = 12;
   google.protobuf.Timestamp server_time = 13;
+  // PHP versions the site runtime offers, e.g. ["8.3", "8.4"]; empty when
+  // the agent has no runtime image configured.
+  repeated string php_versions = 14;
 }

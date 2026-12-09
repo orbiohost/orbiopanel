@@ -1,0 +1,196 @@
+package commands
+
+import (
+	"context"
+	"net/netip"
+	"slices"
+	"strconv"
+	"strings"
+
+	cerrdefs "github.com/containerd/errdefs"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/client"
+)
+
+// DefaultDockerHost is the Docker Engine socket. Only root can use it, and
+// only the agent talks to Docker (PLAN.md P1-D3).
+const DefaultDockerHost = "unix:///var/run/docker.sock"
+
+// ctrPort is the port OpenLiteSpeed listens on inside the container.
+var ctrPort = network.MustParsePort("8080/tcp")
+
+// Docker drives the Docker Engine API for account containers.
+type Docker struct{ c *client.Client }
+
+// NewDocker connects lazily to the Engine at host (DefaultDockerHost if
+// empty). The environment (DOCKER_HOST and friends) is ignored on purpose.
+func NewDocker(host string) (*Docker, error) {
+	if host == "" {
+		host = DefaultDockerHost
+	}
+	c, err := client.New(client.WithHost(host), client.WithAPIVersionNegotiation(), client.WithUserAgent("orbiopanel-agent"))
+	if err != nil {
+		return nil, err
+	}
+	return &Docker{c: c}, nil
+}
+
+// Close releases the client's connections.
+func (d *Docker) Close() error { return d.c.Close() }
+
+func (d *Docker) imageID(ctx context.Context, ref string) (string, error) {
+	r, err := d.c.ImageInspect(ctx, ref)
+	if cerrdefs.IsNotFound(err) {
+		return "", errImageMissing
+	}
+	if err != nil {
+		return "", err
+	}
+	return r.ID, nil
+}
+
+func (d *Docker) inspect(ctx context.Context, name string) (ctrState, error) {
+	r, err := d.c.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
+	if cerrdefs.IsNotFound(err) {
+		return ctrState{}, nil
+	}
+	if err != nil {
+		return ctrState{}, err
+	}
+	st := ctrState{Exists: true}
+	if r.Container.State != nil {
+		st.State = string(r.Container.State.Status)
+	}
+	if r.Container.Config != nil {
+		st.Labels = r.Container.Config.Labels
+	}
+	return st, nil
+}
+
+func (d *Docker) create(ctx context.Context, s ctrSpec) error {
+	mounts := make([]mount.Mount, 0, len(s.Binds))
+	for _, b := range s.Binds {
+		mounts = append(mounts, mount.Mount{
+			Type: mount.TypeBind, Source: b.Source, Target: b.Target, ReadOnly: b.ReadOnly,
+			// Never create a missing source: a typo must fail, not mount an empty dir.
+			BindOptions: &mount.BindOptions{CreateMountpoint: false},
+		})
+	}
+	pids := s.Pids
+	stopTimeout := 20
+	initProc := true
+	_, err := d.c.ContainerCreate(ctx, client.ContainerCreateOptions{
+		Name: s.Name,
+		Config: &container.Config{
+			Image:        s.ImageID,
+			User:         s.User,
+			Hostname:     s.Name,
+			Labels:       s.Labels,
+			ExposedPorts: network.PortSet{ctrPort: {}},
+			StopTimeout:  &stopTimeout,
+		},
+		HostConfig: &container.HostConfig{
+			NetworkMode: container.NetworkMode(s.Network),
+			PortBindings: network.PortMap{ctrPort: {{
+				HostIP:   netip.MustParseAddr("127.0.0.1"),
+				HostPort: strconv.FormatUint(uint64(s.HostPort), 10),
+			}}},
+			RestartPolicy:  container.RestartPolicy{Name: container.RestartPolicyUnlessStopped},
+			LogConfig:      container.LogConfig{Type: "json-file", Config: map[string]string{"max-size": "10m", "max-file": "3"}},
+			Mounts:         mounts,
+			Tmpfs:          s.Tmpfs,
+			ReadonlyRootfs: s.ReadOnly,
+			CapDrop:        s.CapDrop,
+			SecurityOpt:    s.SecurityOpt,
+			Init:           &initProc,
+			IpcMode:        container.IPCModePrivate,
+			Resources: container.Resources{
+				Memory:     s.MemoryBytes,
+				MemorySwap: s.MemoryBytes, // no swap beyond the memory limit
+				NanoCPUs:   s.NanoCPUs,
+				PidsLimit:  &pids,
+			},
+		},
+	})
+	return err
+}
+
+func (d *Docker) start(ctx context.Context, name string) error {
+	_, err := d.c.ContainerStart(ctx, name, client.ContainerStartOptions{})
+	if err != nil && isPortConflict(err) {
+		return errPortInUse
+	}
+	return err
+}
+
+func isPortConflict(err error) bool {
+	m := err.Error()
+	return strings.Contains(m, "port is already allocated") || strings.Contains(m, "address already in use")
+}
+
+func (d *Docker) stop(ctx context.Context, name string) error {
+	timeout := 20
+	_, err := d.c.ContainerStop(ctx, name, client.ContainerStopOptions{Timeout: &timeout})
+	return err
+}
+
+func (d *Docker) remove(ctx context.Context, name string) (bool, error) {
+	_, err := d.c.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true})
+	if cerrdefs.IsNotFound(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (d *Docker) ensureNetwork(ctx context.Context, name string, labels map[string]string) error {
+	_, err := d.c.NetworkInspect(ctx, name, client.NetworkInspectOptions{})
+	if err == nil {
+		return nil
+	}
+	if !cerrdefs.IsNotFound(err) {
+		return err
+	}
+	ipv6 := false
+	_, err = d.c.NetworkCreate(ctx, name, client.NetworkCreateOptions{
+		Driver:     "bridge",
+		EnableIPv6: &ipv6,
+		Labels:     labels,
+		// No traffic between containers on this network (there is only one,
+		// but this keeps it so if that ever changes).
+		Options: map[string]string{"com.docker.network.bridge.enable_icc": "false"},
+	})
+	if cerrdefs.IsConflict(err) {
+		return nil // created concurrently
+	}
+	return err
+}
+
+func (d *Docker) removeNetwork(ctx context.Context, name string) (bool, error) {
+	_, err := d.c.NetworkRemove(ctx, name, client.NetworkRemoveOptions{})
+	if cerrdefs.IsNotFound(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (d *Docker) states(ctx context.Context) (map[string]string, error) {
+	r, err := d.c.ContainerList(ctx, client.ContainerListOptions{
+		All: true, Filters: make(client.Filters).Add("label", labelAccount),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, c := range r.Items {
+		name := c.Labels[labelAccount]
+		// Only containers named the way the agent names them count.
+		if slices.Contains(c.Names, "/"+containerName(name)) {
+			out[name] = string(c.State)
+		}
+	}
+	return out, nil
+}
+
+var _ dockerOps = (*Docker)(nil)

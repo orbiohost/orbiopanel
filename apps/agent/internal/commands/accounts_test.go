@@ -25,9 +25,25 @@ type fakeHost struct {
 	homes  map[string][2]uint32 // name -> uid, gid
 	calls  []string
 	runErr error
+	// runtime holds what writeRuntime was given, per account.
+	runtime map[string]map[string][]byte
 }
 
 func (f *fakeHost) isRoot() bool { return f.root }
+
+func (f *fakeHost) writeRuntime(_, name string, _ uint32, files map[string][]byte) error {
+	if f.runtime == nil {
+		f.runtime = map[string]map[string][]byte{}
+	}
+	f.runtime[name] = files
+	return nil
+}
+
+func (f *fakeHost) removeRuntime(_, name string) (bool, error) {
+	_, ok := f.runtime[name]
+	delete(f.runtime, name)
+	return ok, nil
+}
 
 func (f *fakeHost) run(_ context.Context, bin execsafe.Binary, args []string) error {
 	f.calls = append(f.calls, string(bin)+" "+strings.Join(args, " "))
