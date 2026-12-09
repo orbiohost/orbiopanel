@@ -124,6 +124,23 @@ export const siteSettingsSchema = z.object({
 
 export const domainAddSchema = z.object({ name: domainInput, add_www: z.boolean() })
 
+// The API parses and checks the pair (key match, domain, expiry, key
+// strength); here only the shape is checked, with the API's size limits.
+export const certUploadSchema = z.object({
+  certificate: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .max(32768, "certificate_pem")
+    .refine((v) => v.includes("-----BEGIN CERTIFICATE-----"), "certificate_pem"),
+  private_key: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .max(16384, "private_key_pem")
+    .refine((v) => /-----BEGIN (RSA |EC )?PRIVATE KEY-----/.test(v), "private_key_pem"),
+})
+
 export const accountCreateSchema = z.object({
   name: z.string().trim().regex(ACCOUNT_NAME_RE, "account_name"),
   owner_email: z

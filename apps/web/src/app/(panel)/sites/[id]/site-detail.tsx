@@ -24,18 +24,24 @@ import { Spinner } from "@orbiopanel/ui/components/spinner"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowLeft,
+  CornerUpRight,
+  ExternalLink,
+  FileKey,
   Info,
+  LockKeyhole,
   MoreHorizontal,
   Plus,
   RadioTower,
   RotateCcw,
   Settings2,
+  ShieldCheck,
   Star,
   Trash2,
+  Undo2,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
@@ -43,7 +49,7 @@ import type { z } from "zod"
 
 import { ConfirmDestructive } from "@/components/confirm-destructive"
 import { columnHelper, DataTable } from "@/components/data-table/data-table"
-import { CheckboxField, SelectField, TextField } from "@/components/form-field"
+import { CheckboxField, SelectField, TextareaField, TextField } from "@/components/form-field"
 import { JobProgress } from "@/components/job-progress/job-progress"
 import { PageHeader } from "@/components/page-header"
 import { SideSheetForm } from "@/components/side-sheet-form"
@@ -51,9 +57,9 @@ import { useErrorMessage } from "@/hooks/use-error-message"
 import { api } from "@/lib/api/client"
 import { call, isApiError } from "@/lib/api/errors"
 import { keys, type Domain, type SiteDetail } from "@/lib/queries"
-import { domainAddSchema, siteSettingsSchema, STATIC_PHP } from "@/lib/schemas"
+import { certUploadSchema, domainAddSchema, siteSettingsSchema, STATIC_PHP } from "@/lib/schemas"
 
-import { DnsBadge, PhpBadge, SITE_BUSY, SiteStatusBadge } from "../site-ui"
+import { CertBadge, DnsBadge, PhpBadge, SITE_BUSY, SiteStatusBadge } from "../site-ui"
 
 type RunningJob = { id: string; title: string } | null
 type Change = { site: { primary_domain_display: string }; job: { id: string } }
@@ -67,6 +73,7 @@ export function SiteDetailView({ id, initialJob }: { id: string; initialJob?: st
   const [job, setJob] = useState<RunningJob>(initialJob ? { id: initialJob, title: t("job_create") } : null)
   const [addingDomain, setAddingDomain] = useState(false)
   const [removing, setRemoving] = useState<Domain | null>(null)
+  const [uploading, setUploading] = useState<Domain | null>(null)
   const [deleting, setDeleting] = useState(false)
   const wasDeleting = useRef(false)
 
@@ -76,7 +83,10 @@ export function SiteDetailView({ id, initialJob }: { id: string; initialJob?: st
     retry: (n, e) => !(isApiError(e) && e.status === 404) && n < 2,
     refetchInterval: (q) => {
       const d = q.state.data
-      return d && (SITE_BUSY.includes(d.site.status) || d.account.status === "provisioning") ? 3000 : false
+      if (!d) return false
+      if (SITE_BUSY.includes(d.site.status) || d.account.status === "provisioning") return 3000
+      // The server checks pending certificates in the background.
+      return d.domains?.some((x) => x.certificate?.status === "pending") ? 15_000 : false
     },
   })
   const data = detail.data
@@ -186,11 +196,13 @@ export function SiteDetailView({ id, initialJob }: { id: string; initialJob?: st
         </Alert>
       ) : null}
 
-      <Alert>
-        <Info />
-        <AlertTitle>{t("routing_title")}</AlertTitle>
-        <AlertDescription>{t("routing_body")}</AlertDescription>
-      </Alert>
+      {(data.domains ?? []).some((d) => d.dns?.status !== "ok") ? (
+        <Alert>
+          <Info />
+          <AlertTitle>{t("routing_title")}</AlertTitle>
+          <AlertDescription>{t("routing_body")}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {job ? (
         <Card>
@@ -217,7 +229,8 @@ export function SiteDetailView({ id, initialJob }: { id: string; initialJob?: st
         busy={busy}
         onAdd={() => setAddingDomain(true)}
         onRemove={setRemoving}
-        onChanged={refresh}
+        onUpload={setUploading}
+        onStarted={started}
       />
 
       <SettingsCard data={data} busy={busy} onStarted={started(t("job_settings"))} />
@@ -241,6 +254,16 @@ export function SiteDetailView({ id, initialJob }: { id: string; initialJob?: st
           onStarted={(res) => {
             setAddingDomain(false)
             started(t("job_domain_add"))(res)
+          }}
+        />
+      ) : null}
+      {uploading ? (
+        <UploadCertSheet
+          domain={uploading}
+          onClose={() => setUploading(null)}
+          onStarted={(res) => {
+            setUploading(null)
+            started(t("job_cert_upload"))(res)
           }}
         />
       ) : null}
@@ -271,18 +294,21 @@ function DomainsCard({
   busy,
   onAdd,
   onRemove,
-  onChanged,
+  onUpload,
+  onStarted,
 }: {
   data: SiteDetail
   busy: boolean
   onAdd: () => void
   onRemove: (d: Domain) => void
-  onChanged: () => void
+  onUpload: (d: Domain) => void
+  onStarted: (title: string) => (res: Change) => void
 }) {
   const t = useTranslations("sites")
   const errorMessage = useErrorMessage()
   const qc = useQueryClient()
   const siteKey = keys.site(data.site.id)
+  const onError = (e: unknown) => toast.error(errorMessage(e))
 
   const check = useMutation({
     mutationFn: (d: Domain) =>
@@ -298,14 +324,37 @@ function DomainsCard({
   const primary = useMutation({
     mutationFn: (d: Domain) =>
       call(api.POST("/api/v1/domains/{id}/primary", { params: { path: { id: d.id } } })),
-    onSuccess: (d) => {
-      toast.success(t("primary_set", { name: d.display_name }))
-      onChanged()
-    },
-    onError: (e) => toast.error(errorMessage(e)),
+    onSuccess: onStarted(t("job_primary")),
+    onError,
+  })
+  const requestCert = useMutation({
+    mutationFn: (d: Domain) =>
+      call(api.POST("/api/v1/domains/{id}/certificate", { params: { path: { id: d.id } } })),
+    onSuccess: onStarted(t("job_cert_request")),
+    onError,
+  })
+  const removeCert = useMutation({
+    mutationFn: (d: Domain) =>
+      call(api.DELETE("/api/v1/domains/{id}/certificate", { params: { path: { id: d.id } } })),
+    onSuccess: onStarted(t("job_cert_remove")),
+    onError,
+  })
+  const redirect = useMutation({
+    mutationFn: (d: Domain) =>
+      call(
+        api.PATCH("/api/v1/domains/{id}", {
+          params: { path: { id: d.id } },
+          body: { redirect_to_primary: !d.redirect_to_primary },
+        }),
+      ),
+    onSuccess: onStarted(t("job_redirect")),
+    onError,
   })
   const runCheck = check.mutate
   const runPrimary = primary.mutate
+  const runRequestCert = requestCert.mutate
+  const runRemoveCert = removeCert.mutate
+  const runRedirect = redirect.mutate
 
   const columns = useMemo(() => {
     const h = columnHelper<Domain>()
@@ -317,9 +366,23 @@ function DomainsCard({
           const d = c.row.original
           return (
             <span className="flex flex-col items-start gap-1">
-              <span className="flex items-center gap-2">
-                <span className="font-medium">{d.display_name}</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <a
+                  href={`${d.certificate?.status === "issued" || d.certificate?.status === "expiring" ? "https" : "http"}://${d.name}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium hover:underline"
+                  aria-label={t("visit", { name: d.display_name })}
+                >
+                  {d.display_name}
+                  <ExternalLink className="text-muted-foreground size-3" aria-hidden />
+                </a>
                 {d.is_primary ? <Badge variant="outline">{t("primary")}</Badge> : null}
+                {d.redirect_to_primary ? (
+                  <Badge variant="outline" className="font-normal" data-testid="redirect-badge">
+                    <CornerUpRight aria-hidden /> {t("redirects")}
+                  </Badge>
+                ) : null}
               </span>
               {d.display_name !== d.name ? (
                 <span className="text-muted-foreground font-mono text-xs">{d.name}</span>
@@ -334,9 +397,17 @@ function DomainsCard({
         cell: (c) => <DnsCell domain={c.row.original} />,
       }),
       h.display({
+        id: "https",
+        header: () => t("col_https"),
+        cell: (c) => <CertCell domain={c.row.original} />,
+      }),
+      h.display({
         id: "actions",
         cell: (c) => {
           const d = c.row.original
+          const cert = d.certificate
+          const canRequest =
+            !cert || (cert.source === "acme" && (cert.status === "failed" || cert.status === "expired"))
           return (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -352,6 +423,25 @@ function DomainsCard({
                 <DropdownMenuItem onSelect={() => runCheck(d)}>
                   <RadioTower /> {t("check_dns")}
                 </DropdownMenuItem>
+                {canRequest ? (
+                  <DropdownMenuItem onSelect={() => runRequestCert(d)} disabled={busy}>
+                    <ShieldCheck /> {cert ? t("cert_retry") : t("cert_request")}
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem onSelect={() => onUpload(d)} disabled={busy}>
+                  <FileKey /> {cert?.source === "uploaded" ? t("cert_replace") : t("cert_upload")}
+                </DropdownMenuItem>
+                {cert?.source === "uploaded" ? (
+                  <DropdownMenuItem onSelect={() => runRemoveCert(d)} disabled={busy}>
+                    <LockKeyhole /> {t("cert_use_automatic")}
+                  </DropdownMenuItem>
+                ) : null}
+                {!d.is_primary ? (
+                  <DropdownMenuItem onSelect={() => runRedirect(d)} disabled={busy}>
+                    {d.redirect_to_primary ? <Undo2 /> : <CornerUpRight />}{" "}
+                    {d.redirect_to_primary ? t("redirect_off") : t("redirect_on")}
+                  </DropdownMenuItem>
+                ) : null}
                 {!d.is_primary ? (
                   <DropdownMenuItem onSelect={() => runPrimary(d)} disabled={busy}>
                     <Star /> {t("make_primary")}
@@ -368,7 +458,7 @@ function DomainsCard({
         },
       }),
     ])
-  }, [t, busy, runCheck, runPrimary, onRemove])
+  }, [t, busy, runCheck, runPrimary, runRequestCert, runRemoveCert, runRedirect, onRemove, onUpload])
 
   return (
     <Card>
@@ -410,6 +500,32 @@ function DnsCell({ domain }: { domain: Domain }) {
         <span className="text-muted-foreground">
           {t("dns_fix", { name: domain.display_name, ips: expected.join(", ") })}
         </span>
+      ) : null}
+    </span>
+  )
+}
+
+function CertCell({ domain }: { domain: Domain }) {
+  const t = useTranslations("sites")
+  const format = useFormatter()
+  const c = domain.certificate
+  const until = c?.not_after ? format.dateTime(new Date(c.not_after), { dateStyle: "medium" }) : ""
+  return (
+    <span className="flex flex-col items-start gap-1 text-xs">
+      <CertBadge cert={c} />
+      {c ? (
+        <span className="text-muted-foreground">
+          {c.source === "uploaded" ? t("cert_source_uploaded") : t("cert_source_acme")}
+          {until && c.status !== "expired" ? ` · ${t("cert_valid_until", { date: until })}` : ""}
+        </span>
+      ) : (
+        <span className="text-muted-foreground">{t("cert_none_hint")}</span>
+      )}
+      {c?.issuer ? (
+        <span className="text-muted-foreground">{t("cert_issuer", { issuer: c.issuer })}</span>
+      ) : null}
+      {c?.last_error && c.status !== "issued" ? (
+        <span className="text-destructive max-w-xs">{c.last_error}</span>
       ) : null}
     </span>
   )
@@ -542,6 +658,59 @@ function AddDomainSheet({
         autoFocus
       />
       <CheckboxField control={form.control} name="add_www" label={t("add_www_short")} />
+    </SideSheetForm>
+  )
+}
+
+function UploadCertSheet({
+  domain,
+  onClose,
+  onStarted,
+}: {
+  domain: Domain
+  onClose: () => void
+  onStarted: (res: Change) => void
+}) {
+  const t = useTranslations("sites")
+  const errorMessage = useErrorMessage()
+  const form = useForm<z.input<typeof certUploadSchema>>({
+    resolver: zodResolver(certUploadSchema),
+    defaultValues: { certificate: "", private_key: "" },
+  })
+  const upload = useMutation({
+    mutationFn: (v: z.output<typeof certUploadSchema>) =>
+      call(api.PUT("/api/v1/domains/{id}/certificate", { params: { path: { id: domain.id } }, body: v })),
+    onSuccess: onStarted,
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  return (
+    <SideSheetForm
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("cert_upload_title", { name: domain.display_name })}
+      description={t("cert_upload_desc")}
+      submitLabel={t("cert_upload_submit")}
+      pending={upload.isPending}
+      onSubmit={form.handleSubmit((v) => upload.mutate(certUploadSchema.parse(v)))}
+    >
+      <TextareaField
+        control={form.control}
+        name="certificate"
+        label={t("cert_label")}
+        description={t("cert_help")}
+        placeholder="-----BEGIN CERTIFICATE-----"
+        rows={8}
+        className="font-mono text-xs"
+      />
+      <TextareaField
+        control={form.control}
+        name="private_key"
+        label={t("key_label")}
+        description={t("key_help")}
+        placeholder="-----BEGIN PRIVATE KEY-----"
+        rows={6}
+        className="font-mono text-xs"
+      />
     </SideSheetForm>
   )
 }

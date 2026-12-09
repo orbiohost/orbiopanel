@@ -20,6 +20,7 @@ export type Site = components["schemas"]["SiteBody"]
 export type SiteDetail = components["schemas"]["SiteDetail"]
 export type Domain = components["schemas"]["DomainBody"]
 export type DnsResult = components["schemas"]["Result"]
+export type Certificate = components["schemas"]["CertBody"]
 
 export const keys = {
   me: ["me"] as const,

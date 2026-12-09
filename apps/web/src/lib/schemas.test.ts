@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   backupCodeSchema,
+  certUploadSchema,
   changePasswordSchema,
   codePointLength,
   domainInput,
@@ -16,6 +17,33 @@ import {
 function firstError(r: { success: boolean; error?: { issues: { message: string }[] } }) {
   return r.success ? undefined : r.error?.issues[0]?.message
 }
+
+describe("certUploadSchema", () => {
+  const cert = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
+  const key = "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n"
+  it("accepts PEM blocks and trims them", () => {
+    const r = certUploadSchema.safeParse({ certificate: `  ${cert}`, private_key: key })
+    expect(r.success && r.data.certificate.startsWith("-----BEGIN")).toBe(true)
+    for (const k of ["RSA ", "EC "]) {
+      const pk = key.replaceAll("PRIVATE KEY", `${k}PRIVATE KEY`)
+      expect(certUploadSchema.safeParse({ certificate: cert, private_key: pk }).success).toBe(true)
+    }
+  })
+  it("refuses empty, swapped, encrypted and oversized input", () => {
+    expect(firstError(certUploadSchema.safeParse({ certificate: "", private_key: key }))).toBe("required")
+    expect(firstError(certUploadSchema.safeParse({ certificate: key, private_key: cert }))).toBe(
+      "certificate_pem",
+    )
+    const enc = key.replaceAll("PRIVATE KEY", "ENCRYPTED PRIVATE KEY")
+    expect(firstError(certUploadSchema.safeParse({ certificate: cert, private_key: enc }))).toBe(
+      "private_key_pem",
+    )
+    const big = cert + "A".repeat(33000)
+    expect(firstError(certUploadSchema.safeParse({ certificate: big, private_key: key }))).toBe(
+      "certificate_pem",
+    )
+  })
+})
 
 describe("domainInput", () => {
   it.each([

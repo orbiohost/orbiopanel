@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@orbiopanel/ui/components/select"
+import { Textarea } from "@orbiopanel/ui/components/textarea"
 import { useTranslations } from "next-intl"
 import { useId } from "react"
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form"
@@ -79,6 +80,59 @@ export function TextField<T extends FieldValues>({
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
             {type === "password" ? <PasswordInput {...common} /> : <Input {...common} type={type} />}
             {children?.(field.value ?? "")}
+            {description && !error ? (
+              <FieldDescription id={`${id}-desc`}>{description}</FieldDescription>
+            ) : null}
+            {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+          </Field>
+        )
+      }}
+    />
+  )
+}
+
+type TextareaProps<T extends FieldValues> = {
+  control: Control<T>
+  name: FieldPath<T>
+  label: string
+  description?: React.ReactNode
+  placeholder?: string
+  rows?: number
+  className?: string
+}
+
+/** A multi-line text field, e.g. for pasting PEM blocks. */
+export function TextareaField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  description,
+  ...rest
+}: TextareaProps<T>) {
+  const id = useId()
+  const msg = useValidationMessage()
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => {
+        const error = msg(fieldState.error?.message)
+        return (
+          <Field data-invalid={fieldState.invalid || undefined}>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <Textarea
+              {...rest}
+              id={id}
+              name={field.name}
+              value={field.value ?? ""}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              ref={field.ref}
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={fieldState.invalid || undefined}
+              aria-describedby={error ? `${id}-error` : description ? `${id}-desc` : undefined}
+            />
             {description && !error ? (
               <FieldDescription id={`${id}-desc`}>{description}</FieldDescription>
             ) : null}
