@@ -33,6 +33,8 @@ type fakeHost struct {
 	// edge holds the edge directory's files after writeEdge calls.
 	edge      map[string][]byte
 	edgeCalls int
+	// homeDir is the real directory openHome opens (file tests).
+	homeDir string
 }
 
 func (f *fakeHost) isRoot() bool { return f.root }
@@ -371,4 +373,15 @@ func FuzzParsePasswd(f *testing.F) {
 		}
 		_ = ParseShadowExpiring(b)
 	})
+}
+
+// asUser runs fn directly: unit tests run as an ordinary user.
+func (f *fakeHost) asUser(_, _ uint32, fn func() error) error { return fn() }
+
+// openHome opens the test's home directory for the account.
+func (f *fakeHost) openHome(home string, _ uint32) (*os.Root, error) {
+	if f.homeDir == "" {
+		return nil, errMissing
+	}
+	return os.OpenRoot(f.homeDir)
 }

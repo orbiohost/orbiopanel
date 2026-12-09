@@ -5,6 +5,7 @@ package commands
 import (
 	"context"
 	"errors"
+	"os"
 
 	"github.com/orbiopanel/orbiopanel/apps/agent/internal/execsafe"
 )
@@ -33,3 +34,8 @@ func (otherHost) ensureDocRoots(string, string, uint32, uint32, []string) error 
 func (otherHost) writeEdge(string, uint32, map[string][]byte, bool) (bool, error) {
 	return false, errUnsupported
 }
+func (otherHost) asUser(uint32, uint32, func() error) error { return errUnsupported }
+func (otherHost) openHome(string, uint32) (*os.Root, error) { return nil, errUnsupported }
+
+// errnoCode has no mapping off Linux.
+func errnoCode(error) error { return nil }

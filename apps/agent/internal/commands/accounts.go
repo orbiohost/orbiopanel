@@ -77,6 +77,13 @@ type hostOps interface {
 	// and files are left alone. Returns errDocRootBlocked when a path runs
 	// into a file or a symlink.
 	ensureDocRoots(root, name string, uid, gid uint32, docRoots []string) error
+	// asUser runs fn on an OS thread that acts on files as uid:gid (file
+	// system ids and groups of that thread only) and holds no capabilities.
+	// The thread is discarded afterwards.
+	asUser(uid, gid uint32, fn func() error) error
+	// openHome opens the home directory as an os.Root; it must be a real
+	// directory owned by uid.
+	openHome(home string, uid uint32) (*os.Root, error)
 }
 
 func (s *Service) checkRef(ref *agentv1.AccountRef) (name string, uid uint32, err error) {

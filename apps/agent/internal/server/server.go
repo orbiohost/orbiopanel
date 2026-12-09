@@ -21,8 +21,9 @@ func New(svc agentv1.AgentServiceServer, opt Options) *grpc.Server {
 	s := grpc.NewServer(
 		grpc.Creds(NewPeerCredCreds(opt.AllowedUIDs...)),
 		grpc.UnaryInterceptor(UnaryInterceptor(opt.Logger)),
-		grpc.StreamInterceptor(StreamInterceptor()),
-		grpc.MaxRecvMsgSize(1<<20),
+		grpc.StreamInterceptor(StreamInterceptor(opt.Logger)),
+		// Upload chunks (4 MiB) and whole edited files (5 MiB) plus framing.
+		grpc.MaxRecvMsgSize(6<<20),
 		grpc.MaxSendMsgSize(4<<20),
 		grpc.MaxConcurrentStreams(64),
 		grpc.ConnectionTimeout(5*time.Second),

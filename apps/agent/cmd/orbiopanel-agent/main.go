@@ -51,6 +51,7 @@ func run() error {
 	acmeCA := flag.String("acme-ca", "", "ACME directory URL replacing Let's Encrypt and ZeroSSL (e.g. Pebble in development)")
 	acmeCARoot := flag.String("acme-ca-root", "", "PEM file Caddy trusts for --acme-ca's HTTPS")
 	edgeLogDir := flag.String("edge-log-dir", "", "directory for the panel's access log (e.g. /var/log/caddy)")
+	maxUploadMB := flag.Uint("max-upload-mb", commands.DefaultMaxUpload>>20, "largest file the file manager accepts as one upload, in MiB")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -127,7 +128,7 @@ func run() error {
 		return err
 	}
 	slog.SetDefault(log)
-	svc := commands.New(accounts, rt, edge, docker)
+	svc := commands.New(accounts, rt, edge, commands.FilesConfig{MaxUploadBytes: uint64(*maxUploadMB) << 20}, docker)
 	if edge.Dir == "" {
 		log.Warn("agent.edge_off", "reason", "no --edge-dir; sites are not routed through Caddy")
 	} else if os.Geteuid() == 0 {

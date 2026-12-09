@@ -31,18 +31,25 @@ type Service struct {
 	Runtime RuntimeConfig
 	// Edge configures Caddy (Phase 1).
 	Edge EdgeConfig
+	// Files limits the file manager (Phase 1).
+	Files FilesConfig
 
 	host   hostOps
 	docker dockerOps // nil when no runtime image is configured
 	caddy  caddyOps  // nil when the edge is off
 	// edgeMu serialises ApplyEdge: writing and loading must not interleave.
 	edgeMu sync.Mutex
+	// fileOps bounds concurrent file calls; nil means no bound (tests).
+	fileOps chan struct{}
 }
 
 // New returns a Service working on the real host. A nil docker turns the
 // runtime commands off; an empty edge.Dir turns the edge off.
-func New(accounts AccountConfig, runtime RuntimeConfig, edge EdgeConfig, docker *Docker) *Service {
-	s := &Service{ProcRoot: "/proc", EtcRoot: "/etc", Accounts: accounts, Runtime: runtime, Edge: edge, host: newHost()}
+func New(accounts AccountConfig, runtime RuntimeConfig, edge EdgeConfig, files FilesConfig, docker *Docker) *Service {
+	s := &Service{
+		ProcRoot: "/proc", EtcRoot: "/etc", Accounts: accounts, Runtime: runtime, Edge: edge, Files: files,
+		host: newHost(), fileOps: make(chan struct{}, maxFileOps),
+	}
 	if docker != nil {
 		s.docker = docker
 	}
