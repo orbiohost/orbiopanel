@@ -1,0 +1,17 @@
+{
+  "name": "@orbiopanel/types",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/api.ts"
+  },
+  "scripts": {
+    "gen": "openapi-typescript ../../apps/api/openapi.json -o src/api.ts --root-types --root-types-no-schema-prefix",
+    "check": "openapi-typescript ../../apps/api/openapi.json -o src/api.ts --root-types --root-types-no-schema-prefix --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "6.0.3"
+  }
+}

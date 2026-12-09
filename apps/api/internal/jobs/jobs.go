@@ -1,0 +1,159 @@
+// Package jobs runs anything slower than ~1 s in the background (Asynq),
+// records progress and logs in Postgres, and streams them live over Redis
+// pub/sub to WebSocket clients.
+package jobs
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"github.com/hibiken/asynq"
+	"github.com/redis/go-redis/v9"
+
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
+)
+
+// Task type names.
+const (
+	TypeDiagnostics   = "system:diagnostics"
+	TypePasswordReset = "email:password_reset"
+)
+
+// Job statuses.
+const (
+	StatusQueued    = "queued"
+	StatusRunning   = "running"
+	StatusSucceeded = "succeeded"
+	StatusFailed    = "failed"
+)
+
+// Event is what WebSocket clients receive.
+type Event struct {
+	Type     string    `json:"type"` // "log" | "status"
+	ID       int64     `json:"id,omitempty"`
+	At       time.Time `json:"at,omitzero"`
+	Level    string    `json:"level,omitempty"`
+	Line     string    `json:"line,omitempty"`
+	Status   string    `json:"status,omitempty"`
+	Progress int32     `json:"progress,omitempty"`
+	Error    string    `json:"error,omitempty"`
+}
+
+// Channel returns the pub/sub channel for a job.
+func Channel(id uuid.UUID) string { return "job:" + id.String() }
+
+// Client enqueues jobs.
+type Client struct {
+	q *sqlc.Queries
+	a *asynq.Client
+}
+
+// NewClient returns a Client.
+func NewClient(q *sqlc.Queries, a *asynq.Client) *Client { return &Client{q: q, a: a} }
+
+type jobPayload struct {
+	JobID uuid.UUID `json:"job_id"`
+}
+
+// EnqueueDiagnostics creates a job row owned by owner and queues it.
+func (c *Client) EnqueueDiagnostics(ctx context.Context, owner uuid.UUID) (sqlc.Job, error) {
+	job, err := c.q.CreateJob(ctx, sqlc.CreateJobParams{OwnerID: owner, Kind: TypeDiagnostics})
+	if err != nil {
+		return job, err
+	}
+	b, _ := json.Marshal(jobPayload{JobID: job.ID})
+	_, err = c.a.EnqueueContext(ctx, asynq.NewTask(TypeDiagnostics, b),
+		asynq.MaxRetry(0), asynq.Timeout(2*time.Minute), asynq.TaskID(job.ID.String()))
+	if err != nil {
+		msg := "could not queue job"
+		_ = c.q.FinishJob(context.WithoutCancel(ctx), sqlc.FinishJobParams{ID: job.ID, Status: StatusFailed, Error: &msg})
+	}
+	return job, err
+}
+
+type resetPayload struct {
+	UserID uuid.UUID `json:"user_id"`
+}
+
+// EnqueuePasswordReset queues a reset email. The token is created by the
+// worker, so it never sits in the queue.
+func (c *Client) EnqueuePasswordReset(ctx context.Context, userID uuid.UUID) error {
+	b, _ := json.Marshal(resetPayload{UserID: userID})
+	_, err := c.a.EnqueueContext(ctx, asynq.NewTask(TypePasswordReset, b), asynq.MaxRetry(3), asynq.Timeout(time.Minute))
+	return err
+}
+
+// Recorder writes job progress and logs and publishes them live.
+type Recorder struct {
+	q   *sqlc.Queries
+	rdb redis.UniversalClient
+	id  uuid.UUID
+}
+
+// NewRecorder returns a Recorder for one job.
+func NewRecorder(q *sqlc.Queries, rdb redis.UniversalClient, id uuid.UUID) *Recorder {
+	return &Recorder{q: q, rdb: rdb, id: id}
+}
+
+func (r *Recorder) publish(ctx context.Context, e Event) {
+	b, _ := json.Marshal(e)
+	_ = r.rdb.Publish(ctx, Channel(r.id), b).Err()
+}
+
+// Log appends a line (truncated to 4 KiB, control characters removed).
+func (r *Recorder) Log(ctx context.Context, level, format string, args ...any) {
+	line := sanitizeLine(fmt.Sprintf(format, args...))
+	row, err := r.q.InsertJobLog(ctx, sqlc.InsertJobLogParams{JobID: r.id, Level: level, Line: line})
+	if err != nil {
+		return
+	}
+	r.publish(ctx, Event{Type: "log", ID: row.ID, At: row.At, Level: level, Line: line})
+}
+
+// Start marks the job running.
+func (r *Recorder) Start(ctx context.Context) {
+	_ = r.q.StartJob(ctx, r.id)
+	r.publish(ctx, Event{Type: "status", Status: StatusRunning})
+}
+
+// Progress records percent complete.
+func (r *Recorder) Progress(ctx context.Context, pct int32) {
+	_ = r.q.SetJobProgress(ctx, sqlc.SetJobProgressParams{ID: r.id, Progress: pct})
+	r.publish(ctx, Event{Type: "status", Status: StatusRunning, Progress: pct})
+}
+
+// Finish records the final status.
+func (r *Recorder) Finish(ctx context.Context, err error) {
+	ctx = context.WithoutCancel(ctx)
+	if err == nil {
+		_ = r.q.FinishJob(ctx, sqlc.FinishJobParams{ID: r.id, Status: StatusSucceeded})
+		r.publish(ctx, Event{Type: "status", Status: StatusSucceeded, Progress: 100})
+		return
+	}
+	msg := sanitizeLine(err.Error())
+	_ = r.q.FinishJob(ctx, sqlc.FinishJobParams{ID: r.id, Status: StatusFailed, Error: &msg})
+	r.publish(ctx, Event{Type: "status", Status: StatusFailed, Error: msg})
+}
+
+func sanitizeLine(s string) string {
+	s = strings.ToValidUTF8(s, "?")
+	var b strings.Builder
+	for _, c := range s {
+		if c == '\t' || c >= 0x20 && c != 0x7f {
+			b.WriteRune(c)
+		}
+		if b.Len() >= 4000 {
+			break
+		}
+	}
+	out := b.String()
+	for !utf8.ValidString(out) {
+		out = out[:len(out)-1]
+	}
+	return out
+}
