@@ -129,6 +129,17 @@ describe("translations", () => {
       "chunk_too_large",
       "empty_chunk",
       "body_unreadable",
+      // Databases (apps/api database_handlers.go and the agent's codes).
+      "invalid_db_name",
+      "invalid_db_access",
+      "db_exists",
+      "db_not_found",
+      "db_user_exists",
+      "db_user_not_found",
+      "databases_unavailable",
+      "db_limit_reached",
+      "db_user_limit_reached",
+      "duplicate_db_user",
     ]
     const missing = codes.filter((c) => !enFlat.has(`errors.${c}`))
     expect(missing).toEqual([])

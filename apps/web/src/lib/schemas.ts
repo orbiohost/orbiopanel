@@ -149,3 +149,14 @@ export const accountCreateSchema = z.object({
     .max(254, "email")
     .refine((v) => v === "" || z.email().safeParse(v).success, "email"),
 })
+
+/** The part of a database or database user name after "<account>_" (the agent's rule). */
+export const DB_NAME_MAX = 32
+export const dbNameSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .max(DB_NAME_MAX, "db_name")
+    .regex(/^[a-z0-9][a-z0-9_]*$/, "db_name"),
+})

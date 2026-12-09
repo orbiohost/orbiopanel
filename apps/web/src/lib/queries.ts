@@ -23,6 +23,8 @@ export type DnsResult = components["schemas"]["Result"]
 export type Certificate = components["schemas"]["CertBody"]
 export type FileEntry = components["schemas"]["FileEntryBody"]
 export type TrashEntry = components["schemas"]["TrashEntryBody"]
+export type CustomerDatabase = components["schemas"]["DatabaseBody"]
+export type DbUser = components["schemas"]["DbUserBody"]
 
 export const keys = {
   me: ["me"] as const,
@@ -41,6 +43,9 @@ export const keys = {
   filesAll: (accountId: string) => ["files", accountId] as const,
   fileContent: (accountId: string, path: string) => ["files", accountId, "content", path] as const,
   trash: (accountId: string) => ["files", accountId, "trash"] as const,
+  databasesAll: (accountId: string) => ["databases", accountId] as const,
+  databases: (accountId: string) => ["databases", accountId, "list"] as const,
+  dbUsers: (accountId: string) => ["databases", accountId, "users"] as const,
 }
 
 export function useMe(initial?: Me) {
