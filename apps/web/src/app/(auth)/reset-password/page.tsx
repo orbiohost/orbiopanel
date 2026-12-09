@@ -31,8 +31,11 @@ function useFragmentToken(): string | null | undefined {
   const [token, setToken] = useState<string | null | undefined>(undefined)
   useEffect(() => {
     const raw = new URLSearchParams(window.location.hash.slice(1)).get("token")
+    const read = raw && /^[A-Za-z0-9_-]{20,128}$/.test(raw) ? raw : null
+    // A second run (React's strict mode runs effects twice) finds the
+    // fragment already wiped: keep the token the first run read.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser-only state once on mount
-    setToken(raw && /^[A-Za-z0-9_-]{20,128}$/.test(raw) ? raw : null)
+    setToken((prev) => read ?? prev ?? null)
     if (window.location.hash) window.history.replaceState(null, "", window.location.pathname)
   }, [])
   return token
