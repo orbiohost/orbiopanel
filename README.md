@@ -41,16 +41,21 @@ The detailed plan, the decisions behind it and every version used are in [PLAN.m
 ## How it fits together
 
 ```
-Browser ─▶ Caddy :443 ─┬─ /api, /ws ─▶ orbiopanel-api (Go)  ─▶ PostgreSQL 17, Redis
-                       └─ pages ─────▶ orbiopanel-web (Next.js)
-           orbiopanel-api / worker ─▶ Unix socket (gRPC) ─▶ orbiopanel-agent (root)
+Browser ─▶ Caddy :443 ─┬─ panel host: /api, /ws ─▶ orbiopanel-api (Go)  ─▶ PostgreSQL 17, Redis
+                       ├─ panel host: pages ────▶ orbiopanel-web (Next.js)
+                       └─ site domains ─────────▶ the account's web server container
+           orbiopanel-api / worker ─▶ Unix socket (gRPC) ─▶ orbiopanel-agent (root) ─▶ Caddy admin socket
 ```
+
+The agent writes Caddy's whole configuration (panel route, every site domain,
+redirects, uploaded certificates) and loads it through Caddy's admin socket;
+Caddy gets and renews the automatic HTTPS certificates itself.
 
 - **apps/web**: Next.js 16 (React 19, Tailwind 4, shadcn/ui). Holds no secrets; every decision is made by the API.
 - **apps/api**: Go. HTTP API (chi + Huma, OpenAPI 3.1 generated from code), background worker (Asynq), migrations (goose), queries (sqlc).
 - **apps/agent**: Go. The only process with root. It accepts typed, allow-listed gRPC commands from the API's Unix user only.
 - **packages/ui**: design tokens and components. **packages/types**: TypeScript types generated from the API's OpenAPI document. **packages/proto**: the agent contract. **packages/config**: shared TypeScript, ESLint and Prettier settings.
-- **deploy/**: development services (Docker Compose), hardened systemd units, Caddy configuration and helper scripts.
+- **deploy/**: development services (Docker Compose), hardened systemd units (with a drop-in that points Caddy at the agent's config) and helper scripts.
 
 ## Development setup
 

@@ -61,7 +61,21 @@ services:
   dns:
     image: ghcr.io/letsencrypt/pebble-challtestsrv:2.10.3@sha256:0152c8cb506e2ecba2900ed47d23932e27e3e6575a7d2c8ef93c7719ee3dea4c
     restart: unless-stopped
-    command: ["-defaultIPv4", "127.0.0.1", "-defaultIPv6", "::1", "-http01", "", "-https01", "", "-tlsalpn01", "", "-doh", ""]
+    command:
+      [
+        "-defaultIPv4",
+        "127.0.0.1",
+        "-defaultIPv6",
+        "::1",
+        "-http01",
+        "",
+        "-https01",
+        "",
+        "-tlsalpn01",
+        "",
+        "-doh",
+        "",
+      ]
     ports:
       - "127.0.0.1:8053:8053/udp"
       - "127.0.0.1:8053:8053/tcp"

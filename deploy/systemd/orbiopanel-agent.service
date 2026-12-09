@@ -18,12 +18,17 @@ User=root
 Group=orbio-agent
 # ORBIO_OLS_IMAGE: the site image, pinned by digest
 # (orbiopanel/ols@sha256:...). Empty or unset turns account containers off.
+# ORBIO_PANEL_DOMAIN: the panel's host name (e.g. panel.example.com); must
+# match ORBIO_PUBLIC_URL in api.env. ORBIO_ACME_EMAIL: the contact address
+# for Let's Encrypt and ZeroSSL (it also turns on the ZeroSSL fallback).
 EnvironmentFile=-/etc/orbiopanel/agent.env
 # The accounts and runtime roots must exist before the sandbox makes /srv
 # read-only. "+" runs these steps outside the sandbox.
 ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/accounts
 ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/runtime
-ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}"
+# The edge: the agent writes Caddy's config to /etc/caddy/orbiopanel (see
+# caddy.service.d/orbiopanel.conf) and loads it through Caddy's admin socket.
+ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy
 Restart=on-failure
 RestartSec=2s
 
@@ -35,7 +40,8 @@ UMask=0077
 # Capabilities (everything else is dropped):
 #   CAP_CHOWN            EnsureAccount: give the home directory to the account user;
 #                        useradd/userdel: keep /etc/shadow and /etc/gshadow root:shadow;
-#                        EnsureAccountRuntime: runtime config is root:<account group>
+#                        EnsureAccountRuntime: runtime config is root:<account group>;
+#                        ApplyEdge: Caddy's config and certificates are root:caddy
 #   CAP_FOWNER           EnsureAccount: set the mode of a home the account user owns
 #   CAP_DAC_OVERRIDE     DeleteAccount: remove files inside an account's 0710 home
 #   CAP_DAC_READ_SEARCH  DeleteAccount, ListAccounts: read account directories
@@ -48,12 +54,14 @@ RestrictAddressFamilies=AF_UNIX
 ProtectSystem=strict
 # Writable paths:
 #   /etc                        useradd/usermod/userdel (passwd, shadow, group, gshadow and
-#                               their lock and temporary files, which are renamed into place)
-#   /var/log                    useradd resets lastlog/faillog entries for the new uid
+#                               their lock and temporary files, which are renamed into place);
+#                               ApplyEdge: /etc/caddy/orbiopanel (caddy.json, certs/)
+#   /var/log                   useradd resets lastlog/faillog entries for the new uid
 #   /srv/orbiopanel/accounts    account home directories
 #   /srv/orbiopanel/runtime     each account's web server config (EnsureAccountRuntime)
-# The Docker socket (/run/docker.sock) is reached as an AF_UNIX socket, which
-# works through the read-only view; Docker itself runs outside this sandbox.
+# The Docker socket (/run/docker.sock) and Caddy's admin socket
+# (/run/caddy/admin.sock) are reached as AF_UNIX sockets, which works through
+# the read-only view; Docker and Caddy run outside this sandbox.
 ReadWritePaths=/etc /var/log /srv/orbiopanel/accounts /srv/orbiopanel/runtime
 ProtectHome=yes
 PrivateTmp=yes
