@@ -1,6 +1,6 @@
 # Orbiopanel — PLAN.md
 
-Status: **Phase 0 built and running (WSL Ubuntu 24.04, 2026-12-09). Phase 1 planned in §14; awaiting your approval before any Phase 1 code.** What changed from the Phase 0 plan while building it is in §13.
+Status: **Phase 0 built and running (WSL Ubuntu 24.04). Phase 1 approved 2026-12-09; Phase 1a step 1 done (see §14.9).** What changed from the Phase 0 plan while building it is in §13.
 
 §1–§13 cover Phase 0 and sketch later phases only where Phase 0 decisions affect them (tenancy, agent protocol, deployment). Each later phase gets its own plan section before work starts: Phase 1 is §14.
 
@@ -587,7 +587,7 @@ Each step ships with its tests, as in Phase 0: authz table rows for every new ac
 
 **Phase 1a**
 
-1. `execsafe`; agent `EnsureAccount`/`DeleteAccount`; `hosting_accounts`; reconcile job skeleton; Admin → Hosting accounts screen.
+1. `execsafe`; agent `EnsureAccount`/`DeleteAccount`; `hosting_accounts`; reconcile job skeleton; Admin → Hosting accounts screen. **Done 2026-12-09.**
 2. PHP/OpenLiteSpeed image Dockerfiles + CI build and Trivy scan; `EnsureAccountContainer`, `WriteVhosts`.
 3. Sites and domains (API, UI, DNS check).
 4. Caddy routes and certificates (Pebble in dev/CI, Let's Encrypt in production), certificate upload, expiry notifications.
