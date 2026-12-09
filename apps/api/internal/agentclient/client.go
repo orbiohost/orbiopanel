@@ -7,7 +7,9 @@ import (
 
 	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/reqctx"
 )
@@ -52,4 +54,65 @@ func (c *Client) SystemInfo(ctx context.Context) (*agentv1.SystemInfoResponse, e
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return c.api.SystemInfo(ctx, &agentv1.SystemInfoRequest{Meta: Meta(ctx)})
+}
+
+// Account is how the API names a hosting account to the agent.
+type Account struct {
+	Name string
+	UID  uint32
+}
+
+func (a Account) ref() *agentv1.AccountRef { return &agentv1.AccountRef{Name: a.Name, Uid: a.UID} }
+
+// EnsureAccount creates or repairs the account's Linux user and home.
+func (c *Client) EnsureAccount(ctx context.Context, a Account) (*agentv1.EnsureAccountResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	return c.api.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: Meta(ctx), Account: a.ref()})
+}
+
+// DeleteAccount removes the account's Linux user and home. Deleting a large
+// home directory can take a while, hence the long timeout.
+func (c *Client) DeleteAccount(ctx context.Context, a Account) (*agentv1.DeleteAccountResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	return c.api.DeleteAccount(ctx, &agentv1.DeleteAccountRequest{Meta: Meta(ctx), Account: a.ref()})
+}
+
+// SetAccountSuspended locks or unlocks the account.
+func (c *Client) SetAccountSuspended(ctx context.Context, a Account, suspended bool) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	_, err := c.api.SetAccountSuspended(ctx, &agentv1.SetAccountSuspendedRequest{Meta: Meta(ctx), Account: a.ref(), Suspended: suspended})
+	return err
+}
+
+// ListAccounts returns the accounts the agent finds on the server.
+func (c *Client) ListAccounts(ctx context.Context) ([]*agentv1.AccountState, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	r, err := c.api.ListAccounts(ctx, &agentv1.ListAccountsRequest{Meta: Meta(ctx)})
+	return r.GetAccounts(), err
+}
+
+// knownCodes are the agent's stable error messages that are safe to show.
+var knownCodes = map[string]bool{
+	"invalid_account": true, "agent_not_root": true, "account_conflict": true,
+	"account_missing": true, "account_busy": true, "accounts_root_unsafe": true,
+}
+
+// ErrorCode returns the agent's stable error code for err, "agent_unavailable"
+// if the agent could not be reached, or "agent_error" for anything else.
+func ErrorCode(err error) string {
+	st, ok := status.FromError(err)
+	if !ok {
+		return "agent_error"
+	}
+	if st.Code() == codes.Unavailable || st.Code() == codes.DeadlineExceeded {
+		return "agent_unavailable"
+	}
+	if knownCodes[st.Message()] {
+		return st.Message()
+	}
+	return "agent_error"
 }

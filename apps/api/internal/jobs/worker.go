@@ -42,6 +42,8 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	m := asynq.NewServeMux()
 	m.HandleFunc(TypeDiagnostics, w.diagnostics)
 	m.HandleFunc(TypePasswordReset, w.passwordReset)
+	m.HandleFunc(TypeAccountApply, w.accountApply)
+	m.HandleFunc(TypeReconcile, w.reconcile)
 	return m
 }
 

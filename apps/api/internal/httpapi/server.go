@@ -105,6 +105,7 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerPasskeys()
 	s.registerMe()
 	s.registerSystem()
+	s.registerAccounts()
 	r.Get("/ws/v1/jobs/{id}", s.wsJob)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, http.StatusNotFound, "not_found") })
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {

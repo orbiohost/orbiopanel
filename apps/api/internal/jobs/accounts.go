@@ -1,0 +1,235 @@
+package jobs
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+
+	"github.com/hibiken/asynq"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/agentclient"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/audit"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/reqctx"
+)
+
+// Hosting account statuses (hosting_accounts.status).
+const (
+	AccountProvisioning = "provisioning" // a change is being applied
+	AccountActive       = "active"
+	AccountSuspended    = "suspended"
+	AccountDeleting     = "deleting"
+	AccountError        = "error"
+)
+
+// Desired states (hosting_accounts.desired_status).
+const (
+	DesireActive    = "active"
+	DesireSuspended = "suspended"
+	DesireDeleted   = "deleted"
+)
+
+// begin decodes a job task, loads the job row and marks it running.
+func (w *Worker) begin(ctx context.Context, t *asynq.Task) (context.Context, sqlc.Job, jobPayload, *Recorder, error) {
+	var p jobPayload
+	if err := json.Unmarshal(t.Payload(), &p); err != nil {
+		return ctx, sqlc.Job{}, p, nil, fmt.Errorf("%w: %w", asynq.SkipRetry, err)
+	}
+	job, err := w.Q.GetJob(ctx, p.JobID)
+	if err != nil {
+		return ctx, job, p, nil, fmt.Errorf("%w: job %s: %w", asynq.SkipRetry, p.JobID, err)
+	}
+	ctx = reqctx.With(ctx, &reqctx.Info{RequestID: "job-" + job.ID.String()[:8], Principal: &reqctx.Principal{UserID: job.OwnerID}})
+	rec := NewRecorder(w.Q, w.Redis, job.ID)
+	rec.Start(ctx)
+	return ctx, job, p, rec, nil
+}
+
+func agentAccount(a sqlc.HostingAccount) agentclient.Account {
+	return agentclient.Account{Name: a.Name, UID: uint32(a.LinuxUid)} //nolint:gosec // CHECK constraint keeps it in 20000..59999
+}
+
+// applyAccount makes the server match the account's desired_status and
+// returns the account's new row (zero value if it was deleted).
+func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.HostingAccount) (sqlc.HostingAccount, bool, error) {
+	ag := agentAccount(a)
+	switch a.DesiredStatus {
+	case DesireDeleted:
+		rec.Log(ctx, "info", "Removing Linux user %s and its home directory", "h_"+a.Name)
+		r, err := w.Agent.DeleteAccount(ctx, ag)
+		if err != nil {
+			return a, false, agentFailure(err)
+		}
+		if r.GetRemoved() {
+			rec.Log(ctx, "info", "✓ Removed from the server")
+		} else {
+			rec.Log(ctx, "info", "✓ Nothing left on the server")
+		}
+		if err := w.Q.DeleteHostingAccount(ctx, a.ID); err != nil {
+			return a, false, err
+		}
+		return sqlc.HostingAccount{}, true, nil
+
+	case DesireActive, DesireSuspended:
+		rec.Log(ctx, "info", "Ensuring Linux user %s (uid %d)", "h_"+a.Name, a.LinuxUid)
+		r, err := w.Agent.EnsureAccount(ctx, ag)
+		if err != nil {
+			return a, false, agentFailure(err)
+		}
+		if r.GetCreated() {
+			rec.Log(ctx, "info", "✓ Created user and home directory %s", r.GetHome())
+		} else {
+			rec.Log(ctx, "info", "✓ User and home directory %s are in place", r.GetHome())
+		}
+		suspend := a.DesiredStatus == DesireSuspended
+		if err := w.Agent.SetAccountSuspended(ctx, ag, suspend); err != nil {
+			return a, false, agentFailure(err)
+		}
+		final := AccountActive
+		if suspend {
+			final = AccountSuspended
+			rec.Log(ctx, "info", "✓ Account suspended")
+		}
+		a, err = w.Q.SetHostingAccountState(ctx, sqlc.SetHostingAccountStateParams{
+			ID: a.ID, Status: final, DesiredStatus: a.DesiredStatus, LastError: nil,
+		})
+		return a, false, err
+	}
+	return a, false, fmt.Errorf("unknown desired status %q", a.DesiredStatus)
+}
+
+// agentError keeps the agent's stable code, which the UI can translate.
+type agentError struct{ code string }
+
+func (e agentError) Error() string { return e.code }
+
+func agentFailure(err error) error { return agentError{code: agentclient.ErrorCode(err)} }
+
+func (w *Worker) accountApply(ctx context.Context, t *asynq.Task) error {
+	ctx, job, p, rec, err := w.begin(ctx, t)
+	if err != nil {
+		return err
+	}
+	a, err := w.Q.GetHostingAccount(ctx, p.AccountID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		rec.Finish(ctx, errors.New("account no longer exists"))
+		return nil
+	}
+	if err != nil {
+		rec.Finish(ctx, err)
+		return nil
+	}
+	rec.Log(ctx, "info", "Applying changes to hosting account %s", a.Name)
+	_, deleted, err := w.applyAccount(ctx, rec, a)
+	if err != nil {
+		msg := err.Error()
+		if len(msg) > 500 {
+			msg = msg[:500]
+		}
+		rec.Log(ctx, "error", "✗ %s", msg)
+		_, _ = w.Q.SetHostingAccountState(context.WithoutCancel(ctx), sqlc.SetHostingAccountStateParams{
+			ID: a.ID, Status: AccountError, DesiredStatus: a.DesiredStatus, LastError: &msg,
+		})
+		link := "/settings/hosting-accounts"
+		_ = w.Q.CreateNotification(context.WithoutCancel(ctx), sqlc.CreateNotificationParams{
+			UserID: job.OwnerID, Kind: "job", Title: "Hosting account change failed",
+			Body: fmt.Sprintf("Account %s: %s", a.Name, msg), Link: &link,
+		})
+	}
+	rec.Finish(ctx, err)
+	result := audit.Success
+	if err != nil {
+		result = audit.Error
+	}
+	action := "account.apply"
+	if deleted {
+		action = "account.delete.finish"
+	}
+	_ = w.Audit.Write(ctx, audit.Entry{Action: action, TargetType: "hosting_account", TargetID: a.ID.String(), Result: result,
+		Metadata: map[string]any{"name": a.Name, "desired": a.DesiredStatus, "job_id": job.ID.String()}})
+	return nil
+}
+
+// reconcile compares every account in the database with what the agent sees
+// on the server. Missing or out-of-date accounts are repaired; accounts on
+// the server that the panel does not know are only reported, never removed.
+func (w *Worker) reconcile(ctx context.Context, t *asynq.Task) error {
+	ctx, job, _, rec, err := w.begin(ctx, t)
+	if err != nil {
+		return err
+	}
+	err = w.runReconcile(ctx, rec)
+	rec.Finish(ctx, err)
+	result := audit.Success
+	if err != nil {
+		result = audit.Error
+	}
+	_ = w.Audit.Write(ctx, audit.Entry{Action: "system.reconcile.finish", TargetType: "job", TargetID: job.ID.String(), Result: result})
+	return nil
+}
+
+func (w *Worker) runReconcile(ctx context.Context, rec *Recorder) error {
+	rec.Log(ctx, "info", "Comparing hosting accounts with the server")
+	accounts, err := w.Q.ListAllHostingAccounts(ctx)
+	if err != nil {
+		return err
+	}
+	onServer, err := w.Agent.ListAccounts(ctx)
+	if err != nil {
+		return agentFailure(err)
+	}
+	rec.Progress(ctx, 20)
+	seen := map[string]bool{}
+	state := map[string]struct{ user, home, locked bool }{}
+	for _, s := range onServer {
+		state[s.GetName()] = struct{ user, home, locked bool }{s.GetUserExists(), s.GetHomeExists(), s.GetLocked()}
+	}
+
+	var repaired, failed, skipped int
+	for i, a := range accounts {
+		seen[a.Name] = true
+		st := state[a.Name]
+		switch a.Status {
+		case AccountActive, AccountSuspended:
+			wantLocked := a.Status == AccountSuspended
+			if st.user && st.home && st.locked == wantLocked {
+				continue
+			}
+			rec.Log(ctx, "warn", "Account %s differs from the server (user: %v, home: %v, suspended: %v); repairing",
+				a.Name, st.user, st.home, st.locked)
+			if _, _, err := w.applyAccount(ctx, rec, a); err != nil {
+				rec.Log(ctx, "error", "✗ Could not repair %s: %v", a.Name, err)
+				failed++
+			} else {
+				repaired++
+			}
+		default:
+			// provisioning, deleting or error: a job owns it, or an admin must retry it.
+			rec.Log(ctx, "info", "Skipping %s (status %s)", a.Name, a.Status)
+			skipped++
+		}
+		if len(accounts) > 0 {
+			rec.Progress(ctx, int32(20+70*(i+1)/len(accounts))) //nolint:gosec // 20..90
+		}
+	}
+
+	var unknown []string
+	for name := range state {
+		if !seen[name] {
+			unknown = append(unknown, name)
+		}
+	}
+	sort.Strings(unknown)
+	for _, name := range unknown {
+		rec.Log(ctx, "warn", "Found h_%s on the server, but the panel has no such account; left unchanged", name)
+	}
+	rec.Log(ctx, "info", "Checked %d account(s): %d repaired, %d failed, %d skipped, %d unknown on the server",
+		len(accounts), repaired, failed, skipped, len(unknown))
+	if failed > 0 {
+		return fmt.Errorf("%d account(s) could not be repaired", failed)
+	}
+	return nil
+}

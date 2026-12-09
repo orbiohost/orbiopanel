@@ -44,6 +44,23 @@ func TestPolicyMatrix(t *testing.T) {
 		{"admin reads any job", admin, JobRead, orphanJob, true},
 		{"job without owner denied to user", user, JobRead, system, false},
 
+		{"admin creates account", admin, AccountCreate, system, true},
+		{"reseller cannot create account", reseller, AccountCreate, system, false},
+		{"user cannot create account", user, AccountCreate, system, false},
+		{"owner reads own account", user, AccountRead, userJob, true},
+		{"other user cannot read account", other, AccountRead, userJob, false},
+		{"reseller reads child's account", reseller, AccountRead, userJob, true},
+		{"reseller cannot read non-child account", reseller, AccountRead, orphanJob, false},
+		{"admin reads any account", admin, AccountRead, orphanJob, true},
+		{"owner cannot suspend own account", user, AccountSuspend, userJob, false},
+		{"reseller cannot suspend child's account", reseller, AccountSuspend, userJob, false},
+		{"admin suspends account", admin, AccountSuspend, userJob, true},
+		{"owner cannot delete own account", user, AccountDelete, userJob, false},
+		{"reseller cannot delete child's account", reseller, AccountDelete, userJob, false},
+		{"admin deletes account", admin, AccountDelete, userJob, true},
+		{"admin reconcile", admin, SystemReconcile, system, true},
+		{"user reconcile", user, SystemReconcile, system, false},
+
 		{"user self read", user, SelfRead, system, true},
 		{"user self write", user, SelfWrite, system, true},
 	}

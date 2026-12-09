@@ -22,6 +22,8 @@ import (
 const (
 	TypeDiagnostics   = "system:diagnostics"
 	TypePasswordReset = "email:password_reset"
+	TypeAccountApply  = "account:apply"
+	TypeReconcile     = "system:reconcile"
 )
 
 // Job statuses.
@@ -57,23 +59,43 @@ type Client struct {
 func NewClient(q *sqlc.Queries, a *asynq.Client) *Client { return &Client{q: q, a: a} }
 
 type jobPayload struct {
-	JobID uuid.UUID `json:"job_id"`
+	JobID     uuid.UUID `json:"job_id"`
+	AccountID uuid.UUID `json:"account_id,omitzero"`
 }
 
-// EnqueueDiagnostics creates a job row owned by owner and queues it.
-func (c *Client) EnqueueDiagnostics(ctx context.Context, owner uuid.UUID) (sqlc.Job, error) {
-	job, err := c.q.CreateJob(ctx, sqlc.CreateJobParams{OwnerID: owner, Kind: TypeDiagnostics})
+// enqueue creates a job row owned by owner and queues its task. A job that
+// cannot be queued is marked failed straight away.
+func (c *Client) enqueue(ctx context.Context, owner uuid.UUID, kind string, p jobPayload, timeout time.Duration) (sqlc.Job, error) {
+	job, err := c.q.CreateJob(ctx, sqlc.CreateJobParams{OwnerID: owner, Kind: kind})
 	if err != nil {
 		return job, err
 	}
-	b, _ := json.Marshal(jobPayload{JobID: job.ID})
-	_, err = c.a.EnqueueContext(ctx, asynq.NewTask(TypeDiagnostics, b),
-		asynq.MaxRetry(0), asynq.Timeout(2*time.Minute), asynq.TaskID(job.ID.String()))
+	p.JobID = job.ID
+	b, _ := json.Marshal(p)
+	_, err = c.a.EnqueueContext(ctx, asynq.NewTask(kind, b),
+		asynq.MaxRetry(0), asynq.Timeout(timeout), asynq.TaskID(job.ID.String()))
 	if err != nil {
 		msg := "could not queue job"
 		_ = c.q.FinishJob(context.WithoutCancel(ctx), sqlc.FinishJobParams{ID: job.ID, Status: StatusFailed, Error: &msg})
 	}
 	return job, err
+}
+
+// EnqueueDiagnostics creates a job row owned by owner and queues it.
+func (c *Client) EnqueueDiagnostics(ctx context.Context, owner uuid.UUID) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeDiagnostics, jobPayload{}, 2*time.Minute)
+}
+
+// EnqueueAccountApply queues a job that brings one hosting account on the
+// server in line with its row (desired_status). The job belongs to owner,
+// the user who asked for the change.
+func (c *Client) EnqueueAccountApply(ctx context.Context, owner, accountID uuid.UUID) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeAccountApply, jobPayload{AccountID: accountID}, 15*time.Minute)
+}
+
+// EnqueueReconcile queues a check of every hosting account against the server.
+func (c *Client) EnqueueReconcile(ctx context.Context, owner uuid.UUID) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeReconcile, jobPayload{}, 30*time.Minute)
 }
 
 type resetPayload struct {

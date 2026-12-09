@@ -34,6 +34,21 @@ type BackupCode struct {
 	CreatedAt time.Time
 }
 
+type HostingAccount struct {
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	Name          string
+	LinuxUid      int32
+	Status        string
+	DesiredStatus string
+	LastError     *string
+	PhpDefault    *string
+	Limits        []byte
+	ContainerPort *int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type Job struct {
 	ID         uuid.UUID
 	OwnerID    uuid.UUID

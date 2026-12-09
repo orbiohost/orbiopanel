@@ -27,6 +27,15 @@ const (
 	JobRead           Action = "job.read"
 )
 
+// Phase 1 actions: hosting accounts.
+const (
+	AccountCreate   Action = "account.create"
+	AccountRead     Action = "account.read"
+	AccountSuspend  Action = "account.suspend"
+	AccountDelete   Action = "account.delete"
+	SystemReconcile Action = "system.reconcile"
+)
+
 // Resource identifies what an action targets. OwnerID is nil for
 // system-wide resources.
 type Resource struct {
@@ -55,6 +64,14 @@ var policy = map[Action]rule{
 	SystemInfo:        {roles: roles(RoleAdmin)},
 	SystemDiagnostics: {roles: roles(RoleAdmin)},
 	JobRead:           {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+
+	// Creating, suspending and deleting accounts uses server resources and
+	// stays with admins until packages exist (Phase 5).
+	AccountCreate:   {roles: roles(RoleAdmin)},
+	AccountRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	AccountSuspend:  {roles: roles(RoleAdmin)},
+	AccountDelete:   {roles: roles(RoleAdmin)},
+	SystemReconcile: {roles: roles(RoleAdmin)},
 }
 
 // Can reports whether p may perform action on res. Unknown actions, missing
