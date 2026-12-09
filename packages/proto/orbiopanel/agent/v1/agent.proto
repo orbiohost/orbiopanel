@@ -111,6 +111,33 @@ service AgentService {
   // entries that would leave the folder fail the whole extraction, and
   // symlinks and special files in the archive are skipped.
   rpc ExtractArchive(ExtractArchiveRequest) returns (ExtractArchiveResponse);
+
+  // ---- Customer databases (MariaDB, PLAN P1-D7) ----
+  // The agent logs in to MariaDB as root over its socket (unix_socket, no
+  // password). Databases and users are named "<account>_<name>" (account
+  // names have no underscore, so one account's prefix never matches
+  // another's); names are validated again here and always quoted. Users
+  // log in only from "localhost" (the socket, which account containers get
+  // read-only) with a random password the agent generates and returns
+  // once; it is never stored. Errors are stable codes:
+  // "databases_unavailable", "invalid_db_name", "invalid_db_access", "db_exists",
+  // "db_not_found", "db_user_exists", "db_user_not_found".
+
+  // Creates an empty database (utf8mb4).
+  rpc CreateDatabase(CreateDatabaseRequest) returns (CreateDatabaseResponse);
+  // Drops a database and everything in it.
+  rpc DropDatabase(DropDatabaseRequest) returns (DropDatabaseResponse);
+  // Creates a user with a new random password, returned once.
+  rpc CreateDbUser(CreateDbUserRequest) returns (CreateDbUserResponse);
+  // Replaces a user's password with a new random one, returned once.
+  rpc ResetDbUserPassword(ResetDbUserPasswordRequest) returns (ResetDbUserPasswordResponse);
+  rpc DropDbUser(DropDbUserRequest) returns (DropDbUserResponse);
+  // Sets one user's access to one database of the same account.
+  rpc SetDbAccess(SetDbAccessRequest) returns (SetDbAccessResponse);
+  // Lists the account's databases with their sizes, and its users.
+  rpc ListDatabases(ListDatabasesRequest) returns (ListDatabasesResponse);
+  // Drops every database and user of the account (account deletion).
+  rpc PurgeDatabases(PurgeDatabasesRequest) returns (PurgeDatabasesResponse);
 }
 
 enum FileKind {
@@ -527,4 +554,104 @@ message SystemInfoResponse {
   // PHP versions the site runtime offers, e.g. ["8.3", "8.4"]; empty when
   // the agent has no runtime image configured.
   repeated string php_versions = 14;
+}
+
+// A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.
+message CreateDatabaseRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+}
+
+message CreateDatabaseResponse {
+  // The full name, "<account>_<name>".
+  string database = 1;
+}
+
+message DropDatabaseRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+}
+
+message DropDatabaseResponse {
+  bool dropped = 1;
+}
+
+message CreateDbUserRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+}
+
+message CreateDbUserResponse {
+  string user = 1;
+  // Shown to the person once; never stored or logged.
+  string password = 2;
+}
+
+message ResetDbUserPasswordRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+}
+
+message ResetDbUserPasswordResponse {
+  string password = 1;
+}
+
+message DropDbUserRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+}
+
+message DropDbUserResponse {
+  bool dropped = 1;
+}
+
+enum DbAccess {
+  DB_ACCESS_UNSPECIFIED = 0;
+  DB_ACCESS_NONE = 1;
+  // SELECT and SHOW VIEW.
+  DB_ACCESS_READ_ONLY = 2;
+  // Every privilege on the database (never GRANT OPTION or global ones).
+  DB_ACCESS_ALL = 3;
+}
+
+message SetDbAccessRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string user = 3;
+  string database = 4;
+  DbAccess access = 5;
+}
+
+message SetDbAccessResponse {}
+
+message ListDatabasesRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message DatabaseInfo {
+  // Without the account prefix.
+  string name = 1;
+  uint64 size_bytes = 2;
+}
+
+message ListDatabasesResponse {
+  repeated DatabaseInfo databases = 1;
+  // Without the account prefix.
+  repeated string users = 2;
+}
+
+message PurgeDatabasesRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message PurgeDatabasesResponse {
+  uint32 databases_dropped = 1;
+  uint32 users_dropped = 2;
 }

@@ -33,10 +33,13 @@ type Service struct {
 	Edge EdgeConfig
 	// Files limits the file manager (Phase 1).
 	Files FilesConfig
+	// Databases configures customer databases (Phase 1); see UseDatabases.
+	Databases DatabasesConfig
 
 	host   hostOps
 	docker dockerOps // nil when no runtime image is configured
 	caddy  caddyOps  // nil when the edge is off
+	db     dbOps     // nil when databases are off
 	// edgeMu serialises ApplyEdge: writing and loading must not interleave.
 	edgeMu sync.Mutex
 	// fileOps bounds concurrent file calls; nil means no bound (tests).
@@ -57,6 +60,12 @@ func New(accounts AccountConfig, runtime RuntimeConfig, edge EdgeConfig, files F
 		s.caddy = NewCaddyAdmin(edge.AdminSocket)
 	}
 	return s
+}
+
+// UseDatabases turns customer databases on, with MariaDB at cfg.Socket.
+func (s *Service) UseDatabases(cfg DatabasesConfig, db *MariaDB) {
+	s.Databases = cfg
+	s.db = db
 }
 
 // SystemInfo returns read-only host facts. It starts no processes.

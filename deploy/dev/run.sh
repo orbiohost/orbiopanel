@@ -72,7 +72,8 @@ else
   fi
   docker cp -q "$pebble:/test/certs/pebble.minica.pem" "$ORBIO_RUN_DIR/pebble-ca.pem"
   start agent sudo bin/orbiopanel-agent "${agent_args[@]}" --accounts-root /srv/orbiopanel-dev/accounts \
-    --runtime-root /srv/orbiopanel-dev/runtime --ols-image "${ORBIO_OLS_IMAGE:-orbiopanel/ols:dev}" "${edge_args[@]}"
+    --runtime-root /srv/orbiopanel-dev/runtime --ols-image "${ORBIO_OLS_IMAGE:-orbiopanel/ols:dev}" "${edge_args[@]}" \
+    --mariadb-socket /srv/orbiopanel-dev/mariadb/mysqld.sock
   for _ in $(seq 1 50); do [ -r /srv/orbiopanel-dev/edge/caddy.json ] && break; sleep 0.1; done
   # Caddy keeps its certificates and ACME account under deploy/dev/run/caddy.
   start caddy env XDG_DATA_HOME="$ORBIO_RUN_DIR/caddy/data" XDG_CONFIG_HOME="$ORBIO_RUN_DIR/caddy/config" \

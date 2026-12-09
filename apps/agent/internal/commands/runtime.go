@@ -425,12 +425,12 @@ func (s *Service) buildSpec(name string, uid, gid uint32, port uint32, lim limit
 		MemoryBytes: int64(lim.MemoryMB) << 20,
 		NanoCPUs:    int64(lim.CPUMillis) * 1_000_000,
 		Pids:        int64(lim.Pids),
-		Binds: []bindMount{
+		Binds: append([]bindMount{
 			{Source: s.home(name), Target: ctrHome},
 			{Source: path.Join(dir, "ols"), Target: ctrConfigDir, ReadOnly: true},
 			{Source: path.Join(dir, "passwd"), Target: "/etc/passwd", ReadOnly: true},
 			{Source: path.Join(dir, "group"), Target: "/etc/group", ReadOnly: true},
-		},
+		}, s.mariadbMount()...),
 		Tmpfs: map[string]string{
 			"/tmp": "rw,nosuid,nodev,size=256m,mode=1777",
 			// OpenLiteSpeed insists this is a real directory it owns.
@@ -441,6 +441,17 @@ func (s *Service) buildSpec(name string, uid, gid uint32, port uint32, lim limit
 		SecurityOpt: []string{"no-new-privileges"},
 		ConfigHash:  configHash,
 	}
+}
+
+// mariadbMount gives the container MariaDB's socket directory, read-only,
+// at /run/mysqld: PHP's default socket path. Users log in with their own
+// passwords; root's unix_socket login needs uid 0, which containers never
+// have.
+func (s *Service) mariadbMount() []bindMount {
+	if s.Databases.Socket == "" {
+		return nil
+	}
+	return []bindMount{{Source: path.Dir(s.Databases.Socket), Target: "/run/mysqld", ReadOnly: true}}
 }
 
 // EnsureAccountRuntime writes the account's server config and makes its

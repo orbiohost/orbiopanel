@@ -51,6 +51,7 @@ func run() error {
 	acmeCA := flag.String("acme-ca", "", "ACME directory URL replacing Let's Encrypt and ZeroSSL (e.g. Pebble in development)")
 	acmeCARoot := flag.String("acme-ca-root", "", "PEM file Caddy trusts for --acme-ca's HTTPS")
 	edgeLogDir := flag.String("edge-log-dir", "", "directory for the panel's access log (e.g. /var/log/caddy)")
+	mariadbSocket := flag.String("mariadb-socket", "", "MariaDB's Unix socket for customer databases (e.g. /run/mysqld/mysqld.sock); empty turns databases off")
 	maxUploadMB := flag.Uint("max-upload-mb", commands.DefaultMaxUpload>>20, "largest file the file manager accepts as one upload, in MiB")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
@@ -129,6 +130,19 @@ func run() error {
 	}
 	slog.SetDefault(log)
 	svc := commands.New(accounts, rt, edge, commands.FilesConfig{MaxUploadBytes: uint64(*maxUploadMB) << 20}, docker)
+	if *mariadbSocket == "" {
+		log.Warn("agent.databases_off", "reason", "no --mariadb-socket")
+	} else {
+		if !filepath.IsAbs(*mariadbSocket) {
+			return errors.New("--mariadb-socket must be an absolute path")
+		}
+		mdb, err := commands.NewMariaDB(*mariadbSocket)
+		if err != nil {
+			return fmt.Errorf("mariadb: %w", err)
+		}
+		defer mdb.Close()
+		svc.UseDatabases(commands.DatabasesConfig{Socket: *mariadbSocket}, mdb)
+	}
 	if edge.Dir == "" {
 		log.Warn("agent.edge_off", "reason", "no --edge-dir; sites are not routed through Caddy")
 	} else if os.Geteuid() == 0 {

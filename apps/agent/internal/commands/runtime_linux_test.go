@@ -96,6 +96,16 @@ func TestLinuxRuntimeServesSites(t *testing.T) {
 	acc := AccountConfig{Root: filepath.Join(base, "accounts"), UIDMin: 59900, UIDMax: 59999}
 	rt := RuntimeConfig{Root: filepath.Join(base, "runtime"), Image: image, PHPVersions: []string{"8.3", "8.4", "8.5", "8.6"}}
 	s := New(acc, rt, EdgeConfig{}, FilesConfig{}, docker)
+	// With ORBIO_TEST_MARIADB_SOCKET too, PHP must reach its own database
+	// through the socket mounted into the container.
+	if sock := os.Getenv("ORBIO_TEST_MARIADB_SOCKET"); sock != "" {
+		m, err := NewMariaDB(sock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.Close()
+		s.UseDatabases(DatabasesConfig{Socket: sock}, m)
+	}
 	ctx := context.Background()
 	account := ref("zrtest", 59977)
 	const port = 39977
@@ -131,6 +141,20 @@ func TestLinuxRuntimeServesSites(t *testing.T) {
 	put("sites/static/index.html", "static ok")
 	put("sites/static/secret.php", "<?php // SOURCE-MUST-NOT-LEAK")
 	put("sites/php/public/ip.php", `<?php echo $_SERVER["REMOTE_ADDR"];`)
+	if s.db != nil {
+		t.Cleanup(func() {
+			_, _ = s.PurgeDatabases(context.Background(), &agentv1.PurgeDatabasesRequest{Meta: meta(), Account: account})
+		})
+		_, err := s.CreateDatabase(ctx, &agentv1.CreateDatabaseRequest{Meta: meta(), Account: account, Name: "app"})
+		must(t, err)
+		u, err := s.CreateDbUser(ctx, &agentv1.CreateDbUserRequest{Meta: meta(), Account: account, Name: "app"})
+		must(t, err)
+		_, err = s.SetDbAccess(ctx, &agentv1.SetDbAccessRequest{Meta: meta(), Account: account, User: "app", Database: "app", Access: agentv1.DbAccess_DB_ACCESS_ALL})
+		must(t, err)
+		// "localhost" is PHP's default socket, /run/mysqld/mysqld.sock.
+		put("sites/php/public/db.php", fmt.Sprintf(`<?php $m = new mysqli("localhost", "zrtest_app", %q, "zrtest_app");
+echo $m->query("SELECT 40 + 2")->fetch_row()[0];`, u.GetPassword()))
+	}
 	if err := os.Chown(home, 59977, 59977); err != nil {
 		t.Fatal(err)
 	}
@@ -167,6 +191,11 @@ func TestLinuxRuntimeServesSites(t *testing.T) {
 	}
 	if code != http.StatusOK || body != "uid=59977 php=8.5" {
 		t.Fatalf("php site: %d %q %v", code, body, err)
+	}
+	if s.db != nil {
+		if code, body, _ = get("php.zrtest.test", "/db.php"); code != http.StatusOK || body != "42" {
+			t.Fatalf("PHP to MariaDB through the socket: %d %q", code, body)
+		}
 	}
 	// The client address PHP sees comes from X-Forwarded-For, which Caddy
 	// sets (P1-C23).

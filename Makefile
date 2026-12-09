@@ -19,7 +19,7 @@ install: ## Install JS dependencies from the lockfile
 dev-env: ## Create deploy/dev/.env and master.key with random secrets (once)
 	bash deploy/dev/make-env.sh
 
-dev-up: dev-env ## Start Postgres, Redis and Mailpit (bound to 127.0.0.1)
+dev-up: dev-env ## Start Postgres, Redis, Mailpit (bound to 127.0.0.1) and MariaDB (socket only)
 	$(COMPOSE) up -d --wait
 
 dev-down: ## Stop the dev services (data is kept)
@@ -90,10 +90,10 @@ lint: ## Lint Go, proto and TypeScript
 test-go: ## Go unit tests (with the race detector)
 	go test -race ./apps/api/... ./apps/agent/... ./packages/proto/...
 
-test-agent-root: ## Agent tests that need root (real users, ownership, symlink checks; containers with ORBIO_TEST_OLS_IMAGE)
+test-agent-root: ## Agent tests that need root (real users, ownership, symlink checks; containers with ORBIO_TEST_OLS_IMAGE, databases with ORBIO_TEST_MARIADB_SOCKET)
 	@# Root gets its own build cache, so it never leaves root-owned files in yours.
 	sudo env "PATH=$$PATH" GOCACHE=/tmp/orbiopanel-root-gocache GOMODCACHE="$$(go env GOMODCACHE)" \
-	  ORBIO_TEST_OLS_IMAGE="$(ORBIO_TEST_OLS_IMAGE)" \
+	  ORBIO_TEST_OLS_IMAGE="$(ORBIO_TEST_OLS_IMAGE)" ORBIO_TEST_MARIADB_SOCKET="$(ORBIO_TEST_MARIADB_SOCKET)" \
 	  go test -count=1 -run Linux ./apps/agent/internal/commands/
 
 test-edge-config: bin/caddy ## Render a sample edge config and check it with the real Caddy
@@ -118,6 +118,7 @@ fuzz: ## Run each Go fuzz target for 30s
 	         FuzzCSRF:./apps/api/internal/auth FuzzBackupCode:./apps/api/internal/auth FuzzOpen:./apps/api/internal/crypto \
 	         FuzzAccountName:./apps/agent/internal/commands FuzzParsePasswd:./apps/agent/internal/commands \
 	         FuzzRuntimeInputs:./apps/agent/internal/commands FuzzArchiveName:./apps/agent/internal/commands \
+	         FuzzDbNames:./apps/agent/internal/commands \
 	         FuzzParseUpload:./apps/api/internal/certs; do \
 	  go test -run '^$$' -fuzz "^$${t%%:*}$$" -fuzztime 30s "$${t#*:}"; \
 	done

@@ -47,6 +47,14 @@ const (
 	AgentService_PurgeFiles_FullMethodName           = "/orbiopanel.agent.v1.AgentService/PurgeFiles"
 	AgentService_ArchivePaths_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ArchivePaths"
 	AgentService_ExtractArchive_FullMethodName       = "/orbiopanel.agent.v1.AgentService/ExtractArchive"
+	AgentService_CreateDatabase_FullMethodName       = "/orbiopanel.agent.v1.AgentService/CreateDatabase"
+	AgentService_DropDatabase_FullMethodName         = "/orbiopanel.agent.v1.AgentService/DropDatabase"
+	AgentService_CreateDbUser_FullMethodName         = "/orbiopanel.agent.v1.AgentService/CreateDbUser"
+	AgentService_ResetDbUserPassword_FullMethodName  = "/orbiopanel.agent.v1.AgentService/ResetDbUserPassword"
+	AgentService_DropDbUser_FullMethodName           = "/orbiopanel.agent.v1.AgentService/DropDbUser"
+	AgentService_SetDbAccess_FullMethodName          = "/orbiopanel.agent.v1.AgentService/SetDbAccess"
+	AgentService_ListDatabases_FullMethodName        = "/orbiopanel.agent.v1.AgentService/ListDatabases"
+	AgentService_PurgeDatabases_FullMethodName       = "/orbiopanel.agent.v1.AgentService/PurgeDatabases"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -122,6 +130,21 @@ type AgentServiceClient interface {
 	// entries that would leave the folder fail the whole extraction, and
 	// symlinks and special files in the archive are skipped.
 	ExtractArchive(ctx context.Context, in *ExtractArchiveRequest, opts ...grpc.CallOption) (*ExtractArchiveResponse, error)
+	// Creates an empty database (utf8mb4).
+	CreateDatabase(ctx context.Context, in *CreateDatabaseRequest, opts ...grpc.CallOption) (*CreateDatabaseResponse, error)
+	// Drops a database and everything in it.
+	DropDatabase(ctx context.Context, in *DropDatabaseRequest, opts ...grpc.CallOption) (*DropDatabaseResponse, error)
+	// Creates a user with a new random password, returned once.
+	CreateDbUser(ctx context.Context, in *CreateDbUserRequest, opts ...grpc.CallOption) (*CreateDbUserResponse, error)
+	// Replaces a user's password with a new random one, returned once.
+	ResetDbUserPassword(ctx context.Context, in *ResetDbUserPasswordRequest, opts ...grpc.CallOption) (*ResetDbUserPasswordResponse, error)
+	DropDbUser(ctx context.Context, in *DropDbUserRequest, opts ...grpc.CallOption) (*DropDbUserResponse, error)
+	// Sets one user's access to one database of the same account.
+	SetDbAccess(ctx context.Context, in *SetDbAccessRequest, opts ...grpc.CallOption) (*SetDbAccessResponse, error)
+	// Lists the account's databases with their sizes, and its users.
+	ListDatabases(ctx context.Context, in *ListDatabasesRequest, opts ...grpc.CallOption) (*ListDatabasesResponse, error)
+	// Drops every database and user of the account (account deletion).
+	PurgeDatabases(ctx context.Context, in *PurgeDatabasesRequest, opts ...grpc.CallOption) (*PurgeDatabasesResponse, error)
 }
 
 type agentServiceClient struct {
@@ -381,6 +404,86 @@ func (c *agentServiceClient) ExtractArchive(ctx context.Context, in *ExtractArch
 	return out, nil
 }
 
+func (c *agentServiceClient) CreateDatabase(ctx context.Context, in *CreateDatabaseRequest, opts ...grpc.CallOption) (*CreateDatabaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateDatabaseResponse)
+	err := c.cc.Invoke(ctx, AgentService_CreateDatabase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DropDatabase(ctx context.Context, in *DropDatabaseRequest, opts ...grpc.CallOption) (*DropDatabaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DropDatabaseResponse)
+	err := c.cc.Invoke(ctx, AgentService_DropDatabase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CreateDbUser(ctx context.Context, in *CreateDbUserRequest, opts ...grpc.CallOption) (*CreateDbUserResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateDbUserResponse)
+	err := c.cc.Invoke(ctx, AgentService_CreateDbUser_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ResetDbUserPassword(ctx context.Context, in *ResetDbUserPasswordRequest, opts ...grpc.CallOption) (*ResetDbUserPasswordResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResetDbUserPasswordResponse)
+	err := c.cc.Invoke(ctx, AgentService_ResetDbUserPassword_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DropDbUser(ctx context.Context, in *DropDbUserRequest, opts ...grpc.CallOption) (*DropDbUserResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DropDbUserResponse)
+	err := c.cc.Invoke(ctx, AgentService_DropDbUser_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetDbAccess(ctx context.Context, in *SetDbAccessRequest, opts ...grpc.CallOption) (*SetDbAccessResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetDbAccessResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetDbAccess_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListDatabases(ctx context.Context, in *ListDatabasesRequest, opts ...grpc.CallOption) (*ListDatabasesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDatabasesResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListDatabases_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PurgeDatabases(ctx context.Context, in *PurgeDatabasesRequest, opts ...grpc.CallOption) (*PurgeDatabasesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PurgeDatabasesResponse)
+	err := c.cc.Invoke(ctx, AgentService_PurgeDatabases_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -454,6 +557,21 @@ type AgentServiceServer interface {
 	// entries that would leave the folder fail the whole extraction, and
 	// symlinks and special files in the archive are skipped.
 	ExtractArchive(context.Context, *ExtractArchiveRequest) (*ExtractArchiveResponse, error)
+	// Creates an empty database (utf8mb4).
+	CreateDatabase(context.Context, *CreateDatabaseRequest) (*CreateDatabaseResponse, error)
+	// Drops a database and everything in it.
+	DropDatabase(context.Context, *DropDatabaseRequest) (*DropDatabaseResponse, error)
+	// Creates a user with a new random password, returned once.
+	CreateDbUser(context.Context, *CreateDbUserRequest) (*CreateDbUserResponse, error)
+	// Replaces a user's password with a new random one, returned once.
+	ResetDbUserPassword(context.Context, *ResetDbUserPasswordRequest) (*ResetDbUserPasswordResponse, error)
+	DropDbUser(context.Context, *DropDbUserRequest) (*DropDbUserResponse, error)
+	// Sets one user's access to one database of the same account.
+	SetDbAccess(context.Context, *SetDbAccessRequest) (*SetDbAccessResponse, error)
+	// Lists the account's databases with their sizes, and its users.
+	ListDatabases(context.Context, *ListDatabasesRequest) (*ListDatabasesResponse, error)
+	// Drops every database and user of the account (account deletion).
+	PurgeDatabases(context.Context, *PurgeDatabasesRequest) (*PurgeDatabasesResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -535,6 +653,30 @@ func (UnimplementedAgentServiceServer) ArchivePaths(context.Context, *ArchivePat
 }
 func (UnimplementedAgentServiceServer) ExtractArchive(context.Context, *ExtractArchiveRequest) (*ExtractArchiveResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ExtractArchive not implemented")
+}
+func (UnimplementedAgentServiceServer) CreateDatabase(context.Context, *CreateDatabaseRequest) (*CreateDatabaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateDatabase not implemented")
+}
+func (UnimplementedAgentServiceServer) DropDatabase(context.Context, *DropDatabaseRequest) (*DropDatabaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DropDatabase not implemented")
+}
+func (UnimplementedAgentServiceServer) CreateDbUser(context.Context, *CreateDbUserRequest) (*CreateDbUserResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateDbUser not implemented")
+}
+func (UnimplementedAgentServiceServer) ResetDbUserPassword(context.Context, *ResetDbUserPasswordRequest) (*ResetDbUserPasswordResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResetDbUserPassword not implemented")
+}
+func (UnimplementedAgentServiceServer) DropDbUser(context.Context, *DropDbUserRequest) (*DropDbUserResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DropDbUser not implemented")
+}
+func (UnimplementedAgentServiceServer) SetDbAccess(context.Context, *SetDbAccessRequest) (*SetDbAccessResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetDbAccess not implemented")
+}
+func (UnimplementedAgentServiceServer) ListDatabases(context.Context, *ListDatabasesRequest) (*ListDatabasesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDatabases not implemented")
+}
+func (UnimplementedAgentServiceServer) PurgeDatabases(context.Context, *PurgeDatabasesRequest) (*PurgeDatabasesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PurgeDatabases not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -982,6 +1124,150 @@ func _AgentService_ExtractArchive_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_CreateDatabase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateDatabaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CreateDatabase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CreateDatabase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CreateDatabase(ctx, req.(*CreateDatabaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DropDatabase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DropDatabaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DropDatabase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DropDatabase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DropDatabase(ctx, req.(*DropDatabaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CreateDbUser_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateDbUserRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CreateDbUser(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CreateDbUser_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CreateDbUser(ctx, req.(*CreateDbUserRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ResetDbUserPassword_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResetDbUserPasswordRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ResetDbUserPassword(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ResetDbUserPassword_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ResetDbUserPassword(ctx, req.(*ResetDbUserPasswordRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DropDbUser_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DropDbUserRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DropDbUser(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DropDbUser_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DropDbUser(ctx, req.(*DropDbUserRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetDbAccess_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetDbAccessRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetDbAccess(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetDbAccess_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetDbAccess(ctx, req.(*SetDbAccessRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListDatabases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDatabasesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListDatabases(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListDatabases_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListDatabases(ctx, req.(*ListDatabasesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PurgeDatabases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PurgeDatabasesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PurgeDatabases(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PurgeDatabases_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PurgeDatabases(ctx, req.(*PurgeDatabasesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1080,6 +1366,38 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ExtractArchive",
 			Handler:    _AgentService_ExtractArchive_Handler,
+		},
+		{
+			MethodName: "CreateDatabase",
+			Handler:    _AgentService_CreateDatabase_Handler,
+		},
+		{
+			MethodName: "DropDatabase",
+			Handler:    _AgentService_DropDatabase_Handler,
+		},
+		{
+			MethodName: "CreateDbUser",
+			Handler:    _AgentService_CreateDbUser_Handler,
+		},
+		{
+			MethodName: "ResetDbUserPassword",
+			Handler:    _AgentService_ResetDbUserPassword_Handler,
+		},
+		{
+			MethodName: "DropDbUser",
+			Handler:    _AgentService_DropDbUser_Handler,
+		},
+		{
+			MethodName: "SetDbAccess",
+			Handler:    _AgentService_SetDbAccess_Handler,
+		},
+		{
+			MethodName: "ListDatabases",
+			Handler:    _AgentService_ListDatabases_Handler,
+		},
+		{
+			MethodName: "PurgeDatabases",
+			Handler:    _AgentService_PurgeDatabases_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

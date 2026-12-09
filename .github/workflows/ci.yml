@@ -104,8 +104,13 @@ jobs:
           # Distribution packages without a published fix cannot be patched by
           # rebuilding; they are tracked, not blocking.
           ignore-unfixed: true
-      - name: Agent tests with real account containers (root)
-        run: make test-agent-root ORBIO_TEST_OLS_IMAGE=orbiopanel/ols:ci
+      # MariaDB from the dev compose file: socket only, root by unix_socket.
+      - name: Start MariaDB
+        run: make dev-env && docker compose -f deploy/compose.dev.yaml --env-file deploy/dev/.env up -d --wait mariadb
+      - name: Agent tests with real account containers and databases (root)
+        run: >-
+          make test-agent-root ORBIO_TEST_OLS_IMAGE=orbiopanel/ols:ci
+          ORBIO_TEST_MARIADB_SOCKET=/srv/orbiopanel-dev/mariadb/mysqld.sock
 
   generated-code:
     runs-on: ubuntu-24.04
