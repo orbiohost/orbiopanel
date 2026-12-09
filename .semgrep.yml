@@ -1,0 +1,144 @@
+# Project rules for Semgrep (v1.188.0 in CI): `semgrep scan --config .semgrep.yml --error`.
+# They enforce the rules in SECURITY.md that generic linters do not know about.
+rules:
+  # --- Go: commands -------------------------------------------------------
+  - id: go-no-shell
+    languages: [go]
+    severity: ERROR
+    message: Never run a shell. Pass an allow-listed binary and an argument array to execsafe.
+    pattern-either:
+      - pattern: exec.Command("sh", ...)
+      - pattern: exec.Command("bash", ...)
+      - pattern: exec.Command("/bin/sh", ...)
+      - pattern: exec.Command("/bin/bash", ...)
+      - pattern: exec.CommandContext($CTX, "sh", ...)
+      - pattern: exec.CommandContext($CTX, "bash", ...)
+      - pattern: exec.CommandContext($CTX, "/bin/sh", ...)
+      - pattern: exec.CommandContext($CTX, "/bin/bash", ...)
+
+  - id: go-exec-outside-execsafe
+    languages: [go]
+    severity: ERROR
+    message: Only apps/agent/internal/execsafe may start processes.
+    paths:
+      exclude: [apps/agent/internal/execsafe/]
+    pattern-either:
+      - pattern: exec.Command(...)
+      - pattern: exec.CommandContext(...)
+      - pattern: syscall.Exec(...)
+      - pattern: syscall.ForkExec(...)
+      - pattern: os.StartProcess(...)
+
+  - id: go-command-built-from-string
+    languages: [go]
+    severity: ERROR
+    message: Do not build a command line from strings; each argument is its own array element.
+    pattern-either:
+      - pattern: exec.Command(fmt.Sprintf(...), ...)
+      - pattern: exec.CommandContext($CTX, fmt.Sprintf(...), ...)
+      - pattern: exec.Command(strings.Join(...), ...)
+      - pattern: exec.Command($A + $B, ...)
+
+  # --- Go: SQL ------------------------------------------------------------
+  - id: go-sql-built-from-string
+    languages: [go]
+    severity: ERROR
+    message: SQL goes through sqlc or a constant with $1 placeholders, never string building.
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$QUERY($CTX, fmt.Sprintf(...), ...)
+          - pattern: $DB.$QUERY($CTX, $A + $B, ...)
+          - pattern: $DB.$QUERY(fmt.Sprintf(...), ...)
+          - pattern: $DB.$QUERY($A + $B, ...)
+      - metavariable-regex:
+          metavariable: $QUERY
+          regex: ^(Exec|ExecContext|Query|QueryContext|QueryRow|QueryRowContext|Prepare|PrepareContext)$
+
+  # --- Go: crypto and TLS -------------------------------------------------
+  - id: go-tls-insecure-skip-verify
+    languages: [go]
+    severity: ERROR
+    message: Certificate checks stay on. Pin the CA instead.
+    pattern: "tls.Config{..., InsecureSkipVerify: true, ...}"
+
+  - id: go-non-constant-time-compare
+    languages: [go]
+    severity: ERROR
+    paths:
+      exclude: ["*_test.go"] # tests check redaction and key derivation on purpose
+    message: Compare secrets with subtle.ConstantTimeCompare or hmac.Equal.
+    patterns:
+      - pattern-either:
+          - pattern: bytes.Equal($A, $B)
+          - pattern: string($A) == string($B)
+      # Public values (the audit chain's hashes) may use bytes.Equal.
+      - metavariable-regex:
+          metavariable: $A
+          regex: (?i).*(token|secret|mac|csrf|code|key|password).*
+
+  # --- Go: logging ---------------------------------------------------------
+  - id: go-log-secret
+    languages: [go]
+    severity: ERROR
+    paths:
+      exclude: ["*_test.go"] # tests check redaction and key derivation on purpose
+    message: Never log secrets. Log an ID or a hash prefix instead.
+    patterns:
+      - pattern-either:
+          - pattern: $L.$LEVEL($MSG, ..., "$KEY", $V, ...)
+      - metavariable-regex:
+          metavariable: $LEVEL
+          regex: ^(Debug|Info|Warn|Error|DebugContext|InfoContext|WarnContext|ErrorContext)$
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)^(password|passwd|secret|token|totp_secret|api_key|master_key|cookie|authorization)$
+
+  # --- TypeScript ---------------------------------------------------------
+  - id: ts-no-child-process-shell
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Use execFile/execFileSync with an argument array; never a shell.
+    pattern-either:
+      - pattern: child_process.exec(...)
+      - pattern: child_process.execSync(...)
+      - pattern: "$CP.spawn($CMD, $ARGS, {..., shell: true, ...})"
+      - pattern: "$CP.execFileSync($CMD, $ARGS, {..., shell: true, ...})"
+      - pattern: execSync(...)
+
+  - id: ts-no-dangerous-html
+    languages: [typescript]
+    severity: ERROR
+    message: Do not inject HTML. Render text; React escapes it.
+    pattern-either:
+      - pattern: <$EL dangerouslySetInnerHTML={...} />
+      - pattern: $X.innerHTML = $Y
+      - pattern: $X.outerHTML = $Y
+      - pattern: document.write(...)
+
+  - id: ts-no-eval
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: No eval or string-compiled code (the CSP forbids it too).
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - pattern: setTimeout("...", ...)
+      - pattern: setInterval("...", ...)
+
+  - id: ts-no-token-in-storage
+    languages: [typescript]
+    severity: ERROR
+    message: Session credentials live only in HttpOnly cookies, never in web storage.
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem($K, ...)
+          - pattern: sessionStorage.setItem($K, ...)
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(token|session|secret|csrf|password).*
+
+  - id: ts-no-secret-in-url
+    languages: [typescript]
+    severity: ERROR
+    message: Secrets never go in URLs (they end up in logs and Referer). Use a body or the URL fragment.
+    pattern-regex: '[?&](token|password|secret|code|api_key)=\$\{'

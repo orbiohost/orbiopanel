@@ -1,0 +1,18 @@
+package bad
+
+import (
+	"bytes"
+	"crypto/tls"
+	"fmt"
+	"os/exec"
+)
+
+func f(ctx any, db DB, log L, name, token, want []byte, s string) {
+	exec.Command("sh", "-c", s)
+	exec.Command(fmt.Sprintf("ls %s", s))
+	db.Exec(ctx, fmt.Sprintf("DELETE FROM t WHERE id = %s", s))
+	db.QueryRow(ctx, "SELECT * FROM t WHERE n = '"+s+"'")
+	_ = &tls.Config{MinVersion: 1, InsecureSkipVerify: true}
+	_ = bytes.Equal(token, want)
+	log.Info("login", "password", s)
+}

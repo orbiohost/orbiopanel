@@ -1,0 +1,81 @@
+# golangci-lint v2.15.0 (pinned in CI). Run with `make lint`.
+version: "2"
+
+run:
+  go: "1.27"
+  build-tags: [integration]
+
+linters:
+  default: standard
+  enable:
+    - gosec # security: injection, weak crypto, file permissions, TLS
+    - depguard # banned packages (see below)
+    - forbidigo # banned calls (see below)
+    - bodyclose
+    - errorlint
+    - noctx # every outbound request and query takes a context
+    - rowserrcheck
+    - sqlclosecheck
+    - copyloopvar
+    - misspell
+    - unconvert
+    - nilerr
+    - gocritic
+  settings:
+    depguard:
+      rules:
+        exec:
+          # Only the agent's execsafe package may start processes, and it takes
+          # an allow-listed binary plus an argument array: never a shell string.
+          files: ["$all", "!**/apps/agent/internal/execsafe/**"]
+          deny:
+            - pkg: os/exec
+              desc: run commands only through apps/agent/internal/execsafe
+        crypto:
+          files: ["$all"]
+          deny:
+            - pkg: math/rand
+              desc: use crypto/rand
+            - pkg: math/rand/v2
+              desc: use crypto/rand
+            - pkg: crypto/md5
+              desc: not for security; use SHA-256 or better
+            - pkg: crypto/sha1
+              desc: only TOTP (RFC 6238) needs SHA-1, through pquerna/otp
+        unsafe:
+          files: ["$all"]
+          deny:
+            - pkg: unsafe
+              desc: not needed anywhere in this project
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^(fmt\.Print.*|print|println)$
+          msg: use the structured logger (it redacts secrets)
+        - pattern: ^http\.(Get|Post|Head|PostForm)$
+          msg: use a client with a timeout and a context
+        - pattern: ^http\.DefaultClient$
+          msg: the default client has no timeout
+        - pattern: ^(os\.)?Exit$
+          msg: return errors to main instead
+    gosec:
+      # Standard mode. Audit mode also flags every deliberate `_ =`, which
+      # buries real findings; errcheck already covers unchecked errors.
+      excludes: []
+    errorlint:
+      errorf: true
+  exclusions:
+    generated: strict
+    presets: [std-error-handling]
+    rules:
+      # CLIs print to stdout by design; main may exit.
+      - path: (^|/)cmd/
+        linters: [forbidigo]
+      - path: _test\.go$
+        linters: [forbidigo, noctx]
+    paths:
+      - packages/proto/gen
+      - apps/api/internal/db/sqlc
+
+formatters:
+  enable: [gofmt, goimports]

@@ -1,0 +1,9 @@
+# Generated code and build output.
+node_modules/
+.next/
+packages/proto/gen/
+apps/api/internal/db/sqlc/
+apps/web/test-results/
+apps/web/playwright-report/
+# Deliberately insecure examples, scanned on their own by semgrep-selftest.py.
+deploy/semgrep-selftest/

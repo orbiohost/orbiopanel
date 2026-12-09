@@ -1,0 +1,9 @@
+import child_process from "node:child_process"
+export function A({ html, token }: { html: string; token: string }) {
+  child_process.exec("ls " + html)
+  child_process.spawn("ls", [], { shell: true })
+  localStorage.setItem("session_token", token)
+  eval(html)
+  fetch(`/api/x?token=${token}`)
+  return <div dangerouslySetInnerHTML={{ __html: html }} />
+}
