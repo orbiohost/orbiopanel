@@ -1,0 +1,44 @@
+// The complete allow-list of operations the root agent will perform.
+// Adding a command means adding an RPC here, a handler in apps/agent/internal/commands,
+// an integration test, and a SECURITY.md entry. Nothing else is reachable.
+syntax = "proto3";
+
+package orbiopanel.agent.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1;agentv1";
+
+// Sent with every request so the agent can write its own audit trail.
+message RequestMeta {
+  // Request ID from the API (ULID/UUID string), max 64 chars.
+  string request_id = 1;
+  // Panel user that triggered the call (UUID), empty for system jobs.
+  string actor_user_id = 2;
+}
+
+service AgentService {
+  // Read-only host facts. Reads /proc and syscalls only; spawns no processes.
+  rpc SystemInfo(SystemInfoRequest) returns (SystemInfoResponse);
+}
+
+message SystemInfoRequest {
+  RequestMeta meta = 1;
+}
+
+message SystemInfoResponse {
+  string hostname = 1;
+  // PRETTY_NAME from /etc/os-release, e.g. "Ubuntu 24.04.3 LTS".
+  string os_pretty_name = 2;
+  string kernel_release = 3;
+  string arch = 4;
+  uint64 uptime_seconds = 5;
+  uint32 cpu_count = 6;
+  uint64 memory_total_bytes = 7;
+  uint64 memory_available_bytes = 8;
+  double load1 = 9;
+  double load5 = 10;
+  double load15 = 11;
+  string agent_version = 12;
+  google.protobuf.Timestamp server_time = 13;
+}
