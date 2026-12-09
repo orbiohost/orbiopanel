@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -175,6 +176,27 @@ func TestApplyEdgeBuildsRoutes(t *testing.T) {
 	}
 	if handlerFor(https.Routes, "panel.example.net")["handler"] != "subroute" {
 		t.Error("no panel route")
+	}
+	// The file manager's large bodies get their own limit; everything else
+	// keeps 1 MiB, and no path gets both.
+	panel, _ := json.Marshal(handlerFor(https.Routes, "panel.example.net"))
+	for _, want := range []string{`"max_size":1048576`, `"max_size":8388608`, `"not":[{"path_regexp"`} {
+		if !strings.Contains(string(panel), want) {
+			t.Errorf("panel route lacks %s: %s", want, panel)
+		}
+	}
+	re := regexp.MustCompile(panelBigBodyPaths)
+	for p, big := range map[string]bool{
+		"/api/v1/accounts/0190f5a4-1c2b-7d3e-8f40-123456789abc/files/content":                                               true,
+		"/api/v1/accounts/0190f5a4-1c2b-7d3e-8f40-123456789abc/files/uploads/0190f5a4-1c2b-7d3e-8f40-123456789abd":          true,
+		"/api/v1/accounts/0190f5a4-1c2b-7d3e-8f40-123456789abc/files/uploads/0190f5a4-1c2b-7d3e-8f40-123456789abd/complete": false,
+		"/api/v1/accounts/0190f5a4-1c2b-7d3e-8f40-123456789abc/files/folders":                                               false,
+		"/api/v1/auth/login":               false,
+		"/api/v1/accounts/x/files/content": false,
+	} {
+		if re.MatchString(p) != big {
+			t.Errorf("%s: large body = %v", p, !big)
+		}
 	}
 	// Hosts without a certificate are only on the HTTP server.
 	if handlerFor(https.Routes, "b.example.com") != nil {

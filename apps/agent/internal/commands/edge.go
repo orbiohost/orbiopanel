@@ -425,6 +425,13 @@ func (s *Service) renderEdge(hosts []edgeHost) ([]byte, map[string][]byte, error
 	return append(b, '\n'), files, nil
 }
 
+// Panel request body limits.
+const (
+	panelBody         = 1 << 20
+	panelBigBody      = 8 << 20
+	panelBigBodyPaths = `^/api/v1/accounts/[0-9a-f-]{36}/files/(content|uploads/[0-9a-f-]{36})$`
+)
+
 // panelRoute serves the panel: the API and job WebSockets to the API, the
 // rest to the web app. The apps set their own security headers.
 func (s *Service) panelRoute() jsonObj {
@@ -432,14 +439,18 @@ func (s *Service) panelRoute() jsonObj {
 	proxy := func(dial string) jsonObj {
 		return jsonObj{"handler": "reverse_proxy", "upstreams": []jsonObj{{"dial": dial}}}
 	}
+	// Request bodies: 1 MiB, except the file manager's whole-file saves and
+	// upload chunks (the API caps those at 8 MiB and 4 MiB itself).
+	bigBody := jsonObj{"path_regexp": jsonObj{"name": "files_body", "pattern": panelBigBodyPaths}}
 	return jsonObj{
 		"match": matchHosts([]string{c.PanelHost}),
 		"handle": []jsonObj{{"handler": "subroute", "routes": []jsonObj{
 			{"handle": []jsonObj{
 				{"handler": "headers", "response": jsonObj{"delete": []string{"Server", "X-Powered-By"}, "deferred": true}},
-				{"handler": "request_body", "max_size": 1 << 20},
 				{"handler": "encode", "encodings": jsonObj{"zstd": jsonObj{}, "gzip": jsonObj{}}, "prefer": []string{"zstd", "gzip"}},
 			}},
+			{"match": []jsonObj{bigBody}, "handle": []jsonObj{{"handler": "request_body", "max_size": panelBigBody}}},
+			{"match": []jsonObj{{"not": []jsonObj{bigBody}}}, "handle": []jsonObj{{"handler": "request_body", "max_size": panelBody}}},
 			{"match": []jsonObj{{"path": []string{"/api/*", "/ws/*"}}}, "handle": []jsonObj{proxy(c.PanelAPI)}, "terminal": true},
 			{"handle": []jsonObj{proxy(c.PanelWeb)}},
 		}}},
