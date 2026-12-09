@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "radix-luma",
+  "rsc": true,
+  "tsx": true,
+  "tailwind": { "config": "", "css": "src/styles/globals.css", "baseColor": "neutral", "cssVariables": true },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@orbiopanel/ui/components",
+    "utils": "@orbiopanel/ui/lib/utils",
+    "hooks": "@orbiopanel/ui/hooks",
+    "lib": "@orbiopanel/ui/lib",
+    "ui": "@orbiopanel/ui/components"
+  },
+  "rtl": false,
+  "menuColor": "default",
+  "menuAccent": "subtle"
+}

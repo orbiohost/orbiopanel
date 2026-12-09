@@ -1,0 +1,7 @@
+{
+  "extends": "@orbiopanel/config/tsconfig/react-library.json",
+  "compilerOptions": {
+    "paths": { "@orbiopanel/ui/*": ["./src/*"] }
+  },
+  "include": ["src"]
+}
