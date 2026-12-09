@@ -171,3 +171,20 @@ export const dbNameSchema = z.object({
     .max(DB_NAME_MAX, "db_name")
     .regex(/^[a-z0-9][a-z0-9_]*$/, "db_name"),
 })
+
+/** WordPress install: the same rules as the API (wordpress_handlers.go). */
+export const wpInstallSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .refine((v) => codePointLength(v) <= 200, "wp_title"),
+  admin_user: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .regex(/^[A-Za-z0-9_.@-]{1,60}$/, "wp_admin_user")
+    .refine((v) => v !== "admin" && v !== "administrator", "wp_admin_user_guessable"),
+  admin_email: email,
+  locale: z.enum(["en_US", "hi_IN"]),
+})

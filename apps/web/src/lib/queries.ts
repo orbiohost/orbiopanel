@@ -25,6 +25,8 @@ export type FileEntry = components["schemas"]["FileEntryBody"]
 export type TrashEntry = components["schemas"]["TrashEntryBody"]
 export type CustomerDatabase = components["schemas"]["DatabaseBody"]
 export type DbUser = components["schemas"]["DbUserBody"]
+export type WordPress = components["schemas"]["WpBody"]
+export type WpComponent = components["schemas"]["WpComponent"]
 
 export const keys = {
   me: ["me"] as const,
@@ -46,6 +48,7 @@ export const keys = {
   databasesAll: (accountId: string) => ["databases", accountId] as const,
   databases: (accountId: string) => ["databases", accountId, "list"] as const,
   dbUsers: (accountId: string) => ["databases", accountId, "users"] as const,
+  wordpress: (siteId: string) => ["sites", siteId, "wordpress"] as const,
 }
 
 export function useMe(initial?: Me) {

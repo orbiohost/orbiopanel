@@ -143,6 +143,19 @@ describe("translations", () => {
       "invalid_dump_path",
       "db_export_failed",
       "db_busy",
+      // WordPress (apps/api wordpress_handlers.go and the agent's codes).
+      "invalid_wp_request",
+      "wp_busy",
+      "wp_runtime_not_running",
+      "wp_docroot_missing",
+      "wp_docroot_not_empty",
+      "wp_not_installed",
+      "wp_bad_output",
+      "wp_already_installed",
+      "wp_needs_php",
+      "wp_needs_domain",
+      "wp_admin_user_guessable",
+      "site_not_active",
     ]
     const missing = codes.filter((c) => !enFlat.has(`errors.${c}`))
     expect(missing).toEqual([])
