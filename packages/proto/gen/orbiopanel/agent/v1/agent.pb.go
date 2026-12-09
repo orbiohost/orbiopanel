@@ -26,6 +26,62 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type FileKind int32
+
+const (
+	FileKind_FILE_KIND_UNSPECIFIED FileKind = 0
+	FileKind_FILE_KIND_FILE        FileKind = 1
+	FileKind_FILE_KIND_DIR         FileKind = 2
+	FileKind_FILE_KIND_SYMLINK     FileKind = 3
+	// Sockets, pipes, devices.
+	FileKind_FILE_KIND_OTHER FileKind = 4
+)
+
+// Enum value maps for FileKind.
+var (
+	FileKind_name = map[int32]string{
+		0: "FILE_KIND_UNSPECIFIED",
+		1: "FILE_KIND_FILE",
+		2: "FILE_KIND_DIR",
+		3: "FILE_KIND_SYMLINK",
+		4: "FILE_KIND_OTHER",
+	}
+	FileKind_value = map[string]int32{
+		"FILE_KIND_UNSPECIFIED": 0,
+		"FILE_KIND_FILE":        1,
+		"FILE_KIND_DIR":         2,
+		"FILE_KIND_SYMLINK":     3,
+		"FILE_KIND_OTHER":       4,
+	}
+)
+
+func (x FileKind) Enum() *FileKind {
+	p := new(FileKind)
+	*p = x
+	return p
+}
+
+func (x FileKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FileKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_orbiopanel_agent_v1_agent_proto_enumTypes[0].Descriptor()
+}
+
+func (FileKind) Type() protoreflect.EnumType {
+	return &file_orbiopanel_agent_v1_agent_proto_enumTypes[0]
+}
+
+func (x FileKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FileKind.Descriptor instead.
+func (FileKind) EnumDescriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{0}
+}
+
 // How the edge serves a host.
 type EdgeTls int32
 
@@ -67,11 +123,11 @@ func (x EdgeTls) String() string {
 }
 
 func (EdgeTls) Descriptor() protoreflect.EnumDescriptor {
-	return file_orbiopanel_agent_v1_agent_proto_enumTypes[0].Descriptor()
+	return file_orbiopanel_agent_v1_agent_proto_enumTypes[1].Descriptor()
 }
 
 func (EdgeTls) Type() protoreflect.EnumType {
-	return &file_orbiopanel_agent_v1_agent_proto_enumTypes[0]
+	return &file_orbiopanel_agent_v1_agent_proto_enumTypes[1]
 }
 
 func (x EdgeTls) Number() protoreflect.EnumNumber {
@@ -80,7 +136,7 @@ func (x EdgeTls) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EdgeTls.Descriptor instead.
 func (EdgeTls) EnumDescriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{0}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{1}
 }
 
 // Sent with every request so the agent can write its own audit trail.
@@ -138,6 +194,2023 @@ func (x *RequestMeta) GetActorUserId() string {
 	return ""
 }
 
+type FileEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Base name for ListDir entries; the path relative to the home elsewhere.
+	Name string   `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Kind FileKind `protobuf:"varint,2,opt,name=kind,proto3,enum=orbiopanel.agent.v1.FileKind" json:"kind,omitempty"`
+	Size uint64   `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	// Permission bits (0-07777).
+	Mode          uint32 `protobuf:"varint,4,opt,name=mode,proto3" json:"mode,omitempty"`
+	MtimeUnixNano int64  `protobuf:"varint,5,opt,name=mtime_unix_nano,json=mtimeUnixNano,proto3" json:"mtime_unix_nano,omitempty"`
+	// Where a symlink points, as stored (at most 1024 bytes).
+	LinkTarget    string `protobuf:"bytes,6,opt,name=link_target,json=linkTarget,proto3" json:"link_target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FileEntry) Reset() {
+	*x = FileEntry{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FileEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FileEntry) ProtoMessage() {}
+
+func (x *FileEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FileEntry.ProtoReflect.Descriptor instead.
+func (*FileEntry) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *FileEntry) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FileEntry) GetKind() FileKind {
+	if x != nil {
+		return x.Kind
+	}
+	return FileKind_FILE_KIND_UNSPECIFIED
+}
+
+func (x *FileEntry) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *FileEntry) GetMode() uint32 {
+	if x != nil {
+		return x.Mode
+	}
+	return 0
+}
+
+func (x *FileEntry) GetMtimeUnixNano() int64 {
+	if x != nil {
+		return x.MtimeUnixNano
+	}
+	return 0
+}
+
+func (x *FileEntry) GetLinkTarget() string {
+	if x != nil {
+		return x.LinkTarget
+	}
+	return ""
+}
+
+// The account whose home a file call works in, as for every account call.
+type ListDirRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// "." for the home itself.
+	Path          string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDirRequest) Reset() {
+	*x = ListDirRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDirRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDirRequest) ProtoMessage() {}
+
+func (x *ListDirRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDirRequest.ProtoReflect.Descriptor instead.
+func (*ListDirRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListDirRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *ListDirRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *ListDirRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ListDirResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Entries []*FileEntry           `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	// More entries exist than were returned.
+	Truncated bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	// Entries left out because their names are not valid UTF-8.
+	Hidden        uint32 `protobuf:"varint,3,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDirResponse) Reset() {
+	*x = ListDirResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDirResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDirResponse) ProtoMessage() {}
+
+func (x *ListDirResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDirResponse.ProtoReflect.Descriptor instead.
+func (*ListDirResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListDirResponse) GetEntries() []*FileEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *ListDirResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+func (x *ListDirResponse) GetHidden() uint32 {
+	if x != nil {
+		return x.Hidden
+	}
+	return 0
+}
+
+type ReadFileRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Path    string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	// Refuse with "file_too_large" if the file is bigger; 0 = no limit.
+	MaxBytes      uint64 `protobuf:"varint,4,opt,name=max_bytes,json=maxBytes,proto3" json:"max_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadFileRequest) Reset() {
+	*x = ReadFileRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadFileRequest) ProtoMessage() {}
+
+func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadFileRequest.ProtoReflect.Descriptor instead.
+func (*ReadFileRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ReadFileRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *ReadFileRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *ReadFileRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ReadFileRequest) GetMaxBytes() uint64 {
+	if x != nil {
+		return x.MaxBytes
+	}
+	return 0
+}
+
+type ReadFileResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// First message only.
+	Info          *FileEntry `protobuf:"bytes,1,opt,name=info,proto3" json:"info,omitempty"`
+	Data          []byte     `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadFileResponse) Reset() {
+	*x = ReadFileResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadFileResponse) ProtoMessage() {}
+
+func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadFileResponse.ProtoReflect.Descriptor instead.
+func (*ReadFileResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ReadFileResponse) GetInfo() *FileEntry {
+	if x != nil {
+		return x.Info
+	}
+	return nil
+}
+
+func (x *ReadFileResponse) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+type WriteFileRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Path    string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	Content []byte                 `protobuf:"bytes,4,opt,name=content,proto3" json:"content,omitempty"`
+	// The file must not exist yet.
+	Create bool `protobuf:"varint,5,opt,name=create,proto3" json:"create,omitempty"`
+	// When non-zero and the file exists, its mtime must still be this
+	// ("file_changed" otherwise): someone else saved it in the meantime.
+	ExpectedMtimeUnixNano int64 `protobuf:"varint,6,opt,name=expected_mtime_unix_nano,json=expectedMtimeUnixNano,proto3" json:"expected_mtime_unix_nano,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *WriteFileRequest) Reset() {
+	*x = WriteFileRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WriteFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WriteFileRequest) ProtoMessage() {}
+
+func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WriteFileRequest.ProtoReflect.Descriptor instead.
+func (*WriteFileRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *WriteFileRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *WriteFileRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *WriteFileRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *WriteFileRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *WriteFileRequest) GetCreate() bool {
+	if x != nil {
+		return x.Create
+	}
+	return false
+}
+
+func (x *WriteFileRequest) GetExpectedMtimeUnixNano() int64 {
+	if x != nil {
+		return x.ExpectedMtimeUnixNano
+	}
+	return 0
+}
+
+type WriteFileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Info          *FileEntry             `protobuf:"bytes,1,opt,name=info,proto3" json:"info,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WriteFileResponse) Reset() {
+	*x = WriteFileResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WriteFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WriteFileResponse) ProtoMessage() {}
+
+func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WriteFileResponse.ProtoReflect.Descriptor instead.
+func (*WriteFileResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *WriteFileResponse) GetInfo() *FileEntry {
+	if x != nil {
+		return x.Info
+	}
+	return nil
+}
+
+type UploadChunkRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// UUID chosen by the API.
+	UploadId string `protobuf:"bytes,3,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
+	// Must equal the bytes received so far ("upload_offset_mismatch").
+	Offset uint64 `protobuf:"varint,4,opt,name=offset,proto3" json:"offset,omitempty"`
+	Data   []byte `protobuf:"bytes,5,opt,name=data,proto3" json:"data,omitempty"`
+	// The upload may not grow beyond this ("upload_too_large"); the agent
+	// also applies its own limit.
+	MaxTotal      uint64 `protobuf:"varint,6,opt,name=max_total,json=maxTotal,proto3" json:"max_total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UploadChunkRequest) Reset() {
+	*x = UploadChunkRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadChunkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadChunkRequest) ProtoMessage() {}
+
+func (x *UploadChunkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadChunkRequest.ProtoReflect.Descriptor instead.
+func (*UploadChunkRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *UploadChunkRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *UploadChunkRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *UploadChunkRequest) GetUploadId() string {
+	if x != nil {
+		return x.UploadId
+	}
+	return ""
+}
+
+func (x *UploadChunkRequest) GetOffset() uint64 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *UploadChunkRequest) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *UploadChunkRequest) GetMaxTotal() uint64 {
+	if x != nil {
+		return x.MaxTotal
+	}
+	return 0
+}
+
+type UploadChunkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Received      uint64                 `protobuf:"varint,1,opt,name=received,proto3" json:"received,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UploadChunkResponse) Reset() {
+	*x = UploadChunkResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadChunkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadChunkResponse) ProtoMessage() {}
+
+func (x *UploadChunkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadChunkResponse.ProtoReflect.Descriptor instead.
+func (*UploadChunkResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *UploadChunkResponse) GetReceived() uint64 {
+	if x != nil {
+		return x.Received
+	}
+	return 0
+}
+
+type FinishUploadRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Meta     *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account  *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	UploadId string                 `protobuf:"bytes,3,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
+	// Destination, relative to the home; its folder must exist.
+	Path string `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
+	// The upload must have exactly this many bytes ("upload_incomplete").
+	Size uint64 `protobuf:"varint,5,opt,name=size,proto3" json:"size,omitempty"`
+	// Replace an existing file (never a folder or a symlink).
+	Overwrite     bool `protobuf:"varint,6,opt,name=overwrite,proto3" json:"overwrite,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishUploadRequest) Reset() {
+	*x = FinishUploadRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishUploadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishUploadRequest) ProtoMessage() {}
+
+func (x *FinishUploadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishUploadRequest.ProtoReflect.Descriptor instead.
+func (*FinishUploadRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *FinishUploadRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *FinishUploadRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *FinishUploadRequest) GetUploadId() string {
+	if x != nil {
+		return x.UploadId
+	}
+	return ""
+}
+
+func (x *FinishUploadRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *FinishUploadRequest) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *FinishUploadRequest) GetOverwrite() bool {
+	if x != nil {
+		return x.Overwrite
+	}
+	return false
+}
+
+type FinishUploadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Info          *FileEntry             `protobuf:"bytes,1,opt,name=info,proto3" json:"info,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishUploadResponse) Reset() {
+	*x = FinishUploadResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishUploadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishUploadResponse) ProtoMessage() {}
+
+func (x *FinishUploadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishUploadResponse.ProtoReflect.Descriptor instead.
+func (*FinishUploadResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *FinishUploadResponse) GetInfo() *FileEntry {
+	if x != nil {
+		return x.Info
+	}
+	return nil
+}
+
+type AbortUploadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account       *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	UploadId      string                 `protobuf:"bytes,3,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbortUploadRequest) Reset() {
+	*x = AbortUploadRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbortUploadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbortUploadRequest) ProtoMessage() {}
+
+func (x *AbortUploadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbortUploadRequest.ProtoReflect.Descriptor instead.
+func (*AbortUploadRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AbortUploadRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *AbortUploadRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *AbortUploadRequest) GetUploadId() string {
+	if x != nil {
+		return x.UploadId
+	}
+	return ""
+}
+
+type AbortUploadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbortUploadResponse) Reset() {
+	*x = AbortUploadResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbortUploadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbortUploadResponse) ProtoMessage() {}
+
+func (x *AbortUploadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbortUploadResponse.ProtoReflect.Descriptor instead.
+func (*AbortUploadResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{13}
+}
+
+type MakeDirRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account       *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MakeDirRequest) Reset() {
+	*x = MakeDirRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MakeDirRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MakeDirRequest) ProtoMessage() {}
+
+func (x *MakeDirRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MakeDirRequest.ProtoReflect.Descriptor instead.
+func (*MakeDirRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *MakeDirRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *MakeDirRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *MakeDirRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type MakeDirResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MakeDirResponse) Reset() {
+	*x = MakeDirResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MakeDirResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MakeDirResponse) ProtoMessage() {}
+
+func (x *MakeDirResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MakeDirResponse.ProtoReflect.Descriptor instead.
+func (*MakeDirResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{15}
+}
+
+type MovePathRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account       *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	From          string                 `protobuf:"bytes,3,opt,name=from,proto3" json:"from,omitempty"`
+	To            string                 `protobuf:"bytes,4,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MovePathRequest) Reset() {
+	*x = MovePathRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MovePathRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MovePathRequest) ProtoMessage() {}
+
+func (x *MovePathRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MovePathRequest.ProtoReflect.Descriptor instead.
+func (*MovePathRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *MovePathRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *MovePathRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *MovePathRequest) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *MovePathRequest) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+type MovePathResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MovePathResponse) Reset() {
+	*x = MovePathResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MovePathResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MovePathResponse) ProtoMessage() {}
+
+func (x *MovePathResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MovePathResponse.ProtoReflect.Descriptor instead.
+func (*MovePathResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{17}
+}
+
+type ChmodPathRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account       *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	Mode          uint32                 `protobuf:"varint,4,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChmodPathRequest) Reset() {
+	*x = ChmodPathRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChmodPathRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChmodPathRequest) ProtoMessage() {}
+
+func (x *ChmodPathRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChmodPathRequest.ProtoReflect.Descriptor instead.
+func (*ChmodPathRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ChmodPathRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *ChmodPathRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *ChmodPathRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ChmodPathRequest) GetMode() uint32 {
+	if x != nil {
+		return x.Mode
+	}
+	return 0
+}
+
+type ChmodPathResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChmodPathResponse) Reset() {
+	*x = ChmodPathResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChmodPathResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChmodPathResponse) ProtoMessage() {}
+
+func (x *ChmodPathResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChmodPathResponse.ProtoReflect.Descriptor instead.
+func (*ChmodPathResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{19}
+}
+
+type TrashPathsRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// At most 100.
+	Paths         []string `protobuf:"bytes,3,rep,name=paths,proto3" json:"paths,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrashPathsRequest) Reset() {
+	*x = TrashPathsRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrashPathsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrashPathsRequest) ProtoMessage() {}
+
+func (x *TrashPathsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrashPathsRequest.ProtoReflect.Descriptor instead.
+func (*TrashPathsRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *TrashPathsRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *TrashPathsRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *TrashPathsRequest) GetPaths() []string {
+	if x != nil {
+		return x.Paths
+	}
+	return nil
+}
+
+type TrashPathsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One id per path, in order.
+	Ids           []string `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrashPathsResponse) Reset() {
+	*x = TrashPathsResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrashPathsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrashPathsResponse) ProtoMessage() {}
+
+func (x *TrashPathsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrashPathsResponse.ProtoReflect.Descriptor instead.
+func (*TrashPathsResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *TrashPathsResponse) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type TrashEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Where it was, relative to the home.
+	OriginalPath    string   `protobuf:"bytes,2,opt,name=original_path,json=originalPath,proto3" json:"original_path,omitempty"`
+	DeletedUnixNano int64    `protobuf:"varint,3,opt,name=deleted_unix_nano,json=deletedUnixNano,proto3" json:"deleted_unix_nano,omitempty"`
+	Kind            FileKind `protobuf:"varint,4,opt,name=kind,proto3,enum=orbiopanel.agent.v1.FileKind" json:"kind,omitempty"`
+	Size            uint64   `protobuf:"varint,5,opt,name=size,proto3" json:"size,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *TrashEntry) Reset() {
+	*x = TrashEntry{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrashEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrashEntry) ProtoMessage() {}
+
+func (x *TrashEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrashEntry.ProtoReflect.Descriptor instead.
+func (*TrashEntry) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *TrashEntry) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *TrashEntry) GetOriginalPath() string {
+	if x != nil {
+		return x.OriginalPath
+	}
+	return ""
+}
+
+func (x *TrashEntry) GetDeletedUnixNano() int64 {
+	if x != nil {
+		return x.DeletedUnixNano
+	}
+	return 0
+}
+
+func (x *TrashEntry) GetKind() FileKind {
+	if x != nil {
+		return x.Kind
+	}
+	return FileKind_FILE_KIND_UNSPECIFIED
+}
+
+func (x *TrashEntry) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+type ListTrashRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account       *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTrashRequest) Reset() {
+	*x = ListTrashRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTrashRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTrashRequest) ProtoMessage() {}
+
+func (x *ListTrashRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTrashRequest.ProtoReflect.Descriptor instead.
+func (*ListTrashRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListTrashRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *ListTrashRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+type ListTrashResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first, at most 1,000.
+	Entries       []*TrashEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	Truncated     bool          `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTrashResponse) Reset() {
+	*x = ListTrashResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTrashResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTrashResponse) ProtoMessage() {}
+
+func (x *ListTrashResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTrashResponse.ProtoReflect.Descriptor instead.
+func (*ListTrashResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListTrashResponse) GetEntries() []*TrashEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *ListTrashResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+type RestoreTrashRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Id      string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
+	// Where to put it; empty for its original place. Missing folders on the
+	// way are created; an existing entry there fails with "path_exists".
+	To            string `protobuf:"bytes,4,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreTrashRequest) Reset() {
+	*x = RestoreTrashRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreTrashRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreTrashRequest) ProtoMessage() {}
+
+func (x *RestoreTrashRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreTrashRequest.ProtoReflect.Descriptor instead.
+func (*RestoreTrashRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *RestoreTrashRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *RestoreTrashRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *RestoreTrashRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RestoreTrashRequest) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+type RestoreTrashResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreTrashResponse) Reset() {
+	*x = RestoreTrashResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreTrashResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreTrashResponse) ProtoMessage() {}
+
+func (x *RestoreTrashResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreTrashResponse.ProtoReflect.Descriptor instead.
+func (*RestoreTrashResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *RestoreTrashResponse) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type DeleteTrashRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// At most 1,000; empty with all = true empties the trash.
+	Ids           []string `protobuf:"bytes,3,rep,name=ids,proto3" json:"ids,omitempty"`
+	All           bool     `protobuf:"varint,4,opt,name=all,proto3" json:"all,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTrashRequest) Reset() {
+	*x = DeleteTrashRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTrashRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTrashRequest) ProtoMessage() {}
+
+func (x *DeleteTrashRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTrashRequest.ProtoReflect.Descriptor instead.
+func (*DeleteTrashRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *DeleteTrashRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *DeleteTrashRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *DeleteTrashRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *DeleteTrashRequest) GetAll() bool {
+	if x != nil {
+		return x.All
+	}
+	return false
+}
+
+type DeleteTrashResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       uint32                 `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTrashResponse) Reset() {
+	*x = DeleteTrashResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTrashResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTrashResponse) ProtoMessage() {}
+
+func (x *DeleteTrashResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTrashResponse.ProtoReflect.Descriptor instead.
+func (*DeleteTrashResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *DeleteTrashResponse) GetDeleted() uint32 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type PurgeFilesRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// At least one day; 0 = 7 days.
+	TrashOlderThanSeconds uint64 `protobuf:"varint,3,opt,name=trash_older_than_seconds,json=trashOlderThanSeconds,proto3" json:"trash_older_than_seconds,omitempty"`
+	// At least one hour; 0 = 24 hours.
+	UploadsOlderThanSeconds uint64 `protobuf:"varint,4,opt,name=uploads_older_than_seconds,json=uploadsOlderThanSeconds,proto3" json:"uploads_older_than_seconds,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *PurgeFilesRequest) Reset() {
+	*x = PurgeFilesRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PurgeFilesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PurgeFilesRequest) ProtoMessage() {}
+
+func (x *PurgeFilesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PurgeFilesRequest.ProtoReflect.Descriptor instead.
+func (*PurgeFilesRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *PurgeFilesRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *PurgeFilesRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *PurgeFilesRequest) GetTrashOlderThanSeconds() uint64 {
+	if x != nil {
+		return x.TrashOlderThanSeconds
+	}
+	return 0
+}
+
+func (x *PurgeFilesRequest) GetUploadsOlderThanSeconds() uint64 {
+	if x != nil {
+		return x.UploadsOlderThanSeconds
+	}
+	return 0
+}
+
+type PurgeFilesResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	TrashDeleted   uint32                 `protobuf:"varint,1,opt,name=trash_deleted,json=trashDeleted,proto3" json:"trash_deleted,omitempty"`
+	UploadsDeleted uint32                 `protobuf:"varint,2,opt,name=uploads_deleted,json=uploadsDeleted,proto3" json:"uploads_deleted,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *PurgeFilesResponse) Reset() {
+	*x = PurgeFilesResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PurgeFilesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PurgeFilesResponse) ProtoMessage() {}
+
+func (x *PurgeFilesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PurgeFilesResponse.ProtoReflect.Descriptor instead.
+func (*PurgeFilesResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *PurgeFilesResponse) GetTrashDeleted() uint32 {
+	if x != nil {
+		return x.TrashDeleted
+	}
+	return 0
+}
+
+func (x *PurgeFilesResponse) GetUploadsDeleted() uint32 {
+	if x != nil {
+		return x.UploadsDeleted
+	}
+	return 0
+}
+
+type ArchivePathsRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// Entries of one folder (at most 100).
+	Paths []string `protobuf:"bytes,3,rep,name=paths,proto3" json:"paths,omitempty"`
+	// The .zip to create, which must not exist.
+	Dest          string `protobuf:"bytes,4,opt,name=dest,proto3" json:"dest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ArchivePathsRequest) Reset() {
+	*x = ArchivePathsRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ArchivePathsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ArchivePathsRequest) ProtoMessage() {}
+
+func (x *ArchivePathsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ArchivePathsRequest.ProtoReflect.Descriptor instead.
+func (*ArchivePathsRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ArchivePathsRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *ArchivePathsRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *ArchivePathsRequest) GetPaths() []string {
+	if x != nil {
+		return x.Paths
+	}
+	return nil
+}
+
+func (x *ArchivePathsRequest) GetDest() string {
+	if x != nil {
+		return x.Dest
+	}
+	return ""
+}
+
+type ArchivePathsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Info  *FileEntry             `protobuf:"bytes,1,opt,name=info,proto3" json:"info,omitempty"`
+	Files uint32                 `protobuf:"varint,2,opt,name=files,proto3" json:"files,omitempty"`
+	// Symlinks and special files left out.
+	Skipped       uint32 `protobuf:"varint,3,opt,name=skipped,proto3" json:"skipped,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ArchivePathsResponse) Reset() {
+	*x = ArchivePathsResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ArchivePathsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ArchivePathsResponse) ProtoMessage() {}
+
+func (x *ArchivePathsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ArchivePathsResponse.ProtoReflect.Descriptor instead.
+func (*ArchivePathsResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ArchivePathsResponse) GetInfo() *FileEntry {
+	if x != nil {
+		return x.Info
+	}
+	return nil
+}
+
+func (x *ArchivePathsResponse) GetFiles() uint32 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *ArchivePathsResponse) GetSkipped() uint32 {
+	if x != nil {
+		return x.Skipped
+	}
+	return 0
+}
+
+type ExtractArchiveRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Meta    *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Account *AccountRef            `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Path    string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	// The folder to create and extract into, which must not exist.
+	Dest          string `protobuf:"bytes,4,opt,name=dest,proto3" json:"dest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExtractArchiveRequest) Reset() {
+	*x = ExtractArchiveRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExtractArchiveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExtractArchiveRequest) ProtoMessage() {}
+
+func (x *ExtractArchiveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExtractArchiveRequest.ProtoReflect.Descriptor instead.
+func (*ExtractArchiveRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ExtractArchiveRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *ExtractArchiveRequest) GetAccount() *AccountRef {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *ExtractArchiveRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ExtractArchiveRequest) GetDest() string {
+	if x != nil {
+		return x.Dest
+	}
+	return ""
+}
+
+type ExtractArchiveResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Files uint32                 `protobuf:"varint,1,opt,name=files,proto3" json:"files,omitempty"`
+	// Symlinks and special files left out.
+	Skipped       uint32 `protobuf:"varint,2,opt,name=skipped,proto3" json:"skipped,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExtractArchiveResponse) Reset() {
+	*x = ExtractArchiveResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExtractArchiveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExtractArchiveResponse) ProtoMessage() {}
+
+func (x *ExtractArchiveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExtractArchiveResponse.ProtoReflect.Descriptor instead.
+func (*ExtractArchiveResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ExtractArchiveResponse) GetFiles() uint32 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *ExtractArchiveResponse) GetSkipped() uint32 {
+	if x != nil {
+		return x.Skipped
+	}
+	return 0
+}
+
 // One host name the edge answers for.
 type EdgeHost struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -162,7 +2235,7 @@ type EdgeHost struct {
 
 func (x *EdgeHost) Reset() {
 	*x = EdgeHost{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[1]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -174,7 +2247,7 @@ func (x *EdgeHost) String() string {
 func (*EdgeHost) ProtoMessage() {}
 
 func (x *EdgeHost) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[1]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -187,7 +2260,7 @@ func (x *EdgeHost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgeHost.ProtoReflect.Descriptor instead.
 func (*EdgeHost) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{1}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *EdgeHost) GetName() string {
@@ -250,7 +2323,7 @@ type ApplyEdgeRequest struct {
 
 func (x *ApplyEdgeRequest) Reset() {
 	*x = ApplyEdgeRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[2]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -262,7 +2335,7 @@ func (x *ApplyEdgeRequest) String() string {
 func (*ApplyEdgeRequest) ProtoMessage() {}
 
 func (x *ApplyEdgeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[2]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -275,7 +2348,7 @@ func (x *ApplyEdgeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyEdgeRequest.ProtoReflect.Descriptor instead.
 func (*ApplyEdgeRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{2}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ApplyEdgeRequest) GetMeta() *RequestMeta {
@@ -304,7 +2377,7 @@ type ApplyEdgeResponse struct {
 
 func (x *ApplyEdgeResponse) Reset() {
 	*x = ApplyEdgeResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[3]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -316,7 +2389,7 @@ func (x *ApplyEdgeResponse) String() string {
 func (*ApplyEdgeResponse) ProtoMessage() {}
 
 func (x *ApplyEdgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[3]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +2402,7 @@ func (x *ApplyEdgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyEdgeResponse.ProtoReflect.Descriptor instead.
 func (*ApplyEdgeResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{3}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ApplyEdgeResponse) GetHosts() uint32 {
@@ -360,7 +2433,7 @@ type RuntimeLimits struct {
 
 func (x *RuntimeLimits) Reset() {
 	*x = RuntimeLimits{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[4]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -372,7 +2445,7 @@ func (x *RuntimeLimits) String() string {
 func (*RuntimeLimits) ProtoMessage() {}
 
 func (x *RuntimeLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[4]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -385,7 +2458,7 @@ func (x *RuntimeLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeLimits.ProtoReflect.Descriptor instead.
 func (*RuntimeLimits) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RuntimeLimits) GetMemoryMb() uint32 {
@@ -429,7 +2502,7 @@ type Vhost struct {
 
 func (x *Vhost) Reset() {
 	*x = Vhost{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[5]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -441,7 +2514,7 @@ func (x *Vhost) String() string {
 func (*Vhost) ProtoMessage() {}
 
 func (x *Vhost) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[5]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -454,7 +2527,7 @@ func (x *Vhost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Vhost.ProtoReflect.Descriptor instead.
 func (*Vhost) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{5}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *Vhost) GetId() string {
@@ -502,7 +2575,7 @@ type EnsureAccountRuntimeRequest struct {
 
 func (x *EnsureAccountRuntimeRequest) Reset() {
 	*x = EnsureAccountRuntimeRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[6]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -514,7 +2587,7 @@ func (x *EnsureAccountRuntimeRequest) String() string {
 func (*EnsureAccountRuntimeRequest) ProtoMessage() {}
 
 func (x *EnsureAccountRuntimeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[6]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -527,7 +2600,7 @@ func (x *EnsureAccountRuntimeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureAccountRuntimeRequest.ProtoReflect.Descriptor instead.
 func (*EnsureAccountRuntimeRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *EnsureAccountRuntimeRequest) GetMeta() *RequestMeta {
@@ -586,7 +2659,7 @@ type EnsureAccountRuntimeResponse struct {
 
 func (x *EnsureAccountRuntimeResponse) Reset() {
 	*x = EnsureAccountRuntimeResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[7]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -598,7 +2671,7 @@ func (x *EnsureAccountRuntimeResponse) String() string {
 func (*EnsureAccountRuntimeResponse) ProtoMessage() {}
 
 func (x *EnsureAccountRuntimeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[7]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -611,7 +2684,7 @@ func (x *EnsureAccountRuntimeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureAccountRuntimeResponse.ProtoReflect.Descriptor instead.
 func (*EnsureAccountRuntimeResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *EnsureAccountRuntimeResponse) GetRecreated() bool {
@@ -645,7 +2718,7 @@ type RemoveAccountRuntimeRequest struct {
 
 func (x *RemoveAccountRuntimeRequest) Reset() {
 	*x = RemoveAccountRuntimeRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[8]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -657,7 +2730,7 @@ func (x *RemoveAccountRuntimeRequest) String() string {
 func (*RemoveAccountRuntimeRequest) ProtoMessage() {}
 
 func (x *RemoveAccountRuntimeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[8]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -670,7 +2743,7 @@ func (x *RemoveAccountRuntimeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAccountRuntimeRequest.ProtoReflect.Descriptor instead.
 func (*RemoveAccountRuntimeRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{8}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *RemoveAccountRuntimeRequest) GetMeta() *RequestMeta {
@@ -697,7 +2770,7 @@ type RemoveAccountRuntimeResponse struct {
 
 func (x *RemoveAccountRuntimeResponse) Reset() {
 	*x = RemoveAccountRuntimeResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[9]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -709,7 +2782,7 @@ func (x *RemoveAccountRuntimeResponse) String() string {
 func (*RemoveAccountRuntimeResponse) ProtoMessage() {}
 
 func (x *RemoveAccountRuntimeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[9]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -722,7 +2795,7 @@ func (x *RemoveAccountRuntimeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAccountRuntimeResponse.ProtoReflect.Descriptor instead.
 func (*RemoveAccountRuntimeResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *RemoveAccountRuntimeResponse) GetRemoved() bool {
@@ -745,7 +2818,7 @@ type AccountRef struct {
 
 func (x *AccountRef) Reset() {
 	*x = AccountRef{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[10]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -757,7 +2830,7 @@ func (x *AccountRef) String() string {
 func (*AccountRef) ProtoMessage() {}
 
 func (x *AccountRef) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[10]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -770,7 +2843,7 @@ func (x *AccountRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountRef.ProtoReflect.Descriptor instead.
 func (*AccountRef) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{10}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *AccountRef) GetName() string {
@@ -797,7 +2870,7 @@ type EnsureAccountRequest struct {
 
 func (x *EnsureAccountRequest) Reset() {
 	*x = EnsureAccountRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[11]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -809,7 +2882,7 @@ func (x *EnsureAccountRequest) String() string {
 func (*EnsureAccountRequest) ProtoMessage() {}
 
 func (x *EnsureAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[11]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -822,7 +2895,7 @@ func (x *EnsureAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureAccountRequest.ProtoReflect.Descriptor instead.
 func (*EnsureAccountRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{11}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *EnsureAccountRequest) GetMeta() *RequestMeta {
@@ -851,7 +2924,7 @@ type EnsureAccountResponse struct {
 
 func (x *EnsureAccountResponse) Reset() {
 	*x = EnsureAccountResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[12]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -863,7 +2936,7 @@ func (x *EnsureAccountResponse) String() string {
 func (*EnsureAccountResponse) ProtoMessage() {}
 
 func (x *EnsureAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[12]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -876,7 +2949,7 @@ func (x *EnsureAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureAccountResponse.ProtoReflect.Descriptor instead.
 func (*EnsureAccountResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *EnsureAccountResponse) GetCreated() bool {
@@ -903,7 +2976,7 @@ type DeleteAccountRequest struct {
 
 func (x *DeleteAccountRequest) Reset() {
 	*x = DeleteAccountRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[13]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -915,7 +2988,7 @@ func (x *DeleteAccountRequest) String() string {
 func (*DeleteAccountRequest) ProtoMessage() {}
 
 func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[13]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -928,7 +3001,7 @@ func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{13}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *DeleteAccountRequest) GetMeta() *RequestMeta {
@@ -955,7 +3028,7 @@ type DeleteAccountResponse struct {
 
 func (x *DeleteAccountResponse) Reset() {
 	*x = DeleteAccountResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -967,7 +3040,7 @@ func (x *DeleteAccountResponse) String() string {
 func (*DeleteAccountResponse) ProtoMessage() {}
 
 func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -980,7 +3053,7 @@ func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{14}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *DeleteAccountResponse) GetRemoved() bool {
@@ -1001,7 +3074,7 @@ type SetAccountSuspendedRequest struct {
 
 func (x *SetAccountSuspendedRequest) Reset() {
 	*x = SetAccountSuspendedRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[15]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1013,7 +3086,7 @@ func (x *SetAccountSuspendedRequest) String() string {
 func (*SetAccountSuspendedRequest) ProtoMessage() {}
 
 func (x *SetAccountSuspendedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[15]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1026,7 +3099,7 @@ func (x *SetAccountSuspendedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAccountSuspendedRequest.ProtoReflect.Descriptor instead.
 func (*SetAccountSuspendedRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{15}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *SetAccountSuspendedRequest) GetMeta() *RequestMeta {
@@ -1058,7 +3131,7 @@ type SetAccountSuspendedResponse struct {
 
 func (x *SetAccountSuspendedResponse) Reset() {
 	*x = SetAccountSuspendedResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[16]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1070,7 +3143,7 @@ func (x *SetAccountSuspendedResponse) String() string {
 func (*SetAccountSuspendedResponse) ProtoMessage() {}
 
 func (x *SetAccountSuspendedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[16]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1083,7 +3156,7 @@ func (x *SetAccountSuspendedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAccountSuspendedResponse.ProtoReflect.Descriptor instead.
 func (*SetAccountSuspendedResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{50}
 }
 
 type ListAccountsRequest struct {
@@ -1095,7 +3168,7 @@ type ListAccountsRequest struct {
 
 func (x *ListAccountsRequest) Reset() {
 	*x = ListAccountsRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[17]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1107,7 +3180,7 @@ func (x *ListAccountsRequest) String() string {
 func (*ListAccountsRequest) ProtoMessage() {}
 
 func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[17]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1120,7 +3193,7 @@ func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{17}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ListAccountsRequest) GetMeta() *RequestMeta {
@@ -1139,7 +3212,7 @@ type ListAccountsResponse struct {
 
 func (x *ListAccountsResponse) Reset() {
 	*x = ListAccountsResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[18]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1151,7 +3224,7 @@ func (x *ListAccountsResponse) String() string {
 func (*ListAccountsResponse) ProtoMessage() {}
 
 func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[18]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1164,7 +3237,7 @@ func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{18}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ListAccountsResponse) GetAccounts() []*AccountState {
@@ -1191,7 +3264,7 @@ type AccountState struct {
 
 func (x *AccountState) Reset() {
 	*x = AccountState{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[19]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1203,7 +3276,7 @@ func (x *AccountState) String() string {
 func (*AccountState) ProtoMessage() {}
 
 func (x *AccountState) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[19]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1216,7 +3289,7 @@ func (x *AccountState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountState.ProtoReflect.Descriptor instead.
 func (*AccountState) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{19}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *AccountState) GetName() string {
@@ -1270,7 +3343,7 @@ type SystemInfoRequest struct {
 
 func (x *SystemInfoRequest) Reset() {
 	*x = SystemInfoRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[20]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1282,7 +3355,7 @@ func (x *SystemInfoRequest) String() string {
 func (*SystemInfoRequest) ProtoMessage() {}
 
 func (x *SystemInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[20]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1295,7 +3368,7 @@ func (x *SystemInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemInfoRequest.ProtoReflect.Descriptor instead.
 func (*SystemInfoRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{20}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SystemInfoRequest) GetMeta() *RequestMeta {
@@ -1330,7 +3403,7 @@ type SystemInfoResponse struct {
 
 func (x *SystemInfoResponse) Reset() {
 	*x = SystemInfoResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[21]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1342,7 +3415,7 @@ func (x *SystemInfoResponse) String() string {
 func (*SystemInfoResponse) ProtoMessage() {}
 
 func (x *SystemInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[21]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1355,7 +3428,7 @@ func (x *SystemInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemInfoResponse.ProtoReflect.Descriptor instead.
 func (*SystemInfoResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{21}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SystemInfoResponse) GetHostname() string {
@@ -1464,7 +3537,138 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\vRequestMeta\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\"\n" +
-	"\ractor_user_id\x18\x02 \x01(\tR\vactorUserId\"\xe6\x01\n" +
+	"\ractor_user_id\x18\x02 \x01(\tR\vactorUserId\"\xc3\x01\n" +
+	"\tFileEntry\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x121\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1d.orbiopanel.agent.v1.FileKindR\x04kind\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x04R\x04size\x12\x12\n" +
+	"\x04mode\x18\x04 \x01(\rR\x04mode\x12&\n" +
+	"\x0fmtime_unix_nano\x18\x05 \x01(\x03R\rmtimeUnixNano\x12\x1f\n" +
+	"\vlink_target\x18\x06 \x01(\tR\n" +
+	"linkTarget\"\x95\x01\n" +
+	"\x0eListDirRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"\x81\x01\n" +
+	"\x0fListDirResponse\x128\n" +
+	"\aentries\x18\x01 \x03(\v2\x1e.orbiopanel.agent.v1.FileEntryR\aentries\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12\x16\n" +
+	"\x06hidden\x18\x03 \x01(\rR\x06hidden\"\xb3\x01\n" +
+	"\x0fReadFileRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x1b\n" +
+	"\tmax_bytes\x18\x04 \x01(\x04R\bmaxBytes\"Z\n" +
+	"\x10ReadFileResponse\x122\n" +
+	"\x04info\x18\x01 \x01(\v2\x1e.orbiopanel.agent.v1.FileEntryR\x04info\x12\x12\n" +
+	"\x04data\x18\x02 \x01(\fR\x04data\"\x82\x02\n" +
+	"\x10WriteFileRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x18\n" +
+	"\acontent\x18\x04 \x01(\fR\acontent\x12\x16\n" +
+	"\x06create\x18\x05 \x01(\bR\x06create\x127\n" +
+	"\x18expected_mtime_unix_nano\x18\x06 \x01(\x03R\x15expectedMtimeUnixNano\"G\n" +
+	"\x11WriteFileResponse\x122\n" +
+	"\x04info\x18\x01 \x01(\v2\x1e.orbiopanel.agent.v1.FileEntryR\x04info\"\xeb\x01\n" +
+	"\x12UploadChunkRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x1b\n" +
+	"\tupload_id\x18\x03 \x01(\tR\buploadId\x12\x16\n" +
+	"\x06offset\x18\x04 \x01(\x04R\x06offset\x12\x12\n" +
+	"\x04data\x18\x05 \x01(\fR\x04data\x12\x1b\n" +
+	"\tmax_total\x18\x06 \x01(\x04R\bmaxTotal\"1\n" +
+	"\x13UploadChunkResponse\x12\x1a\n" +
+	"\breceived\x18\x01 \x01(\x04R\breceived\"\xe9\x01\n" +
+	"\x13FinishUploadRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x1b\n" +
+	"\tupload_id\x18\x03 \x01(\tR\buploadId\x12\x12\n" +
+	"\x04path\x18\x04 \x01(\tR\x04path\x12\x12\n" +
+	"\x04size\x18\x05 \x01(\x04R\x04size\x12\x1c\n" +
+	"\toverwrite\x18\x06 \x01(\bR\toverwrite\"J\n" +
+	"\x14FinishUploadResponse\x122\n" +
+	"\x04info\x18\x01 \x01(\v2\x1e.orbiopanel.agent.v1.FileEntryR\x04info\"\xa2\x01\n" +
+	"\x12AbortUploadRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x1b\n" +
+	"\tupload_id\x18\x03 \x01(\tR\buploadId\"\x15\n" +
+	"\x13AbortUploadResponse\"\x95\x01\n" +
+	"\x0eMakeDirRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"\x11\n" +
+	"\x0fMakeDirResponse\"\xa6\x01\n" +
+	"\x0fMovePathRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x12\n" +
+	"\x04from\x18\x03 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\x04 \x01(\tR\x02to\"\x12\n" +
+	"\x10MovePathResponse\"\xab\x01\n" +
+	"\x10ChmodPathRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x12\n" +
+	"\x04mode\x18\x04 \x01(\rR\x04mode\"\x13\n" +
+	"\x11ChmodPathResponse\"\x9a\x01\n" +
+	"\x11TrashPathsRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x14\n" +
+	"\x05paths\x18\x03 \x03(\tR\x05paths\"&\n" +
+	"\x12TrashPathsResponse\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"\xb4\x01\n" +
+	"\n" +
+	"TrashEntry\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
+	"\roriginal_path\x18\x02 \x01(\tR\foriginalPath\x12*\n" +
+	"\x11deleted_unix_nano\x18\x03 \x01(\x03R\x0fdeletedUnixNano\x121\n" +
+	"\x04kind\x18\x04 \x01(\x0e2\x1d.orbiopanel.agent.v1.FileKindR\x04kind\x12\x12\n" +
+	"\x04size\x18\x05 \x01(\x04R\x04size\"\x83\x01\n" +
+	"\x10ListTrashRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\"l\n" +
+	"\x11ListTrashResponse\x129\n" +
+	"\aentries\x18\x01 \x03(\v2\x1f.orbiopanel.agent.v1.TrashEntryR\aentries\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\xa6\x01\n" +
+	"\x13RestoreTrashRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x0e\n" +
+	"\x02id\x18\x03 \x01(\tR\x02id\x12\x0e\n" +
+	"\x02to\x18\x04 \x01(\tR\x02to\"*\n" +
+	"\x14RestoreTrashResponse\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"\xa9\x01\n" +
+	"\x12DeleteTrashRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x10\n" +
+	"\x03ids\x18\x03 \x03(\tR\x03ids\x12\x10\n" +
+	"\x03all\x18\x04 \x01(\bR\x03all\"/\n" +
+	"\x13DeleteTrashResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\rR\adeleted\"\xfa\x01\n" +
+	"\x11PurgeFilesRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x127\n" +
+	"\x18trash_older_than_seconds\x18\x03 \x01(\x04R\x15trashOlderThanSeconds\x12;\n" +
+	"\x1auploads_older_than_seconds\x18\x04 \x01(\x04R\x17uploadsOlderThanSeconds\"b\n" +
+	"\x12PurgeFilesResponse\x12#\n" +
+	"\rtrash_deleted\x18\x01 \x01(\rR\ftrashDeleted\x12'\n" +
+	"\x0fuploads_deleted\x18\x02 \x01(\rR\x0euploadsDeleted\"\xb0\x01\n" +
+	"\x13ArchivePathsRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x14\n" +
+	"\x05paths\x18\x03 \x03(\tR\x05paths\x12\x12\n" +
+	"\x04dest\x18\x04 \x01(\tR\x04dest\"z\n" +
+	"\x14ArchivePathsResponse\x122\n" +
+	"\x04info\x18\x01 \x01(\v2\x1e.orbiopanel.agent.v1.FileEntryR\x04info\x12\x14\n" +
+	"\x05files\x18\x02 \x01(\rR\x05files\x12\x18\n" +
+	"\askipped\x18\x03 \x01(\rR\askipped\"\xb0\x01\n" +
+	"\x15ExtractArchiveRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x12\n" +
+	"\x04dest\x18\x04 \x01(\tR\x04dest\"H\n" +
+	"\x16ExtractArchiveResponse\x12\x14\n" +
+	"\x05files\x18\x01 \x01(\rR\x05files\x12\x18\n" +
+	"\askipped\x18\x02 \x01(\rR\askipped\"\xe6\x01\n" +
 	"\bEdgeHost\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
 	"\rupstream_port\x18\x02 \x01(\rR\fupstreamPort\x12\x1f\n" +
@@ -1558,12 +3762,18 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\ragent_version\x18\f \x01(\tR\fagentVersion\x12;\n" +
 	"\vserver_time\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"serverTime\x12!\n" +
-	"\fphp_versions\x18\x0e \x03(\tR\vphpVersions*`\n" +
+	"\fphp_versions\x18\x0e \x03(\tR\vphpVersions*x\n" +
+	"\bFileKind\x12\x19\n" +
+	"\x15FILE_KIND_UNSPECIFIED\x10\x00\x12\x12\n" +
+	"\x0eFILE_KIND_FILE\x10\x01\x12\x11\n" +
+	"\rFILE_KIND_DIR\x10\x02\x12\x15\n" +
+	"\x11FILE_KIND_SYMLINK\x10\x03\x12\x13\n" +
+	"\x0fFILE_KIND_OTHER\x10\x04*`\n" +
 	"\aEdgeTls\x12\x18\n" +
 	"\x14EDGE_TLS_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rEDGE_TLS_NONE\x10\x01\x12\x11\n" +
 	"\rEDGE_TLS_ACME\x10\x02\x12\x15\n" +
-	"\x11EDGE_TLS_UPLOADED\x10\x032\xf2\x06\n" +
+	"\x11EDGE_TLS_UPLOADED\x10\x032\xe4\x12\n" +
 	"\fAgentService\x12]\n" +
 	"\n" +
 	"SystemInfo\x12&.orbiopanel.agent.v1.SystemInfoRequest\x1a'.orbiopanel.agent.v1.SystemInfoResponse\x12f\n" +
@@ -1573,7 +3783,25 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\fListAccounts\x12(.orbiopanel.agent.v1.ListAccountsRequest\x1a).orbiopanel.agent.v1.ListAccountsResponse\x12{\n" +
 	"\x14EnsureAccountRuntime\x120.orbiopanel.agent.v1.EnsureAccountRuntimeRequest\x1a1.orbiopanel.agent.v1.EnsureAccountRuntimeResponse\x12{\n" +
 	"\x14RemoveAccountRuntime\x120.orbiopanel.agent.v1.RemoveAccountRuntimeRequest\x1a1.orbiopanel.agent.v1.RemoveAccountRuntimeResponse\x12Z\n" +
-	"\tApplyEdge\x12%.orbiopanel.agent.v1.ApplyEdgeRequest\x1a&.orbiopanel.agent.v1.ApplyEdgeResponseBQZOgithub.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1;agentv1b\x06proto3"
+	"\tApplyEdge\x12%.orbiopanel.agent.v1.ApplyEdgeRequest\x1a&.orbiopanel.agent.v1.ApplyEdgeResponse\x12T\n" +
+	"\aListDir\x12#.orbiopanel.agent.v1.ListDirRequest\x1a$.orbiopanel.agent.v1.ListDirResponse\x12Y\n" +
+	"\bReadFile\x12$.orbiopanel.agent.v1.ReadFileRequest\x1a%.orbiopanel.agent.v1.ReadFileResponse0\x01\x12Z\n" +
+	"\tWriteFile\x12%.orbiopanel.agent.v1.WriteFileRequest\x1a&.orbiopanel.agent.v1.WriteFileResponse\x12`\n" +
+	"\vUploadChunk\x12'.orbiopanel.agent.v1.UploadChunkRequest\x1a(.orbiopanel.agent.v1.UploadChunkResponse\x12c\n" +
+	"\fFinishUpload\x12(.orbiopanel.agent.v1.FinishUploadRequest\x1a).orbiopanel.agent.v1.FinishUploadResponse\x12`\n" +
+	"\vAbortUpload\x12'.orbiopanel.agent.v1.AbortUploadRequest\x1a(.orbiopanel.agent.v1.AbortUploadResponse\x12T\n" +
+	"\aMakeDir\x12#.orbiopanel.agent.v1.MakeDirRequest\x1a$.orbiopanel.agent.v1.MakeDirResponse\x12W\n" +
+	"\bMovePath\x12$.orbiopanel.agent.v1.MovePathRequest\x1a%.orbiopanel.agent.v1.MovePathResponse\x12Z\n" +
+	"\tChmodPath\x12%.orbiopanel.agent.v1.ChmodPathRequest\x1a&.orbiopanel.agent.v1.ChmodPathResponse\x12]\n" +
+	"\n" +
+	"TrashPaths\x12&.orbiopanel.agent.v1.TrashPathsRequest\x1a'.orbiopanel.agent.v1.TrashPathsResponse\x12Z\n" +
+	"\tListTrash\x12%.orbiopanel.agent.v1.ListTrashRequest\x1a&.orbiopanel.agent.v1.ListTrashResponse\x12c\n" +
+	"\fRestoreTrash\x12(.orbiopanel.agent.v1.RestoreTrashRequest\x1a).orbiopanel.agent.v1.RestoreTrashResponse\x12`\n" +
+	"\vDeleteTrash\x12'.orbiopanel.agent.v1.DeleteTrashRequest\x1a(.orbiopanel.agent.v1.DeleteTrashResponse\x12]\n" +
+	"\n" +
+	"PurgeFiles\x12&.orbiopanel.agent.v1.PurgeFilesRequest\x1a'.orbiopanel.agent.v1.PurgeFilesResponse\x12c\n" +
+	"\fArchivePaths\x12(.orbiopanel.agent.v1.ArchivePathsRequest\x1a).orbiopanel.agent.v1.ArchivePathsResponse\x12i\n" +
+	"\x0eExtractArchive\x12*.orbiopanel.agent.v1.ExtractArchiveRequest\x1a+.orbiopanel.agent.v1.ExtractArchiveResponseBQZOgithub.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1;agentv1b\x06proto3"
 
 var (
 	file_orbiopanel_agent_v1_agent_proto_rawDescOnce sync.Once
@@ -1587,75 +3815,182 @@ func file_orbiopanel_agent_v1_agent_proto_rawDescGZIP() []byte {
 	return file_orbiopanel_agent_v1_agent_proto_rawDescData
 }
 
-var file_orbiopanel_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_orbiopanel_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_orbiopanel_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_orbiopanel_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_orbiopanel_agent_v1_agent_proto_goTypes = []any{
-	(EdgeTls)(0),                         // 0: orbiopanel.agent.v1.EdgeTls
-	(*RequestMeta)(nil),                  // 1: orbiopanel.agent.v1.RequestMeta
-	(*EdgeHost)(nil),                     // 2: orbiopanel.agent.v1.EdgeHost
-	(*ApplyEdgeRequest)(nil),             // 3: orbiopanel.agent.v1.ApplyEdgeRequest
-	(*ApplyEdgeResponse)(nil),            // 4: orbiopanel.agent.v1.ApplyEdgeResponse
-	(*RuntimeLimits)(nil),                // 5: orbiopanel.agent.v1.RuntimeLimits
-	(*Vhost)(nil),                        // 6: orbiopanel.agent.v1.Vhost
-	(*EnsureAccountRuntimeRequest)(nil),  // 7: orbiopanel.agent.v1.EnsureAccountRuntimeRequest
-	(*EnsureAccountRuntimeResponse)(nil), // 8: orbiopanel.agent.v1.EnsureAccountRuntimeResponse
-	(*RemoveAccountRuntimeRequest)(nil),  // 9: orbiopanel.agent.v1.RemoveAccountRuntimeRequest
-	(*RemoveAccountRuntimeResponse)(nil), // 10: orbiopanel.agent.v1.RemoveAccountRuntimeResponse
-	(*AccountRef)(nil),                   // 11: orbiopanel.agent.v1.AccountRef
-	(*EnsureAccountRequest)(nil),         // 12: orbiopanel.agent.v1.EnsureAccountRequest
-	(*EnsureAccountResponse)(nil),        // 13: orbiopanel.agent.v1.EnsureAccountResponse
-	(*DeleteAccountRequest)(nil),         // 14: orbiopanel.agent.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),        // 15: orbiopanel.agent.v1.DeleteAccountResponse
-	(*SetAccountSuspendedRequest)(nil),   // 16: orbiopanel.agent.v1.SetAccountSuspendedRequest
-	(*SetAccountSuspendedResponse)(nil),  // 17: orbiopanel.agent.v1.SetAccountSuspendedResponse
-	(*ListAccountsRequest)(nil),          // 18: orbiopanel.agent.v1.ListAccountsRequest
-	(*ListAccountsResponse)(nil),         // 19: orbiopanel.agent.v1.ListAccountsResponse
-	(*AccountState)(nil),                 // 20: orbiopanel.agent.v1.AccountState
-	(*SystemInfoRequest)(nil),            // 21: orbiopanel.agent.v1.SystemInfoRequest
-	(*SystemInfoResponse)(nil),           // 22: orbiopanel.agent.v1.SystemInfoResponse
-	(*timestamppb.Timestamp)(nil),        // 23: google.protobuf.Timestamp
+	(FileKind)(0),                        // 0: orbiopanel.agent.v1.FileKind
+	(EdgeTls)(0),                         // 1: orbiopanel.agent.v1.EdgeTls
+	(*RequestMeta)(nil),                  // 2: orbiopanel.agent.v1.RequestMeta
+	(*FileEntry)(nil),                    // 3: orbiopanel.agent.v1.FileEntry
+	(*ListDirRequest)(nil),               // 4: orbiopanel.agent.v1.ListDirRequest
+	(*ListDirResponse)(nil),              // 5: orbiopanel.agent.v1.ListDirResponse
+	(*ReadFileRequest)(nil),              // 6: orbiopanel.agent.v1.ReadFileRequest
+	(*ReadFileResponse)(nil),             // 7: orbiopanel.agent.v1.ReadFileResponse
+	(*WriteFileRequest)(nil),             // 8: orbiopanel.agent.v1.WriteFileRequest
+	(*WriteFileResponse)(nil),            // 9: orbiopanel.agent.v1.WriteFileResponse
+	(*UploadChunkRequest)(nil),           // 10: orbiopanel.agent.v1.UploadChunkRequest
+	(*UploadChunkResponse)(nil),          // 11: orbiopanel.agent.v1.UploadChunkResponse
+	(*FinishUploadRequest)(nil),          // 12: orbiopanel.agent.v1.FinishUploadRequest
+	(*FinishUploadResponse)(nil),         // 13: orbiopanel.agent.v1.FinishUploadResponse
+	(*AbortUploadRequest)(nil),           // 14: orbiopanel.agent.v1.AbortUploadRequest
+	(*AbortUploadResponse)(nil),          // 15: orbiopanel.agent.v1.AbortUploadResponse
+	(*MakeDirRequest)(nil),               // 16: orbiopanel.agent.v1.MakeDirRequest
+	(*MakeDirResponse)(nil),              // 17: orbiopanel.agent.v1.MakeDirResponse
+	(*MovePathRequest)(nil),              // 18: orbiopanel.agent.v1.MovePathRequest
+	(*MovePathResponse)(nil),             // 19: orbiopanel.agent.v1.MovePathResponse
+	(*ChmodPathRequest)(nil),             // 20: orbiopanel.agent.v1.ChmodPathRequest
+	(*ChmodPathResponse)(nil),            // 21: orbiopanel.agent.v1.ChmodPathResponse
+	(*TrashPathsRequest)(nil),            // 22: orbiopanel.agent.v1.TrashPathsRequest
+	(*TrashPathsResponse)(nil),           // 23: orbiopanel.agent.v1.TrashPathsResponse
+	(*TrashEntry)(nil),                   // 24: orbiopanel.agent.v1.TrashEntry
+	(*ListTrashRequest)(nil),             // 25: orbiopanel.agent.v1.ListTrashRequest
+	(*ListTrashResponse)(nil),            // 26: orbiopanel.agent.v1.ListTrashResponse
+	(*RestoreTrashRequest)(nil),          // 27: orbiopanel.agent.v1.RestoreTrashRequest
+	(*RestoreTrashResponse)(nil),         // 28: orbiopanel.agent.v1.RestoreTrashResponse
+	(*DeleteTrashRequest)(nil),           // 29: orbiopanel.agent.v1.DeleteTrashRequest
+	(*DeleteTrashResponse)(nil),          // 30: orbiopanel.agent.v1.DeleteTrashResponse
+	(*PurgeFilesRequest)(nil),            // 31: orbiopanel.agent.v1.PurgeFilesRequest
+	(*PurgeFilesResponse)(nil),           // 32: orbiopanel.agent.v1.PurgeFilesResponse
+	(*ArchivePathsRequest)(nil),          // 33: orbiopanel.agent.v1.ArchivePathsRequest
+	(*ArchivePathsResponse)(nil),         // 34: orbiopanel.agent.v1.ArchivePathsResponse
+	(*ExtractArchiveRequest)(nil),        // 35: orbiopanel.agent.v1.ExtractArchiveRequest
+	(*ExtractArchiveResponse)(nil),       // 36: orbiopanel.agent.v1.ExtractArchiveResponse
+	(*EdgeHost)(nil),                     // 37: orbiopanel.agent.v1.EdgeHost
+	(*ApplyEdgeRequest)(nil),             // 38: orbiopanel.agent.v1.ApplyEdgeRequest
+	(*ApplyEdgeResponse)(nil),            // 39: orbiopanel.agent.v1.ApplyEdgeResponse
+	(*RuntimeLimits)(nil),                // 40: orbiopanel.agent.v1.RuntimeLimits
+	(*Vhost)(nil),                        // 41: orbiopanel.agent.v1.Vhost
+	(*EnsureAccountRuntimeRequest)(nil),  // 42: orbiopanel.agent.v1.EnsureAccountRuntimeRequest
+	(*EnsureAccountRuntimeResponse)(nil), // 43: orbiopanel.agent.v1.EnsureAccountRuntimeResponse
+	(*RemoveAccountRuntimeRequest)(nil),  // 44: orbiopanel.agent.v1.RemoveAccountRuntimeRequest
+	(*RemoveAccountRuntimeResponse)(nil), // 45: orbiopanel.agent.v1.RemoveAccountRuntimeResponse
+	(*AccountRef)(nil),                   // 46: orbiopanel.agent.v1.AccountRef
+	(*EnsureAccountRequest)(nil),         // 47: orbiopanel.agent.v1.EnsureAccountRequest
+	(*EnsureAccountResponse)(nil),        // 48: orbiopanel.agent.v1.EnsureAccountResponse
+	(*DeleteAccountRequest)(nil),         // 49: orbiopanel.agent.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),        // 50: orbiopanel.agent.v1.DeleteAccountResponse
+	(*SetAccountSuspendedRequest)(nil),   // 51: orbiopanel.agent.v1.SetAccountSuspendedRequest
+	(*SetAccountSuspendedResponse)(nil),  // 52: orbiopanel.agent.v1.SetAccountSuspendedResponse
+	(*ListAccountsRequest)(nil),          // 53: orbiopanel.agent.v1.ListAccountsRequest
+	(*ListAccountsResponse)(nil),         // 54: orbiopanel.agent.v1.ListAccountsResponse
+	(*AccountState)(nil),                 // 55: orbiopanel.agent.v1.AccountState
+	(*SystemInfoRequest)(nil),            // 56: orbiopanel.agent.v1.SystemInfoRequest
+	(*SystemInfoResponse)(nil),           // 57: orbiopanel.agent.v1.SystemInfoResponse
+	(*timestamppb.Timestamp)(nil),        // 58: google.protobuf.Timestamp
 }
 var file_orbiopanel_agent_v1_agent_proto_depIdxs = []int32{
-	0,  // 0: orbiopanel.agent.v1.EdgeHost.tls:type_name -> orbiopanel.agent.v1.EdgeTls
-	1,  // 1: orbiopanel.agent.v1.ApplyEdgeRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	2,  // 2: orbiopanel.agent.v1.ApplyEdgeRequest.hosts:type_name -> orbiopanel.agent.v1.EdgeHost
-	1,  // 3: orbiopanel.agent.v1.EnsureAccountRuntimeRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	11, // 4: orbiopanel.agent.v1.EnsureAccountRuntimeRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
-	5,  // 5: orbiopanel.agent.v1.EnsureAccountRuntimeRequest.limits:type_name -> orbiopanel.agent.v1.RuntimeLimits
-	6,  // 6: orbiopanel.agent.v1.EnsureAccountRuntimeRequest.vhosts:type_name -> orbiopanel.agent.v1.Vhost
-	1,  // 7: orbiopanel.agent.v1.RemoveAccountRuntimeRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	11, // 8: orbiopanel.agent.v1.RemoveAccountRuntimeRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
-	1,  // 9: orbiopanel.agent.v1.EnsureAccountRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	11, // 10: orbiopanel.agent.v1.EnsureAccountRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
-	1,  // 11: orbiopanel.agent.v1.DeleteAccountRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	11, // 12: orbiopanel.agent.v1.DeleteAccountRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
-	1,  // 13: orbiopanel.agent.v1.SetAccountSuspendedRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	11, // 14: orbiopanel.agent.v1.SetAccountSuspendedRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
-	1,  // 15: orbiopanel.agent.v1.ListAccountsRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	20, // 16: orbiopanel.agent.v1.ListAccountsResponse.accounts:type_name -> orbiopanel.agent.v1.AccountState
-	1,  // 17: orbiopanel.agent.v1.SystemInfoRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	23, // 18: orbiopanel.agent.v1.SystemInfoResponse.server_time:type_name -> google.protobuf.Timestamp
-	21, // 19: orbiopanel.agent.v1.AgentService.SystemInfo:input_type -> orbiopanel.agent.v1.SystemInfoRequest
-	12, // 20: orbiopanel.agent.v1.AgentService.EnsureAccount:input_type -> orbiopanel.agent.v1.EnsureAccountRequest
-	14, // 21: orbiopanel.agent.v1.AgentService.DeleteAccount:input_type -> orbiopanel.agent.v1.DeleteAccountRequest
-	16, // 22: orbiopanel.agent.v1.AgentService.SetAccountSuspended:input_type -> orbiopanel.agent.v1.SetAccountSuspendedRequest
-	18, // 23: orbiopanel.agent.v1.AgentService.ListAccounts:input_type -> orbiopanel.agent.v1.ListAccountsRequest
-	7,  // 24: orbiopanel.agent.v1.AgentService.EnsureAccountRuntime:input_type -> orbiopanel.agent.v1.EnsureAccountRuntimeRequest
-	9,  // 25: orbiopanel.agent.v1.AgentService.RemoveAccountRuntime:input_type -> orbiopanel.agent.v1.RemoveAccountRuntimeRequest
-	3,  // 26: orbiopanel.agent.v1.AgentService.ApplyEdge:input_type -> orbiopanel.agent.v1.ApplyEdgeRequest
-	22, // 27: orbiopanel.agent.v1.AgentService.SystemInfo:output_type -> orbiopanel.agent.v1.SystemInfoResponse
-	13, // 28: orbiopanel.agent.v1.AgentService.EnsureAccount:output_type -> orbiopanel.agent.v1.EnsureAccountResponse
-	15, // 29: orbiopanel.agent.v1.AgentService.DeleteAccount:output_type -> orbiopanel.agent.v1.DeleteAccountResponse
-	17, // 30: orbiopanel.agent.v1.AgentService.SetAccountSuspended:output_type -> orbiopanel.agent.v1.SetAccountSuspendedResponse
-	19, // 31: orbiopanel.agent.v1.AgentService.ListAccounts:output_type -> orbiopanel.agent.v1.ListAccountsResponse
-	8,  // 32: orbiopanel.agent.v1.AgentService.EnsureAccountRuntime:output_type -> orbiopanel.agent.v1.EnsureAccountRuntimeResponse
-	10, // 33: orbiopanel.agent.v1.AgentService.RemoveAccountRuntime:output_type -> orbiopanel.agent.v1.RemoveAccountRuntimeResponse
-	4,  // 34: orbiopanel.agent.v1.AgentService.ApplyEdge:output_type -> orbiopanel.agent.v1.ApplyEdgeResponse
-	27, // [27:35] is the sub-list for method output_type
-	19, // [19:27] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	0,  // 0: orbiopanel.agent.v1.FileEntry.kind:type_name -> orbiopanel.agent.v1.FileKind
+	2,  // 1: orbiopanel.agent.v1.ListDirRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 2: orbiopanel.agent.v1.ListDirRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	3,  // 3: orbiopanel.agent.v1.ListDirResponse.entries:type_name -> orbiopanel.agent.v1.FileEntry
+	2,  // 4: orbiopanel.agent.v1.ReadFileRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 5: orbiopanel.agent.v1.ReadFileRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	3,  // 6: orbiopanel.agent.v1.ReadFileResponse.info:type_name -> orbiopanel.agent.v1.FileEntry
+	2,  // 7: orbiopanel.agent.v1.WriteFileRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 8: orbiopanel.agent.v1.WriteFileRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	3,  // 9: orbiopanel.agent.v1.WriteFileResponse.info:type_name -> orbiopanel.agent.v1.FileEntry
+	2,  // 10: orbiopanel.agent.v1.UploadChunkRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 11: orbiopanel.agent.v1.UploadChunkRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 12: orbiopanel.agent.v1.FinishUploadRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 13: orbiopanel.agent.v1.FinishUploadRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	3,  // 14: orbiopanel.agent.v1.FinishUploadResponse.info:type_name -> orbiopanel.agent.v1.FileEntry
+	2,  // 15: orbiopanel.agent.v1.AbortUploadRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 16: orbiopanel.agent.v1.AbortUploadRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 17: orbiopanel.agent.v1.MakeDirRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 18: orbiopanel.agent.v1.MakeDirRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 19: orbiopanel.agent.v1.MovePathRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 20: orbiopanel.agent.v1.MovePathRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 21: orbiopanel.agent.v1.ChmodPathRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 22: orbiopanel.agent.v1.ChmodPathRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 23: orbiopanel.agent.v1.TrashPathsRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 24: orbiopanel.agent.v1.TrashPathsRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	0,  // 25: orbiopanel.agent.v1.TrashEntry.kind:type_name -> orbiopanel.agent.v1.FileKind
+	2,  // 26: orbiopanel.agent.v1.ListTrashRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 27: orbiopanel.agent.v1.ListTrashRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	24, // 28: orbiopanel.agent.v1.ListTrashResponse.entries:type_name -> orbiopanel.agent.v1.TrashEntry
+	2,  // 29: orbiopanel.agent.v1.RestoreTrashRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 30: orbiopanel.agent.v1.RestoreTrashRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 31: orbiopanel.agent.v1.DeleteTrashRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 32: orbiopanel.agent.v1.DeleteTrashRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 33: orbiopanel.agent.v1.PurgeFilesRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 34: orbiopanel.agent.v1.PurgeFilesRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 35: orbiopanel.agent.v1.ArchivePathsRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 36: orbiopanel.agent.v1.ArchivePathsRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	3,  // 37: orbiopanel.agent.v1.ArchivePathsResponse.info:type_name -> orbiopanel.agent.v1.FileEntry
+	2,  // 38: orbiopanel.agent.v1.ExtractArchiveRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 39: orbiopanel.agent.v1.ExtractArchiveRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	1,  // 40: orbiopanel.agent.v1.EdgeHost.tls:type_name -> orbiopanel.agent.v1.EdgeTls
+	2,  // 41: orbiopanel.agent.v1.ApplyEdgeRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	37, // 42: orbiopanel.agent.v1.ApplyEdgeRequest.hosts:type_name -> orbiopanel.agent.v1.EdgeHost
+	2,  // 43: orbiopanel.agent.v1.EnsureAccountRuntimeRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 44: orbiopanel.agent.v1.EnsureAccountRuntimeRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	40, // 45: orbiopanel.agent.v1.EnsureAccountRuntimeRequest.limits:type_name -> orbiopanel.agent.v1.RuntimeLimits
+	41, // 46: orbiopanel.agent.v1.EnsureAccountRuntimeRequest.vhosts:type_name -> orbiopanel.agent.v1.Vhost
+	2,  // 47: orbiopanel.agent.v1.RemoveAccountRuntimeRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 48: orbiopanel.agent.v1.RemoveAccountRuntimeRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 49: orbiopanel.agent.v1.EnsureAccountRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 50: orbiopanel.agent.v1.EnsureAccountRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 51: orbiopanel.agent.v1.DeleteAccountRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 52: orbiopanel.agent.v1.DeleteAccountRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 53: orbiopanel.agent.v1.SetAccountSuspendedRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	46, // 54: orbiopanel.agent.v1.SetAccountSuspendedRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
+	2,  // 55: orbiopanel.agent.v1.ListAccountsRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	55, // 56: orbiopanel.agent.v1.ListAccountsResponse.accounts:type_name -> orbiopanel.agent.v1.AccountState
+	2,  // 57: orbiopanel.agent.v1.SystemInfoRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	58, // 58: orbiopanel.agent.v1.SystemInfoResponse.server_time:type_name -> google.protobuf.Timestamp
+	56, // 59: orbiopanel.agent.v1.AgentService.SystemInfo:input_type -> orbiopanel.agent.v1.SystemInfoRequest
+	47, // 60: orbiopanel.agent.v1.AgentService.EnsureAccount:input_type -> orbiopanel.agent.v1.EnsureAccountRequest
+	49, // 61: orbiopanel.agent.v1.AgentService.DeleteAccount:input_type -> orbiopanel.agent.v1.DeleteAccountRequest
+	51, // 62: orbiopanel.agent.v1.AgentService.SetAccountSuspended:input_type -> orbiopanel.agent.v1.SetAccountSuspendedRequest
+	53, // 63: orbiopanel.agent.v1.AgentService.ListAccounts:input_type -> orbiopanel.agent.v1.ListAccountsRequest
+	42, // 64: orbiopanel.agent.v1.AgentService.EnsureAccountRuntime:input_type -> orbiopanel.agent.v1.EnsureAccountRuntimeRequest
+	44, // 65: orbiopanel.agent.v1.AgentService.RemoveAccountRuntime:input_type -> orbiopanel.agent.v1.RemoveAccountRuntimeRequest
+	38, // 66: orbiopanel.agent.v1.AgentService.ApplyEdge:input_type -> orbiopanel.agent.v1.ApplyEdgeRequest
+	4,  // 67: orbiopanel.agent.v1.AgentService.ListDir:input_type -> orbiopanel.agent.v1.ListDirRequest
+	6,  // 68: orbiopanel.agent.v1.AgentService.ReadFile:input_type -> orbiopanel.agent.v1.ReadFileRequest
+	8,  // 69: orbiopanel.agent.v1.AgentService.WriteFile:input_type -> orbiopanel.agent.v1.WriteFileRequest
+	10, // 70: orbiopanel.agent.v1.AgentService.UploadChunk:input_type -> orbiopanel.agent.v1.UploadChunkRequest
+	12, // 71: orbiopanel.agent.v1.AgentService.FinishUpload:input_type -> orbiopanel.agent.v1.FinishUploadRequest
+	14, // 72: orbiopanel.agent.v1.AgentService.AbortUpload:input_type -> orbiopanel.agent.v1.AbortUploadRequest
+	16, // 73: orbiopanel.agent.v1.AgentService.MakeDir:input_type -> orbiopanel.agent.v1.MakeDirRequest
+	18, // 74: orbiopanel.agent.v1.AgentService.MovePath:input_type -> orbiopanel.agent.v1.MovePathRequest
+	20, // 75: orbiopanel.agent.v1.AgentService.ChmodPath:input_type -> orbiopanel.agent.v1.ChmodPathRequest
+	22, // 76: orbiopanel.agent.v1.AgentService.TrashPaths:input_type -> orbiopanel.agent.v1.TrashPathsRequest
+	25, // 77: orbiopanel.agent.v1.AgentService.ListTrash:input_type -> orbiopanel.agent.v1.ListTrashRequest
+	27, // 78: orbiopanel.agent.v1.AgentService.RestoreTrash:input_type -> orbiopanel.agent.v1.RestoreTrashRequest
+	29, // 79: orbiopanel.agent.v1.AgentService.DeleteTrash:input_type -> orbiopanel.agent.v1.DeleteTrashRequest
+	31, // 80: orbiopanel.agent.v1.AgentService.PurgeFiles:input_type -> orbiopanel.agent.v1.PurgeFilesRequest
+	33, // 81: orbiopanel.agent.v1.AgentService.ArchivePaths:input_type -> orbiopanel.agent.v1.ArchivePathsRequest
+	35, // 82: orbiopanel.agent.v1.AgentService.ExtractArchive:input_type -> orbiopanel.agent.v1.ExtractArchiveRequest
+	57, // 83: orbiopanel.agent.v1.AgentService.SystemInfo:output_type -> orbiopanel.agent.v1.SystemInfoResponse
+	48, // 84: orbiopanel.agent.v1.AgentService.EnsureAccount:output_type -> orbiopanel.agent.v1.EnsureAccountResponse
+	50, // 85: orbiopanel.agent.v1.AgentService.DeleteAccount:output_type -> orbiopanel.agent.v1.DeleteAccountResponse
+	52, // 86: orbiopanel.agent.v1.AgentService.SetAccountSuspended:output_type -> orbiopanel.agent.v1.SetAccountSuspendedResponse
+	54, // 87: orbiopanel.agent.v1.AgentService.ListAccounts:output_type -> orbiopanel.agent.v1.ListAccountsResponse
+	43, // 88: orbiopanel.agent.v1.AgentService.EnsureAccountRuntime:output_type -> orbiopanel.agent.v1.EnsureAccountRuntimeResponse
+	45, // 89: orbiopanel.agent.v1.AgentService.RemoveAccountRuntime:output_type -> orbiopanel.agent.v1.RemoveAccountRuntimeResponse
+	39, // 90: orbiopanel.agent.v1.AgentService.ApplyEdge:output_type -> orbiopanel.agent.v1.ApplyEdgeResponse
+	5,  // 91: orbiopanel.agent.v1.AgentService.ListDir:output_type -> orbiopanel.agent.v1.ListDirResponse
+	7,  // 92: orbiopanel.agent.v1.AgentService.ReadFile:output_type -> orbiopanel.agent.v1.ReadFileResponse
+	9,  // 93: orbiopanel.agent.v1.AgentService.WriteFile:output_type -> orbiopanel.agent.v1.WriteFileResponse
+	11, // 94: orbiopanel.agent.v1.AgentService.UploadChunk:output_type -> orbiopanel.agent.v1.UploadChunkResponse
+	13, // 95: orbiopanel.agent.v1.AgentService.FinishUpload:output_type -> orbiopanel.agent.v1.FinishUploadResponse
+	15, // 96: orbiopanel.agent.v1.AgentService.AbortUpload:output_type -> orbiopanel.agent.v1.AbortUploadResponse
+	17, // 97: orbiopanel.agent.v1.AgentService.MakeDir:output_type -> orbiopanel.agent.v1.MakeDirResponse
+	19, // 98: orbiopanel.agent.v1.AgentService.MovePath:output_type -> orbiopanel.agent.v1.MovePathResponse
+	21, // 99: orbiopanel.agent.v1.AgentService.ChmodPath:output_type -> orbiopanel.agent.v1.ChmodPathResponse
+	23, // 100: orbiopanel.agent.v1.AgentService.TrashPaths:output_type -> orbiopanel.agent.v1.TrashPathsResponse
+	26, // 101: orbiopanel.agent.v1.AgentService.ListTrash:output_type -> orbiopanel.agent.v1.ListTrashResponse
+	28, // 102: orbiopanel.agent.v1.AgentService.RestoreTrash:output_type -> orbiopanel.agent.v1.RestoreTrashResponse
+	30, // 103: orbiopanel.agent.v1.AgentService.DeleteTrash:output_type -> orbiopanel.agent.v1.DeleteTrashResponse
+	32, // 104: orbiopanel.agent.v1.AgentService.PurgeFiles:output_type -> orbiopanel.agent.v1.PurgeFilesResponse
+	34, // 105: orbiopanel.agent.v1.AgentService.ArchivePaths:output_type -> orbiopanel.agent.v1.ArchivePathsResponse
+	36, // 106: orbiopanel.agent.v1.AgentService.ExtractArchive:output_type -> orbiopanel.agent.v1.ExtractArchiveResponse
+	83, // [83:107] is the sub-list for method output_type
+	59, // [59:83] is the sub-list for method input_type
+	59, // [59:59] is the sub-list for extension type_name
+	59, // [59:59] is the sub-list for extension extendee
+	0,  // [0:59] is the sub-list for field type_name
 }
 
 func init() { file_orbiopanel_agent_v1_agent_proto_init() }
@@ -1668,8 +4003,8 @@ func file_orbiopanel_agent_v1_agent_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orbiopanel_agent_v1_agent_proto_rawDesc), len(file_orbiopanel_agent_v1_agent_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   22,
+			NumEnums:      2,
+			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

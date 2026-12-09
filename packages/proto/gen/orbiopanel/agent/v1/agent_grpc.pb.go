@@ -31,6 +31,22 @@ const (
 	AgentService_EnsureAccountRuntime_FullMethodName = "/orbiopanel.agent.v1.AgentService/EnsureAccountRuntime"
 	AgentService_RemoveAccountRuntime_FullMethodName = "/orbiopanel.agent.v1.AgentService/RemoveAccountRuntime"
 	AgentService_ApplyEdge_FullMethodName            = "/orbiopanel.agent.v1.AgentService/ApplyEdge"
+	AgentService_ListDir_FullMethodName              = "/orbiopanel.agent.v1.AgentService/ListDir"
+	AgentService_ReadFile_FullMethodName             = "/orbiopanel.agent.v1.AgentService/ReadFile"
+	AgentService_WriteFile_FullMethodName            = "/orbiopanel.agent.v1.AgentService/WriteFile"
+	AgentService_UploadChunk_FullMethodName          = "/orbiopanel.agent.v1.AgentService/UploadChunk"
+	AgentService_FinishUpload_FullMethodName         = "/orbiopanel.agent.v1.AgentService/FinishUpload"
+	AgentService_AbortUpload_FullMethodName          = "/orbiopanel.agent.v1.AgentService/AbortUpload"
+	AgentService_MakeDir_FullMethodName              = "/orbiopanel.agent.v1.AgentService/MakeDir"
+	AgentService_MovePath_FullMethodName             = "/orbiopanel.agent.v1.AgentService/MovePath"
+	AgentService_ChmodPath_FullMethodName            = "/orbiopanel.agent.v1.AgentService/ChmodPath"
+	AgentService_TrashPaths_FullMethodName           = "/orbiopanel.agent.v1.AgentService/TrashPaths"
+	AgentService_ListTrash_FullMethodName            = "/orbiopanel.agent.v1.AgentService/ListTrash"
+	AgentService_RestoreTrash_FullMethodName         = "/orbiopanel.agent.v1.AgentService/RestoreTrash"
+	AgentService_DeleteTrash_FullMethodName          = "/orbiopanel.agent.v1.AgentService/DeleteTrash"
+	AgentService_PurgeFiles_FullMethodName           = "/orbiopanel.agent.v1.AgentService/PurgeFiles"
+	AgentService_ArchivePaths_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ArchivePaths"
+	AgentService_ExtractArchive_FullMethodName       = "/orbiopanel.agent.v1.AgentService/ExtractArchive"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -72,6 +88,40 @@ type AgentServiceClient interface {
 	// if Caddy could not be reached or refused the config (the saved file is
 	// then left as it was).
 	ApplyEdge(ctx context.Context, in *ApplyEdgeRequest, opts ...grpc.CallOption) (*ApplyEdgeResponse, error)
+	// Lists one directory (at most 10,000 entries, directories first).
+	ListDir(ctx context.Context, in *ListDirRequest, opts ...grpc.CallOption) (*ListDirResponse, error)
+	// Streams a regular file: the first message carries its details, then
+	// the content in chunks of up to 256 KiB.
+	ReadFile(ctx context.Context, in *ReadFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ReadFileResponse], error)
+	// Writes a whole file (the editor, at most 5 MiB) through a temporary
+	// file and a rename, so readers never see half a file.
+	WriteFile(ctx context.Context, in *WriteFileRequest, opts ...grpc.CallOption) (*WriteFileResponse, error)
+	// Appends one chunk (at most 4 MiB) to an upload staged in tmp/.
+	UploadChunk(ctx context.Context, in *UploadChunkRequest, opts ...grpc.CallOption) (*UploadChunkResponse, error)
+	// Moves a complete staged upload to its destination.
+	FinishUpload(ctx context.Context, in *FinishUploadRequest, opts ...grpc.CallOption) (*FinishUploadResponse, error)
+	// Deletes a staged upload. Succeeds if it is already gone.
+	AbortUpload(ctx context.Context, in *AbortUploadRequest, opts ...grpc.CallOption) (*AbortUploadResponse, error)
+	MakeDir(ctx context.Context, in *MakeDirRequest, opts ...grpc.CallOption) (*MakeDirResponse, error)
+	// Renames or moves a file or folder; never replaces an existing one.
+	MovePath(ctx context.Context, in *MovePathRequest, opts ...grpc.CallOption) (*MovePathResponse, error)
+	// Sets permission bits (0-0777; never setuid, setgid or sticky).
+	ChmodPath(ctx context.Context, in *ChmodPathRequest, opts ...grpc.CallOption) (*ChmodPathResponse, error)
+	// Moves entries into trash/, from where they can be restored.
+	TrashPaths(ctx context.Context, in *TrashPathsRequest, opts ...grpc.CallOption) (*TrashPathsResponse, error)
+	ListTrash(ctx context.Context, in *ListTrashRequest, opts ...grpc.CallOption) (*ListTrashResponse, error)
+	RestoreTrash(ctx context.Context, in *RestoreTrashRequest, opts ...grpc.CallOption) (*RestoreTrashResponse, error)
+	// Deletes trash entries for good.
+	DeleteTrash(ctx context.Context, in *DeleteTrashRequest, opts ...grpc.CallOption) (*DeleteTrashResponse, error)
+	// Housekeeping for the reconcile job: deletes trash entries and staged
+	// uploads older than the given ages.
+	PurgeFiles(ctx context.Context, in *PurgeFilesRequest, opts ...grpc.CallOption) (*PurgeFilesResponse, error)
+	// Zips entries of one folder into a new .zip file.
+	ArchivePaths(ctx context.Context, in *ArchivePathsRequest, opts ...grpc.CallOption) (*ArchivePathsResponse, error)
+	// Extracts a .zip into a new folder, with entry, size and ratio limits;
+	// entries that would leave the folder fail the whole extraction, and
+	// symlinks and special files in the archive are skipped.
+	ExtractArchive(ctx context.Context, in *ExtractArchiveRequest, opts ...grpc.CallOption) (*ExtractArchiveResponse, error)
 }
 
 type agentServiceClient struct {
@@ -162,6 +212,175 @@ func (c *agentServiceClient) ApplyEdge(ctx context.Context, in *ApplyEdgeRequest
 	return out, nil
 }
 
+func (c *agentServiceClient) ListDir(ctx context.Context, in *ListDirRequest, opts ...grpc.CallOption) (*ListDirResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDirResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListDir_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ReadFile(ctx context.Context, in *ReadFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ReadFileResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[0], AgentService_ReadFile_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[ReadFileRequest, ReadFileResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_ReadFileClient = grpc.ServerStreamingClient[ReadFileResponse]
+
+func (c *agentServiceClient) WriteFile(ctx context.Context, in *WriteFileRequest, opts ...grpc.CallOption) (*WriteFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WriteFileResponse)
+	err := c.cc.Invoke(ctx, AgentService_WriteFile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) UploadChunk(ctx context.Context, in *UploadChunkRequest, opts ...grpc.CallOption) (*UploadChunkResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UploadChunkResponse)
+	err := c.cc.Invoke(ctx, AgentService_UploadChunk_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) FinishUpload(ctx context.Context, in *FinishUploadRequest, opts ...grpc.CallOption) (*FinishUploadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FinishUploadResponse)
+	err := c.cc.Invoke(ctx, AgentService_FinishUpload_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AbortUpload(ctx context.Context, in *AbortUploadRequest, opts ...grpc.CallOption) (*AbortUploadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AbortUploadResponse)
+	err := c.cc.Invoke(ctx, AgentService_AbortUpload_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MakeDir(ctx context.Context, in *MakeDirRequest, opts ...grpc.CallOption) (*MakeDirResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MakeDirResponse)
+	err := c.cc.Invoke(ctx, AgentService_MakeDir_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MovePath(ctx context.Context, in *MovePathRequest, opts ...grpc.CallOption) (*MovePathResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MovePathResponse)
+	err := c.cc.Invoke(ctx, AgentService_MovePath_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ChmodPath(ctx context.Context, in *ChmodPathRequest, opts ...grpc.CallOption) (*ChmodPathResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChmodPathResponse)
+	err := c.cc.Invoke(ctx, AgentService_ChmodPath_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) TrashPaths(ctx context.Context, in *TrashPathsRequest, opts ...grpc.CallOption) (*TrashPathsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TrashPathsResponse)
+	err := c.cc.Invoke(ctx, AgentService_TrashPaths_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListTrash(ctx context.Context, in *ListTrashRequest, opts ...grpc.CallOption) (*ListTrashResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTrashResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListTrash_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RestoreTrash(ctx context.Context, in *RestoreTrashRequest, opts ...grpc.CallOption) (*RestoreTrashResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreTrashResponse)
+	err := c.cc.Invoke(ctx, AgentService_RestoreTrash_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DeleteTrash(ctx context.Context, in *DeleteTrashRequest, opts ...grpc.CallOption) (*DeleteTrashResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteTrashResponse)
+	err := c.cc.Invoke(ctx, AgentService_DeleteTrash_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PurgeFiles(ctx context.Context, in *PurgeFilesRequest, opts ...grpc.CallOption) (*PurgeFilesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PurgeFilesResponse)
+	err := c.cc.Invoke(ctx, AgentService_PurgeFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ArchivePaths(ctx context.Context, in *ArchivePathsRequest, opts ...grpc.CallOption) (*ArchivePathsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ArchivePathsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ArchivePaths_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ExtractArchive(ctx context.Context, in *ExtractArchiveRequest, opts ...grpc.CallOption) (*ExtractArchiveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExtractArchiveResponse)
+	err := c.cc.Invoke(ctx, AgentService_ExtractArchive_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -201,6 +420,40 @@ type AgentServiceServer interface {
 	// if Caddy could not be reached or refused the config (the saved file is
 	// then left as it was).
 	ApplyEdge(context.Context, *ApplyEdgeRequest) (*ApplyEdgeResponse, error)
+	// Lists one directory (at most 10,000 entries, directories first).
+	ListDir(context.Context, *ListDirRequest) (*ListDirResponse, error)
+	// Streams a regular file: the first message carries its details, then
+	// the content in chunks of up to 256 KiB.
+	ReadFile(*ReadFileRequest, grpc.ServerStreamingServer[ReadFileResponse]) error
+	// Writes a whole file (the editor, at most 5 MiB) through a temporary
+	// file and a rename, so readers never see half a file.
+	WriteFile(context.Context, *WriteFileRequest) (*WriteFileResponse, error)
+	// Appends one chunk (at most 4 MiB) to an upload staged in tmp/.
+	UploadChunk(context.Context, *UploadChunkRequest) (*UploadChunkResponse, error)
+	// Moves a complete staged upload to its destination.
+	FinishUpload(context.Context, *FinishUploadRequest) (*FinishUploadResponse, error)
+	// Deletes a staged upload. Succeeds if it is already gone.
+	AbortUpload(context.Context, *AbortUploadRequest) (*AbortUploadResponse, error)
+	MakeDir(context.Context, *MakeDirRequest) (*MakeDirResponse, error)
+	// Renames or moves a file or folder; never replaces an existing one.
+	MovePath(context.Context, *MovePathRequest) (*MovePathResponse, error)
+	// Sets permission bits (0-0777; never setuid, setgid or sticky).
+	ChmodPath(context.Context, *ChmodPathRequest) (*ChmodPathResponse, error)
+	// Moves entries into trash/, from where they can be restored.
+	TrashPaths(context.Context, *TrashPathsRequest) (*TrashPathsResponse, error)
+	ListTrash(context.Context, *ListTrashRequest) (*ListTrashResponse, error)
+	RestoreTrash(context.Context, *RestoreTrashRequest) (*RestoreTrashResponse, error)
+	// Deletes trash entries for good.
+	DeleteTrash(context.Context, *DeleteTrashRequest) (*DeleteTrashResponse, error)
+	// Housekeeping for the reconcile job: deletes trash entries and staged
+	// uploads older than the given ages.
+	PurgeFiles(context.Context, *PurgeFilesRequest) (*PurgeFilesResponse, error)
+	// Zips entries of one folder into a new .zip file.
+	ArchivePaths(context.Context, *ArchivePathsRequest) (*ArchivePathsResponse, error)
+	// Extracts a .zip into a new folder, with entry, size and ratio limits;
+	// entries that would leave the folder fail the whole extraction, and
+	// symlinks and special files in the archive are skipped.
+	ExtractArchive(context.Context, *ExtractArchiveRequest) (*ExtractArchiveResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -234,6 +487,54 @@ func (UnimplementedAgentServiceServer) RemoveAccountRuntime(context.Context, *Re
 }
 func (UnimplementedAgentServiceServer) ApplyEdge(context.Context, *ApplyEdgeRequest) (*ApplyEdgeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ApplyEdge not implemented")
+}
+func (UnimplementedAgentServiceServer) ListDir(context.Context, *ListDirRequest) (*ListDirResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDir not implemented")
+}
+func (UnimplementedAgentServiceServer) ReadFile(*ReadFileRequest, grpc.ServerStreamingServer[ReadFileResponse]) error {
+	return status.Error(codes.Unimplemented, "method ReadFile not implemented")
+}
+func (UnimplementedAgentServiceServer) WriteFile(context.Context, *WriteFileRequest) (*WriteFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WriteFile not implemented")
+}
+func (UnimplementedAgentServiceServer) UploadChunk(context.Context, *UploadChunkRequest) (*UploadChunkResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UploadChunk not implemented")
+}
+func (UnimplementedAgentServiceServer) FinishUpload(context.Context, *FinishUploadRequest) (*FinishUploadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FinishUpload not implemented")
+}
+func (UnimplementedAgentServiceServer) AbortUpload(context.Context, *AbortUploadRequest) (*AbortUploadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AbortUpload not implemented")
+}
+func (UnimplementedAgentServiceServer) MakeDir(context.Context, *MakeDirRequest) (*MakeDirResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MakeDir not implemented")
+}
+func (UnimplementedAgentServiceServer) MovePath(context.Context, *MovePathRequest) (*MovePathResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MovePath not implemented")
+}
+func (UnimplementedAgentServiceServer) ChmodPath(context.Context, *ChmodPathRequest) (*ChmodPathResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ChmodPath not implemented")
+}
+func (UnimplementedAgentServiceServer) TrashPaths(context.Context, *TrashPathsRequest) (*TrashPathsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TrashPaths not implemented")
+}
+func (UnimplementedAgentServiceServer) ListTrash(context.Context, *ListTrashRequest) (*ListTrashResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTrash not implemented")
+}
+func (UnimplementedAgentServiceServer) RestoreTrash(context.Context, *RestoreTrashRequest) (*RestoreTrashResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreTrash not implemented")
+}
+func (UnimplementedAgentServiceServer) DeleteTrash(context.Context, *DeleteTrashRequest) (*DeleteTrashResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteTrash not implemented")
+}
+func (UnimplementedAgentServiceServer) PurgeFiles(context.Context, *PurgeFilesRequest) (*PurgeFilesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PurgeFiles not implemented")
+}
+func (UnimplementedAgentServiceServer) ArchivePaths(context.Context, *ArchivePathsRequest) (*ArchivePathsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ArchivePaths not implemented")
+}
+func (UnimplementedAgentServiceServer) ExtractArchive(context.Context, *ExtractArchiveRequest) (*ExtractArchiveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ExtractArchive not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -400,6 +701,287 @@ func _AgentService_ApplyEdge_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_ListDir_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDirRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListDir(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListDir_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListDir(ctx, req.(*ListDirRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ReadFile_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(ReadFileRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(AgentServiceServer).ReadFile(m, &grpc.GenericServerStream[ReadFileRequest, ReadFileResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_ReadFileServer = grpc.ServerStreamingServer[ReadFileResponse]
+
+func _AgentService_WriteFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WriteFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WriteFile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WriteFile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WriteFile(ctx, req.(*WriteFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_UploadChunk_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UploadChunkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).UploadChunk(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_UploadChunk_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).UploadChunk(ctx, req.(*UploadChunkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_FinishUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FinishUploadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).FinishUpload(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_FinishUpload_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).FinishUpload(ctx, req.(*FinishUploadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AbortUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AbortUploadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AbortUpload(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AbortUpload_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AbortUpload(ctx, req.(*AbortUploadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MakeDir_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MakeDirRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MakeDir(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MakeDir_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MakeDir(ctx, req.(*MakeDirRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MovePath_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MovePathRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MovePath(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MovePath_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MovePath(ctx, req.(*MovePathRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ChmodPath_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChmodPathRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ChmodPath(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ChmodPath_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ChmodPath(ctx, req.(*ChmodPathRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_TrashPaths_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TrashPathsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).TrashPaths(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_TrashPaths_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).TrashPaths(ctx, req.(*TrashPathsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListTrash_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTrashRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListTrash(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListTrash_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListTrash(ctx, req.(*ListTrashRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RestoreTrash_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreTrashRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RestoreTrash(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RestoreTrash_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RestoreTrash(ctx, req.(*RestoreTrashRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DeleteTrash_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteTrashRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DeleteTrash(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DeleteTrash_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DeleteTrash(ctx, req.(*DeleteTrashRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PurgeFiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PurgeFilesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PurgeFiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PurgeFiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PurgeFiles(ctx, req.(*PurgeFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ArchivePaths_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ArchivePathsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ArchivePaths(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ArchivePaths_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ArchivePaths(ctx, req.(*ArchivePathsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ExtractArchive_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExtractArchiveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ExtractArchive(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ExtractArchive_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ExtractArchive(ctx, req.(*ExtractArchiveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -439,7 +1021,73 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "ApplyEdge",
 			Handler:    _AgentService_ApplyEdge_Handler,
 		},
+		{
+			MethodName: "ListDir",
+			Handler:    _AgentService_ListDir_Handler,
+		},
+		{
+			MethodName: "WriteFile",
+			Handler:    _AgentService_WriteFile_Handler,
+		},
+		{
+			MethodName: "UploadChunk",
+			Handler:    _AgentService_UploadChunk_Handler,
+		},
+		{
+			MethodName: "FinishUpload",
+			Handler:    _AgentService_FinishUpload_Handler,
+		},
+		{
+			MethodName: "AbortUpload",
+			Handler:    _AgentService_AbortUpload_Handler,
+		},
+		{
+			MethodName: "MakeDir",
+			Handler:    _AgentService_MakeDir_Handler,
+		},
+		{
+			MethodName: "MovePath",
+			Handler:    _AgentService_MovePath_Handler,
+		},
+		{
+			MethodName: "ChmodPath",
+			Handler:    _AgentService_ChmodPath_Handler,
+		},
+		{
+			MethodName: "TrashPaths",
+			Handler:    _AgentService_TrashPaths_Handler,
+		},
+		{
+			MethodName: "ListTrash",
+			Handler:    _AgentService_ListTrash_Handler,
+		},
+		{
+			MethodName: "RestoreTrash",
+			Handler:    _AgentService_RestoreTrash_Handler,
+		},
+		{
+			MethodName: "DeleteTrash",
+			Handler:    _AgentService_DeleteTrash_Handler,
+		},
+		{
+			MethodName: "PurgeFiles",
+			Handler:    _AgentService_PurgeFiles_Handler,
+		},
+		{
+			MethodName: "ArchivePaths",
+			Handler:    _AgentService_ArchivePaths_Handler,
+		},
+		{
+			MethodName: "ExtractArchive",
+			Handler:    _AgentService_ExtractArchive_Handler,
+		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "ReadFile",
+			Handler:       _AgentService_ReadFile_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "orbiopanel/agent/v1/agent.proto",
 }

@@ -64,6 +64,288 @@ service AgentService {
   // if Caddy could not be reached or refused the config (the saved file is
   // then left as it was).
   rpc ApplyEdge(ApplyEdgeRequest) returns (ApplyEdgeResponse);
+
+  // Files (Phase 1a): the file manager. Every call works inside one
+  // account's home, on a thread that has switched to the account's Linux
+  // user (fsuid/fsgid, supplementary groups and no capabilities), so the
+  // kernel's own permission checks apply. Paths are relative to the home,
+  // checked by pathsafe and resolved through os.Root, which never leaves
+  // the home, symlinks included. The top-level folders "logs", "tmp" and
+  // "trash" and the home itself cannot be moved, trashed or changed; "tmp"
+  // and "trash" are managed by the agent. Errors are stable codes:
+  // "invalid_path", "path_not_found", "path_exists", "not_a_directory",
+  // "not_a_file", "path_is_symlink", "permission_denied", "reserved_path",
+  // "file_too_large", "file_changed", "disk_full", "account_missing".
+
+  // Lists one directory (at most 10,000 entries, directories first).
+  rpc ListDir(ListDirRequest) returns (ListDirResponse);
+  // Streams a regular file: the first message carries its details, then
+  // the content in chunks of up to 256 KiB.
+  rpc ReadFile(ReadFileRequest) returns (stream ReadFileResponse);
+  // Writes a whole file (the editor, at most 5 MiB) through a temporary
+  // file and a rename, so readers never see half a file.
+  rpc WriteFile(WriteFileRequest) returns (WriteFileResponse);
+  // Appends one chunk (at most 4 MiB) to an upload staged in tmp/.
+  rpc UploadChunk(UploadChunkRequest) returns (UploadChunkResponse);
+  // Moves a complete staged upload to its destination.
+  rpc FinishUpload(FinishUploadRequest) returns (FinishUploadResponse);
+  // Deletes a staged upload. Succeeds if it is already gone.
+  rpc AbortUpload(AbortUploadRequest) returns (AbortUploadResponse);
+  rpc MakeDir(MakeDirRequest) returns (MakeDirResponse);
+  // Renames or moves a file or folder; never replaces an existing one.
+  rpc MovePath(MovePathRequest) returns (MovePathResponse);
+  // Sets permission bits (0-0777; never setuid, setgid or sticky).
+  rpc ChmodPath(ChmodPathRequest) returns (ChmodPathResponse);
+  // Moves entries into trash/, from where they can be restored.
+  rpc TrashPaths(TrashPathsRequest) returns (TrashPathsResponse);
+  rpc ListTrash(ListTrashRequest) returns (ListTrashResponse);
+  rpc RestoreTrash(RestoreTrashRequest) returns (RestoreTrashResponse);
+  // Deletes trash entries for good.
+  rpc DeleteTrash(DeleteTrashRequest) returns (DeleteTrashResponse);
+  // Housekeeping for the reconcile job: deletes trash entries and staged
+  // uploads older than the given ages.
+  rpc PurgeFiles(PurgeFilesRequest) returns (PurgeFilesResponse);
+  // Zips entries of one folder into a new .zip file.
+  rpc ArchivePaths(ArchivePathsRequest) returns (ArchivePathsResponse);
+  // Extracts a .zip into a new folder, with entry, size and ratio limits;
+  // entries that would leave the folder fail the whole extraction, and
+  // symlinks and special files in the archive are skipped.
+  rpc ExtractArchive(ExtractArchiveRequest) returns (ExtractArchiveResponse);
+}
+
+enum FileKind {
+  FILE_KIND_UNSPECIFIED = 0;
+  FILE_KIND_FILE = 1;
+  FILE_KIND_DIR = 2;
+  FILE_KIND_SYMLINK = 3;
+  // Sockets, pipes, devices.
+  FILE_KIND_OTHER = 4;
+}
+
+message FileEntry {
+  // Base name for ListDir entries; the path relative to the home elsewhere.
+  string name = 1;
+  FileKind kind = 2;
+  uint64 size = 3;
+  // Permission bits (0-07777).
+  uint32 mode = 4;
+  int64 mtime_unix_nano = 5;
+  // Where a symlink points, as stored (at most 1024 bytes).
+  string link_target = 6;
+}
+
+// The account whose home a file call works in, as for every account call.
+message ListDirRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // "." for the home itself.
+  string path = 3;
+}
+
+message ListDirResponse {
+  repeated FileEntry entries = 1;
+  // More entries exist than were returned.
+  bool truncated = 2;
+  // Entries left out because their names are not valid UTF-8.
+  uint32 hidden = 3;
+}
+
+message ReadFileRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string path = 3;
+  // Refuse with "file_too_large" if the file is bigger; 0 = no limit.
+  uint64 max_bytes = 4;
+}
+
+message ReadFileResponse {
+  // First message only.
+  FileEntry info = 1;
+  bytes data = 2;
+}
+
+message WriteFileRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string path = 3;
+  bytes content = 4;
+  // The file must not exist yet.
+  bool create = 5;
+  // When non-zero and the file exists, its mtime must still be this
+  // ("file_changed" otherwise): someone else saved it in the meantime.
+  int64 expected_mtime_unix_nano = 6;
+}
+
+message WriteFileResponse {
+  FileEntry info = 1;
+}
+
+message UploadChunkRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // UUID chosen by the API.
+  string upload_id = 3;
+  // Must equal the bytes received so far ("upload_offset_mismatch").
+  uint64 offset = 4;
+  bytes data = 5;
+  // The upload may not grow beyond this ("upload_too_large"); the agent
+  // also applies its own limit.
+  uint64 max_total = 6;
+}
+
+message UploadChunkResponse {
+  uint64 received = 1;
+}
+
+message FinishUploadRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string upload_id = 3;
+  // Destination, relative to the home; its folder must exist.
+  string path = 4;
+  // The upload must have exactly this many bytes ("upload_incomplete").
+  uint64 size = 5;
+  // Replace an existing file (never a folder or a symlink).
+  bool overwrite = 6;
+}
+
+message FinishUploadResponse {
+  FileEntry info = 1;
+}
+
+message AbortUploadRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string upload_id = 3;
+}
+
+message AbortUploadResponse {}
+
+message MakeDirRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string path = 3;
+}
+
+message MakeDirResponse {}
+
+message MovePathRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string from = 3;
+  string to = 4;
+}
+
+message MovePathResponse {}
+
+message ChmodPathRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string path = 3;
+  uint32 mode = 4;
+}
+
+message ChmodPathResponse {}
+
+message TrashPathsRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // At most 100.
+  repeated string paths = 3;
+}
+
+message TrashPathsResponse {
+  // One id per path, in order.
+  repeated string ids = 1;
+}
+
+message TrashEntry {
+  string id = 1;
+  // Where it was, relative to the home.
+  string original_path = 2;
+  int64 deleted_unix_nano = 3;
+  FileKind kind = 4;
+  uint64 size = 5;
+}
+
+message ListTrashRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message ListTrashResponse {
+  // Newest first, at most 1,000.
+  repeated TrashEntry entries = 1;
+  bool truncated = 2;
+}
+
+message RestoreTrashRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string id = 3;
+  // Where to put it; empty for its original place. Missing folders on the
+  // way are created; an existing entry there fails with "path_exists".
+  string to = 4;
+}
+
+message RestoreTrashResponse {
+  string path = 1;
+}
+
+message DeleteTrashRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // At most 1,000; empty with all = true empties the trash.
+  repeated string ids = 3;
+  bool all = 4;
+}
+
+message DeleteTrashResponse {
+  uint32 deleted = 1;
+}
+
+message PurgeFilesRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // At least one day; 0 = 7 days.
+  uint64 trash_older_than_seconds = 3;
+  // At least one hour; 0 = 24 hours.
+  uint64 uploads_older_than_seconds = 4;
+}
+
+message PurgeFilesResponse {
+  uint32 trash_deleted = 1;
+  uint32 uploads_deleted = 2;
+}
+
+message ArchivePathsRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // Entries of one folder (at most 100).
+  repeated string paths = 3;
+  // The .zip to create, which must not exist.
+  string dest = 4;
+}
+
+message ArchivePathsResponse {
+  FileEntry info = 1;
+  uint32 files = 2;
+  // Symlinks and special files left out.
+  uint32 skipped = 3;
+}
+
+message ExtractArchiveRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string path = 3;
+  // The folder to create and extract into, which must not exist.
+  string dest = 4;
+}
+
+message ExtractArchiveResponse {
+  uint32 files = 1;
+  // Symlinks and special files left out.
+  uint32 skipped = 2;
 }
 
 // How the edge serves a host.
