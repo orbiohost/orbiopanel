@@ -841,7 +841,7 @@
     "extract_folder_label": "New folder",
     "extracted": "Extracted {count, plural, one {# file} other {# files}} into {name}",
     "editor_label": "Contents of {name}",
-    "editor_hint": "Press Ctrl+S (⌘S on a Mac) to save.",
+    "editor_hint": "Press Ctrl+S (⌘S on a Mac) to save. Tab indents; to leave the editor with the keyboard, press Esc and then Tab.",
     "editor_unsaved": "You have unsaved changes.",
     "editor_read_only": "Read only: this account is suspended.",
     "discard_title": "Discard your changes?",

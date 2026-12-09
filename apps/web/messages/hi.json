@@ -841,7 +841,7 @@
     "extract_folder_label": "नया फ़ोल्डर",
     "extracted": "{count, plural, one {# फ़ाइल} other {# फ़ाइलें}} {name} में निकाली गईं",
     "editor_label": "{name} की सामग्री",
-    "editor_hint": "सेव करने के लिए Ctrl+S (Mac पर ⌘S) दबाएँ।",
+    "editor_hint": "सेव करने के लिए Ctrl+S (Mac पर ⌘S) दबाएँ। Tab से इंडेंट होता है; कीबोर्ड से एडिटर से बाहर जाने के लिए Esc और फिर Tab दबाएँ।",
     "editor_unsaved": "आपके कुछ बदलाव सेव नहीं हुए हैं।",
     "editor_read_only": "सिर्फ़ पढ़ने के लिए: यह खाता निलंबित है।",
     "discard_title": "बदलाव छोड़ दें?",

@@ -20,9 +20,9 @@ import {
   SheetTitle,
 } from "@orbiopanel/ui/components/sheet"
 import { Spinner } from "@orbiopanel/ui/components/spinner"
-import { Textarea } from "@orbiopanel/ui/components/textarea"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslations } from "next-intl"
+import dynamic from "next/dynamic"
 import { useId, useState } from "react"
 import { toast } from "sonner"
 
@@ -172,8 +172,19 @@ export function PermissionsDialog({
   )
 }
 
+// Loaded only when a file is opened: CodeMirror and its grammars stay out
+// of the file list's bundle.
+const CodeEditor = dynamic(() => import("./code-editor"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex flex-1 items-center justify-center">
+      <Spinner />
+    </div>
+  ),
+})
+
 /**
- * The text editor: the whole file in a plain text area. Saving sends the
+ * The code editor (CodeMirror) with the whole file. Saving sends the
  * version that was read, so a file changed elsewhere is never overwritten.
  */
 export function EditorSheet({
@@ -190,7 +201,6 @@ export function EditorSheet({
   const t = useTranslations("files")
   const errorMessage = useErrorMessage()
   const qc = useQueryClient()
-  const id = useId()
   const content = useQuery({
     queryKey: keys.fileContent(accountId, path),
     queryFn: () =>
@@ -238,7 +248,15 @@ export function EditorSheet({
   return (
     <>
       <Sheet open onOpenChange={(o) => !o && close()}>
-        <SheetContent className="flex w-full flex-col gap-0 sm:max-w-4xl" data-testid="file-editor">
+        <SheetContent
+          className="flex w-full flex-col gap-0 sm:max-w-4xl"
+          data-testid="file-editor"
+          // Escape inside the editor belongs to it (closing search, then
+          // Esc + Tab to move focus out), so it does not close the sheet.
+          onEscapeKeyDown={(e) => {
+            if (e.target instanceof Element && e.target.closest(".cm-editor")) e.preventDefault()
+          }}
+        >
           <SheetHeader>
             <SheetTitle className="font-mono text-base break-all">{path}</SheetTitle>
             <SheetDescription>
@@ -262,28 +280,18 @@ export function EditorSheet({
                 ) : null}
               </div>
             ) : (
-              <>
-                <label htmlFor={id} className="sr-only">
-                  {t("editor_label", { name: baseName(path) })}
-                </label>
-                <Textarea
-                  id={id}
+              <div className="flex min-h-0 flex-1 flex-col">
+                <CodeEditor
                   value={text ?? ""}
+                  fileName={baseName(path)}
+                  label={t("editor_label", { name: baseName(path) })}
                   readOnly={readOnly}
-                  spellCheck={false}
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  wrap="off"
-                  className="min-h-0 flex-1 resize-none font-mono text-sm leading-relaxed whitespace-pre"
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-                      e.preventDefault()
-                      if (canSave) save.mutate()
-                    }
+                  onChange={setText}
+                  onSave={() => {
+                    if (canSave) save.mutate()
                   }}
                 />
-              </>
+              </div>
             )}
           </div>
           {/* The sheet's own close button (top right) asks before discarding edits. */}
