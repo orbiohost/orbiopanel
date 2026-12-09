@@ -9,6 +9,7 @@ import { TLSSocket } from "node:tls"
 import type { Page } from "@playwright/test"
 
 import { createAccount, deleteAccount } from "./support/accounts"
+import { axe, setPanelTheme } from "./support/axe"
 import { expect, signIn, test } from "./support/fixtures"
 
 // Runs against the real root agent, Docker and Caddy: the site is served by
@@ -317,6 +318,12 @@ test("a site is served over HTTPS with automatic and uploaded certificates", asy
   )
   await expect(certOf(shop)).toHaveAttribute("data-status", "issued", { timeout: 60_000 })
   await expect(row(shop)).toContainText("Your certificate")
+  // The detail page, with certificates in several states, passes the
+  // accessibility checks in both themes.
+  for (const theme of ["dark", "light"] as const) {
+    await setPanelTheme(page, theme)
+    await axe(page, `site detail (${theme})`)
+  }
   const own = await fetchEdge(shop, true, (a) => a.status === 200 && a.issuer === shop)
   expect(own.names).toBe(`DNS:${shop}`)
 

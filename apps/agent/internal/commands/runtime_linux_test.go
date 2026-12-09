@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/moby/moby/client"
 	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
 )
 
@@ -187,5 +188,141 @@ func TestLinuxRuntimeServesSites(t *testing.T) {
 	}
 	if _, _, err = get("php.zrtest.test", "/"); err == nil {
 		t.Fatal("suspended account still answers")
+	}
+}
+
+// TestLinuxContainersCannotReachEachOther runs two account containers and
+// probes from one PHP site: the other container (its own network, with
+// inter-container traffic off) and both host ports (published on the
+// host's loopback only) must be closed, while the probe's own web server
+// is open, which shows the probe works. Needs what TestLinuxRuntimeServesSites needs.
+func TestLinuxContainersCannotReachEachOther(t *testing.T) {
+	image := os.Getenv("ORBIO_TEST_OLS_IMAGE")
+	if image == "" {
+		t.Skip("set ORBIO_TEST_OLS_IMAGE to run account containers")
+	}
+	needRoot(t)
+	base := t.TempDir()
+	if err := os.Chmod(base, 0o711); err != nil {
+		t.Fatal(err)
+	}
+	docker, err := NewDocker("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer docker.Close()
+	acc := AccountConfig{Root: filepath.Join(base, "accounts"), UIDMin: 59900, UIDMax: 59999}
+	rt := RuntimeConfig{Root: filepath.Join(base, "runtime"), Image: image, PHPVersions: []string{"8.3", "8.4", "8.5", "8.6"}}
+	ctx := context.Background()
+	// Docker Desktop runs containers in its own VM with its own networking
+	// (it also adds host.docker.internal), so this proves nothing about the
+	// Docker Engine that production uses. CI runs it on Docker Engine.
+	if info, err := docker.c.Info(ctx, client.InfoOptions{}); err == nil && info.Info.OperatingSystem == "Docker Desktop" {
+		t.Skip("Docker Desktop networking differs from Docker Engine; this test runs in CI on Docker Engine")
+	}
+	s := New(acc, rt, EdgeConfig{}, FilesConfig{}, docker)
+
+	start := func(name string, uid, port uint32, probe string) {
+		t.Helper()
+		account := ref(name, uid)
+		if _, err := s.EnsureAccount(ctx, &agentv1.EnsureAccountRequest{Meta: meta(), Account: account}); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = s.RemoveAccountRuntime(context.Background(), &agentv1.RemoveAccountRuntimeRequest{Meta: meta(), Account: account})
+			_, _ = s.DeleteAccount(context.Background(), &agentv1.DeleteAccountRequest{Meta: meta(), Account: account})
+		})
+		dir := filepath.Join(acc.Root, name, "web")
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "index.php"), []byte(probe), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range []string{dir, filepath.Join(dir, "index.php")} {
+			if err := os.Chown(p, int(uid), int(uid)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, err := s.EnsureAccountRuntime(ctx, &agentv1.EnsureAccountRuntimeRequest{Meta: meta(), Account: account, HostPort: port, Vhosts: []*agentv1.Vhost{
+			{Id: siteA, Domains: []string{name + ".test"}, DocRoot: "web", PhpVersion: "8.4"},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Each target is host:port; the answer is "host:port=open|closed ...".
+	const probe = `<?php $out = [];
+foreach (explode(",", $_GET["t"] ?? "") as $t) {
+  [$h, $p] = explode(":", $t);
+  $c = @fsockopen($h, (int) $p, $errno, $errstr, 2);
+  $out[] = $t . "=" . ($c ? "open" : "closed");
+  if ($c) fclose($c);
+}
+echo implode(" ", $out);`
+	start("zrisoa", 59978, 39978, probe)
+	start("zrisob", 59979, 39979, "<?php echo 'b';")
+
+	get := func(port int, host, query string) (int, string, error) {
+		hreq, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/%s", port, query), nil)
+		hreq.Host = host
+		hc := &http.Client{Timeout: 30 * time.Second}
+		resp, err := hc.Do(hreq)
+		if err != nil {
+			return 0, "", err
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return resp.StatusCode, string(b), nil
+	}
+	// Both are up and answer on their own host ports.
+	for _, c := range []struct {
+		port int
+		host string
+	}{{39978, "zrisoa.test"}, {39979, "zrisob.test"}} {
+		var code int
+		for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+			if code, _, err = get(c.port, c.host, ""); err == nil && code == http.StatusOK {
+				break
+			}
+		}
+		if code != http.StatusOK {
+			t.Fatalf("%s: %d %v", c.host, code, err)
+		}
+	}
+
+	endpoint := func(account string) (ip, gateway string) {
+		r, err := docker.c.ContainerInspect(ctx, containerName(account), client.ContainerInspectOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ep := r.Container.NetworkSettings.Networks[networkName(account)]
+		if ep == nil || !ep.IPAddress.IsValid() {
+			t.Fatalf("%s: no address on %s", account, networkName(account))
+		}
+		return ep.IPAddress.String(), ep.Gateway.String()
+	}
+	_, gwA := endpoint("zrisoa")
+	ipB, _ := endpoint("zrisob")
+	targets := []string{
+		"127.0.0.1:8080", // its own web server: must be open
+		ipB + ":8080",    // the other container, directly
+		gwA + ":39979",   // the other account's host port, through the host
+		gwA + ":39978",   // its own host port, through the host
+		"host.docker.internal:39979",
+	}
+	_, body, err := get(39978, "zrisoa.test", "?t="+strings.Join(targets, ","))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"127.0.0.1:8080=open",
+		ipB + ":8080=closed",
+		gwA + ":39979=closed",
+		gwA + ":39978=closed",
+		"host.docker.internal:39979=closed",
+	}
+	if body != strings.Join(want, " ") {
+		t.Fatalf("probe from zrisoa:\n got %s\nwant %s", body, strings.Join(want, " "))
 	}
 }

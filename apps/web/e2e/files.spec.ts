@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto"
 
-import AxeBuilder from "@axe-core/playwright"
 import type { Page } from "@playwright/test"
 
 import { createAccount, deleteAccount } from "./support/accounts"
+import { axe, setPanelTheme } from "./support/axe"
 import { expect, signIn, test } from "./support/fixtures"
 
 // Runs against the real root agent: every change below happens in the
@@ -68,8 +68,13 @@ test("files are created, edited, uploaded, zipped, trashed and restored", async 
   await expect(editor).toBeVisible()
   const text = editor.getByLabel("Contents of index.php")
   await text.fill("<?php echo 'hello from the file manager';\n")
+  // CodeMirror loaded the PHP grammar: highlighted code is wrapped in spans.
+  await expect(text.locator(".cm-line span").first()).toBeVisible()
   await text.press("Control+s")
   await expect(page.getByText("Saved index.php")).toBeVisible()
+  // Escape belongs to the editor (Esc, then Tab, leaves it); the sheet stays.
+  await text.press("Escape")
+  await expect(editor).toBeVisible()
   await editor.getByRole("button", { name: "Close" }).click()
   await expect(editor).toBeHidden()
 
@@ -147,12 +152,23 @@ test("files are created, edited, uploaded, zipped, trashed and restored", async 
   // The populated page passes the accessibility checks.
   await page.getByRole("tab", { name: "Files" }).click()
   await expect(row(page, "unzipped")).toBeVisible()
-  const scan = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze()
-  expect(scan.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual(
-    [],
-  )
+  await axe(page, "file list")
+
+  // The code editor with highlighted PHP passes too, in both themes
+  // (syntax colours must keep 4.5:1 on the editor's background).
+  for (const theme of ["light", "dark"] as const) {
+    await setPanelTheme(page, theme)
+    await page.getByRole("link", { name: "public_html" }).click()
+    await row(page, "index.php").getByRole("button", { name: "index.php", exact: true }).click()
+    const ed = page.getByTestId("file-editor")
+    await expect(ed.locator(".cm-line span").first()).toBeVisible()
+    // Scan once the sheet has finished fading in, not a blend of both.
+    await ed.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
+    await axe(page, `editor (${theme})`)
+    await ed.getByRole("button", { name: "Close" }).click()
+    await expect(ed).toBeHidden()
+    await page.getByRole("link", { name: "Home" }).click()
+  }
   expect(problems).toEqual([])
 
   await deleteAccount(page, account, user.password)
