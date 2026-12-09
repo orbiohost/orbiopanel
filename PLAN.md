@@ -1,6 +1,6 @@
 # Orbiopanel — PLAN.md
 
-Status: **Phase 0 built and running (WSL Ubuntu 24.04). Phase 1 approved 2026-12-09; Phase 1a step 1 done (see §14.9).** What changed from the Phase 0 plan while building it is in §13.
+Status: **Phase 0 built and running (WSL Ubuntu 24.04). Phase 1 approved 2026-12-09; Phase 1a steps 1–2 done (see §14.9, changes in §14.11).** What changed from the Phase 0 plan while building it is in §13.
 
 §1–§13 cover Phase 0 and sketch later phases only where Phase 0 decisions affect them (tenancy, agent protocol, deployment). Each later phase gets its own plan section before work starts: Phase 1 is §14.
 
@@ -588,7 +588,7 @@ Each step ships with its tests, as in Phase 0: authz table rows for every new ac
 **Phase 1a**
 
 1. `execsafe`; agent `EnsureAccount`/`DeleteAccount`; `hosting_accounts`; reconcile job skeleton; Admin → Hosting accounts screen. **Done 2026-12-09.**
-2. PHP/OpenLiteSpeed image Dockerfiles + CI build and Trivy scan; `EnsureAccountContainer`, `WriteVhosts`.
+2. PHP/OpenLiteSpeed image Dockerfiles + CI build and Trivy scan; `EnsureAccountContainer`, `WriteVhosts`. **Done 2026-12-09** (as `EnsureAccountRuntime`/`RemoveAccountRuntime`; see §14.11).
 3. Sites and domains (API, UI, DNS check).
 4. Caddy routes and certificates (Pebble in dev/CI, Let's Encrypt in production), certificate upload, expiry notifications.
 5. File manager (agent file RPCs, chunked uploads, Monaco).
@@ -609,3 +609,16 @@ Each step ships with its tests, as in Phase 0: authz table rows for every new ac
 - Build the PHP/OpenLiteSpeed images locally.
 - Run the dev agent as **root** inside the WSL Ubuntu distro (P1-D15); it creates Linux users and folders only under `/srv/orbiopanel-dev`.
 - Install **sqlc and buf** in WSL (needed from step 1 for code generation).
+
+### 14.11 Phase 1 as built: changes from this plan
+
+| #     | Change                                                                                                                                                                                                                                               | Why                                                                                                                                                                      |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P1-C1 | **One site image with every supported PHP version** (`deploy/images/ols`, ~160 MB compressed for 8.3–8.6), not one image per version (P1-D6). Each site still picks its own PHP version; the container starts one `lsphp` per version its sites use. | Sites in one account can use different PHP versions without a second container, and there is one image to build, scan and roll out.                                      |
+| P1-C2 | **PHP 8.2 is not shipped.** The image has 8.3, 8.4, 8.5 and 8.6; new accounts default to 8.4.                                                                                                                                                        | 8.2's security support ends on 2026-12-31, three weeks after this was built (P1-D6: no version that is about to lose security fixes).                                    |
+| P1-C3 | **`EnsureAccountContainer` and `WriteVhosts` are one RPC, `EnsureAccountRuntime`,** plus `RemoveAccountRuntime`. It takes the complete desired state (port, limits, sites, suspended) and recreates the container when anything changed.             | One idempotent call is simpler to retry and to reconcile than two that can disagree. OpenLiteSpeed reads its config at start, so a config change needs a restart anyway. |
+| P1-C4 | **PHP runs in LSAPI "detached" mode**, started by the image's own start script; OpenLiteSpeed only connects to the sockets.                                                                                                                          | OpenLiteSpeed starts PHP through its CGI daemon, which needs root. Detached mode keeps everything in the container as the account uid (P1-D2).                           |
+| P1-C5 | **OpenLiteSpeed's admin console** is removed from the image, but an admin listener on the container's own `127.0.0.1:7080` remains, with every client denied.                                                                                        | OpenLiteSpeed refuses to start without an admin listener. It is never published, and the console's files are gone.                                                       |
+| P1-C6 | The container gets **its own `/etc/passwd` and `/etc/group`** (read-only mounts naming the account uid `site`).                                                                                                                                      | OpenLiteSpeed refuses to start when its configured user has no name.                                                                                                     |
+| P1-C7 | Account ports come from a sequence in **30000–59999** (was 20000–59999 in the table definition).                                                                                                                                                     | Keeps them clear of the uid range so a port and a uid are never confused in logs.                                                                                        |
+| P1-C8 | Added **`github.com/moby/moby/client` v0.6.3** (and its `api` v1.57.0) to the agent, as P1-D3 planned. It brings OpenTelemetry interfaces and a few small modules with it.                                                                           | The official, typed Engine API client.                                                                                                                                   |
