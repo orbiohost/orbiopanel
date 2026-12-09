@@ -34,6 +34,16 @@ type BackupCode struct {
 	CreatedAt time.Time
 }
 
+type Domain struct {
+	ID           uuid.UUID
+	SiteID       uuid.UUID
+	Name         string
+	IsPrimary    bool
+	DnsCheck     []byte
+	DnsCheckedAt *time.Time
+	CreatedAt    time.Time
+}
+
 type HostingAccount struct {
 	ID            uuid.UUID
 	OwnerID       uuid.UUID
@@ -120,6 +130,16 @@ type Setting struct {
 	Value     []byte
 	UpdatedAt time.Time
 	UpdatedBy *uuid.UUID
+}
+
+type Site struct {
+	ID         uuid.UUID
+	AccountID  uuid.UUID
+	DocRoot    string
+	PhpVersion *string
+	Status     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type User struct {

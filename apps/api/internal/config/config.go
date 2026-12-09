@@ -6,8 +6,10 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +33,10 @@ type Config struct {
 	SMTPRequireTLS  bool          // ORBIO_SMTP_REQUIRE_TLS, default true
 	ArgonParallel   int           // ORBIO_ARGON_MAX_CONCURRENT, default 4 (bounds memory: 64 MiB each)
 	DevMode         bool          // ORBIO_DEV, relaxes nothing security-related; enables human-readable logs
+	// ServerIPs are this server's public addresses (ORBIO_SERVER_IPS, comma
+	// separated), which customers' DNS records must point to. Empty: the DNS
+	// check shows what it finds without judging it.
+	ServerIPs []netip.Addr
 }
 
 func env(key, def string) string {
@@ -83,6 +89,22 @@ func Load() (*Config, error) {
 		errs = append(errs, errors.New("ORBIO_ARGON_MAX_CONCURRENT must be 1..64"))
 	}
 	c.DevMode = strings.EqualFold(os.Getenv("ORBIO_DEV"), "true")
+	for s := range strings.SplitSeq(os.Getenv("ORBIO_SERVER_IPS"), ",") {
+		if s = strings.TrimSpace(s); s == "" {
+			continue
+		}
+		a, err := netip.ParseAddr(s)
+		if err != nil || a.Zone() != "" || a.IsUnspecified() || a.IsMulticast() {
+			errs = append(errs, fmt.Errorf("ORBIO_SERVER_IPS: %q is not a unicast IP address", s))
+			continue
+		}
+		if a = a.Unmap(); !slices.Contains(c.ServerIPs, a) {
+			c.ServerIPs = append(c.ServerIPs, a)
+		}
+	}
+	if len(c.ServerIPs) > 16 {
+		errs = append(errs, errors.New("ORBIO_SERVER_IPS: at most 16 addresses"))
+	}
 	return c, errors.Join(errs...)
 }
 

@@ -61,6 +61,9 @@ func NewClient(q *sqlc.Queries, a *asynq.Client) *Client { return &Client{q: q, 
 type jobPayload struct {
 	JobID     uuid.UUID `json:"job_id"`
 	AccountID uuid.UUID `json:"account_id,omitzero"`
+	// SiteID is set when a site change started the account apply; failure
+	// notifications then link to the site.
+	SiteID uuid.UUID `json:"site_id,omitzero"`
 }
 
 // enqueue creates a job row owned by owner and queues its task. A job that
@@ -91,6 +94,13 @@ func (c *Client) EnqueueDiagnostics(ctx context.Context, owner uuid.UUID) (sqlc.
 // the user who asked for the change.
 func (c *Client) EnqueueAccountApply(ctx context.Context, owner, accountID uuid.UUID) (sqlc.Job, error) {
 	return c.enqueue(ctx, owner, TypeAccountApply, jobPayload{AccountID: accountID}, 15*time.Minute)
+}
+
+// EnqueueSiteApply queues the same account apply for a change to one of its
+// sites or domains. The account's whole web server config is rewritten, so
+// concurrent changes to two sites cannot lose each other.
+func (c *Client) EnqueueSiteApply(ctx context.Context, owner, accountID, siteID uuid.UUID) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeAccountApply, jobPayload{AccountID: accountID, SiteID: siteID}, 15*time.Minute)
 }
 
 // EnqueueReconcile queues a check of every hosting account against the server.

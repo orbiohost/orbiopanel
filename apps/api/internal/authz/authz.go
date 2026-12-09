@@ -36,6 +36,16 @@ const (
 	SystemReconcile Action = "system.reconcile"
 )
 
+// Phase 1 actions: sites and domains inside a hosting account. The resource
+// owner is the account's owner.
+const (
+	SiteCreate  Action = "site.create"
+	SiteRead    Action = "site.read"
+	SiteUpdate  Action = "site.update"
+	SiteDelete  Action = "site.delete"
+	DomainWrite Action = "domain.write" // add, remove, make primary, check DNS
+)
+
 // Resource identifies what an action targets. OwnerID is nil for
 // system-wide resources.
 type Resource struct {
@@ -72,6 +82,14 @@ var policy = map[Action]rule{
 	AccountSuspend:  {roles: roles(RoleAdmin)},
 	AccountDelete:   {roles: roles(RoleAdmin)},
 	SystemReconcile: {roles: roles(RoleAdmin)},
+
+	// Inside an account its owner (and the owner's reseller) manage sites;
+	// the account's limits cap what that costs (P1-D14).
+	SiteCreate:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteUpdate:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteDelete:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DomainWrite: {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 }
 
 // Can reports whether p may perform action on res. Unknown actions, missing

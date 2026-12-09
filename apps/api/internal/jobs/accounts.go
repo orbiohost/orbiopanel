@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5"
 
@@ -99,6 +100,9 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		if _, err := w.applyRuntime(ctx, rec, a); err != nil {
 			return a, false, err
 		}
+		if err := w.finishSites(ctx, rec, a); err != nil {
+			return a, false, err
+		}
 		final := AccountActive
 		if suspend {
 			final = AccountSuspended
@@ -131,11 +135,15 @@ func (w *Worker) applyRuntime(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		}
 	}
 	suspend := a.DesiredStatus == DesireSuspended
-	rec.Log(ctx, "info", "Ensuring the web server container (127.0.0.1:%d)", a.ContainerPort)
+	vhosts, err := w.vhosts(ctx, a)
+	if err != nil {
+		return false, err
+	}
+	rec.Log(ctx, "info", "Ensuring the web server container (127.0.0.1:%d, %d site(s))", a.ContainerPort, len(vhosts))
 	r, err := w.Agent.EnsureAccountRuntime(ctx, agentAccount(a), agentclient.Runtime{
 		Port:     uint32(a.ContainerPort), //nolint:gosec // CHECK constraint keeps it in 30000..59999
 		MemoryMB: lim.MemoryMB, CPUMillis: lim.CPUMillis, Pids: lim.Pids,
-		Suspended: suspend,
+		Vhosts: vhosts, Suspended: suspend,
 	})
 	if err != nil {
 		return false, agentFailure(err)
@@ -184,12 +192,16 @@ func (w *Worker) accountApply(ctx context.Context, t *asynq.Task) error {
 			msg = msg[:500]
 		}
 		rec.Log(ctx, "error", "✗ %s", msg)
+		_ = w.Q.FailSites(context.WithoutCancel(ctx), a.ID)
 		_, _ = w.Q.SetHostingAccountState(context.WithoutCancel(ctx), sqlc.SetHostingAccountStateParams{
 			ID: a.ID, Status: AccountError, DesiredStatus: a.DesiredStatus, LastError: &msg,
 		})
-		link := "/settings/hosting-accounts"
+		link, title := "/settings/hosting-accounts", "Hosting account change failed"
+		if p.SiteID != uuid.Nil {
+			link, title = "/sites/"+p.SiteID.String(), "Site change failed"
+		}
 		_ = w.Q.CreateNotification(context.WithoutCancel(ctx), sqlc.CreateNotificationParams{
-			UserID: job.OwnerID, Kind: "job", Title: "Hosting account change failed",
+			UserID: job.OwnerID, Kind: "job", Title: title,
 			Body: fmt.Sprintf("Account %s: %s", a.Name, msg), Link: &link,
 		})
 	}

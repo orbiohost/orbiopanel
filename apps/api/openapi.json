@@ -175,6 +175,27 @@
         ],
         "type": "object"
       },
+      "AddDomainInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "add_www": {
+            "description": "Also add www.\u003cname\u003e",
+            "type": "boolean"
+          },
+          "name": {
+            "examples": [
+              "shop.example.com"
+            ],
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "BackupCodesOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -231,6 +252,41 @@
         ],
         "type": "object"
       },
+      "CreateInBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "add_www": {
+            "description": "Also serve www.\u003cdomain\u003e",
+            "type": "boolean"
+          },
+          "doc_root": {
+            "description": "Document root relative to the account home; default sites/\u003cdomain\u003e/public",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "domain": {
+            "description": "Primary domain; internationalised names are accepted",
+            "examples": [
+              "example.com"
+            ],
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          },
+          "php_version": {
+            "description": "PHP version; empty string for a static site; omitted uses the account's default",
+            "examples": [
+              "8.4"
+            ],
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "type": "object"
+      },
       "CsrfBody": {
         "additionalProperties": false,
         "properties": {
@@ -258,6 +314,67 @@
         },
         "required": [
           "confirm"
+        ],
+        "type": "object"
+      },
+      "DeleteInBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "description": "Must equal the site's primary domain",
+            "examples": [
+              "example.com"
+            ],
+            "maxLength": 1024,
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "DomainBody": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_name": {
+            "examples": [
+              "münchen.de"
+            ],
+            "type": "string"
+          },
+          "dns": {
+            "$ref": "#/components/schemas/Result",
+            "description": "Last DNS check; absent until the first one"
+          },
+          "dns_checked_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Stored name (punycode for internationalised names)",
+            "examples": [
+              "xn--mnchen-3ya.de"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "display_name",
+          "is_primary",
+          "created_at"
         ],
         "type": "object"
       },
@@ -499,6 +616,24 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/AccountBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListOutBody2": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SiteBody"
             },
             "type": [
               "array",
@@ -799,6 +934,36 @@
         ],
         "type": "object"
       },
+      "OptionsOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "php_versions": {
+            "description": "PHP versions sites can use on this server",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "server_ips": {
+            "description": "This server's public addresses, for DNS records; empty when not configured",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "php_versions",
+          "server_ips"
+        ],
+        "type": "object"
+      },
       "PasskeyItem": {
         "additionalProperties": false,
         "properties": {
@@ -1013,6 +1178,65 @@
         ],
         "type": "object"
       },
+      "Result": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "description": "IPv4 addresses the name resolves to",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "aaaa": {
+            "description": "IPv6 addresses the name resolves to",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "error": {
+            "enum": [
+              "timeout",
+              "lookup_failed"
+            ],
+            "type": "string"
+          },
+          "expected": {
+            "description": "This server's public addresses: what the records should point to",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "mismatch",
+              "missing",
+              "unconfigured",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "a",
+          "aaaa",
+          "expected"
+        ],
+        "type": "object"
+      },
       "RevokedOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -1134,6 +1358,173 @@
           "secret",
           "otpauth_uri"
         ],
+        "type": "object"
+      },
+      "SiteAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "last_error": {
+            "description": "Stable error code from the account's last failed change",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "provisioning",
+              "active",
+              "suspended",
+              "deleting",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SiteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "account_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "doc_root": {
+            "description": "Document root, relative to the account home",
+            "examples": [
+              "sites/example.com/public"
+            ],
+            "type": "string"
+          },
+          "domain_count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "php_version": {
+            "description": "PHP version; empty for a static site",
+            "examples": [
+              "8.4"
+            ],
+            "type": "string"
+          },
+          "primary_domain": {
+            "examples": [
+              "example.com"
+            ],
+            "type": "string"
+          },
+          "primary_domain_display": {
+            "examples": [
+              "example.com"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "provisioning",
+              "active",
+              "deleting",
+              "error"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "account_name",
+          "primary_domain",
+          "primary_domain_display",
+          "domain_count",
+          "doc_root",
+          "php_version",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "SiteChangeBody": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobBody"
+          },
+          "site": {
+            "$ref": "#/components/schemas/SiteBody"
+          }
+        },
+        "required": [
+          "site",
+          "job"
+        ],
+        "type": "object"
+      },
+      "SiteDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/SiteAccount"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/DomainBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "site": {
+            "$ref": "#/components/schemas/SiteBody"
+          }
+        },
+        "required": [
+          "site",
+          "account",
+          "domains"
+        ],
+        "type": "object"
+      },
+      "UpdateInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "doc_root": {
+            "description": "New document root relative to the account home",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "php_version": {
+            "description": "New PHP version; empty string makes the site static",
+            "examples": [
+              "8.4"
+            ],
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
         "type": "object"
       }
     },
@@ -1429,6 +1820,63 @@
         "summary": "Retry the last failed change to a hosting account",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/sites": {
+      "post": {
+        "operationId": "createSite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Create a site in a hosting account",
+        "tags": [
+          "sites"
         ]
       }
     },
@@ -1996,6 +2444,147 @@
         "summary": "Finish passkey re-authentication",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/domains/{id}": {
+      "delete": {
+        "operationId": "deleteDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Remove a domain from its site",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/v1/domains/{id}/dns-check": {
+      "post": {
+        "operationId": "checkDomainDNS",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Check that a domain's A/AAAA records point to this server",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/v1/domains/{id}/primary": {
+      "post": {
+        "operationId": "makeDomainPrimary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Make a domain its site's primary domain",
+        "tags": [
+          "sites"
         ]
       }
     },
@@ -2963,6 +3552,350 @@
         "summary": "Readiness (loopback only)",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/sites": {
+      "get": {
+        "operationId": "listSites",
+        "parameters": [
+          {
+            "description": "Only sites in this hosting account",
+            "explode": false,
+            "in": "query",
+            "name": "account_id",
+            "schema": {
+              "description": "Only sites in this hosting account",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutBody2"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List sites the caller can see",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/v1/sites/options": {
+      "get": {
+        "operationId": "getSiteOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionsOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Choices for creating and changing sites",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/v1/sites/{id}": {
+      "delete": {
+        "operationId": "deleteSite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteInBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete a site (its files stay in the account home)",
+        "tags": [
+          "sites"
+        ]
+      },
+      "get": {
+        "operationId": "getSite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Get a site with its domains",
+        "tags": [
+          "sites"
+        ]
+      },
+      "patch": {
+        "operationId": "updateSite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Change a site's PHP version or document root",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/v1/sites/{id}/apply": {
+      "post": {
+        "operationId": "applySite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Write the site's web server config again (retry after a failure)",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/v1/sites/{id}/domains": {
+      "post": {
+        "operationId": "addDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDomainInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Add a domain to a site",
+        "tags": [
+          "sites"
         ]
       }
     },

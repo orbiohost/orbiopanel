@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/audit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/auth"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/dnscheck"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/mail"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/reqctx"
 )
@@ -35,6 +38,17 @@ type Worker struct {
 	Audit     *audit.Writer
 	Log       *slog.Logger
 	PublicURL string
+	// ServerIPs and Resolver drive the DNS check of new domains. A nil
+	// Resolver means the system resolver.
+	ServerIPs []netip.Addr
+	Resolver  dnscheck.Resolver
+}
+
+func (w *Worker) resolver() dnscheck.Resolver {
+	if w.Resolver != nil {
+		return w.Resolver
+	}
+	return net.DefaultResolver
 }
 
 // Mux registers handlers.

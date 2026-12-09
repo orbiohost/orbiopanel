@@ -129,7 +129,7 @@ var knownCodes = map[string]bool{
 	"invalid_account": true, "agent_not_root": true, "account_conflict": true,
 	"account_missing": true, "account_busy": true, "accounts_root_unsafe": true,
 	"runtime_unavailable": true, "runtime_image_missing": true, "port_in_use": true,
-	"invalid_runtime_request": true,
+	"invalid_runtime_request": true, "doc_root_blocked": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

@@ -266,6 +266,37 @@ func (q *Queries) SetHostingAccountState(ctx context.Context, arg SetHostingAcco
 	return i, err
 }
 
+const startSiteChange = `-- name: StartSiteChange :one
+UPDATE hosting_accounts
+SET status = 'provisioning', last_error = NULL, updated_at = now()
+WHERE id = $1 AND status IN ('active', 'suspended', 'error') AND desired_status <> 'deleted'
+RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state
+`
+
+// Marks the account busy for a change to its sites. Keeps desired_status
+// and refuses accounts that are being (or failed being) deleted. No row
+// returned = another change is running or the account is going away.
+func (q *Queries) StartSiteChange(ctx context.Context, id uuid.UUID) (HostingAccount, error) {
+	row := q.db.QueryRow(ctx, startSiteChange, id)
+	var i HostingAccount
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Name,
+		&i.LinuxUid,
+		&i.Status,
+		&i.DesiredStatus,
+		&i.LastError,
+		&i.PhpDefault,
+		&i.Limits,
+		&i.ContainerPort,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RuntimeState,
+	)
+	return i, err
+}
+
 const transitionHostingAccount = `-- name: TransitionHostingAccount :one
 UPDATE hosting_accounts
 SET status = $1, desired_status = $2, last_error = NULL, updated_at = now()

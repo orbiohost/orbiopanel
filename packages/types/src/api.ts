@@ -74,6 +74,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a site in a hosting account */
+        post: operations["createSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/suspend": {
         parameters: {
             query?: never;
@@ -306,6 +323,57 @@ export interface paths {
         put?: never;
         /** Finish passkey re-authentication */
         post: operations["passkeyReauthVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/domains/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a domain from its site */
+        delete: operations["deleteDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/domains/{id}/dns-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check that a domain's A/AAAA records point to this server */
+        post: operations["checkDomainDNS"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/domains/{id}/primary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a domain its site's primary domain */
+        post: operations["makeDomainPrimary"];
         delete?: never;
         options?: never;
         head?: never;
@@ -655,6 +723,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List sites the caller can see */
+        get: operations["listSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Choices for creating and changing sites */
+        get: operations["getSiteOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a site with its domains */
+        get: operations["getSite"];
+        put?: never;
+        post?: never;
+        /** Delete a site (its files stay in the account home) */
+        delete: operations["deleteSite"];
+        options?: never;
+        head?: never;
+        /** Change a site's PHP version or document root */
+        patch: operations["updateSite"];
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write the site's web server config again (retry after a failure) */
+        post: operations["applySite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a domain to a site */
+        post: operations["addDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/diagnostics": {
         parameters: {
             query?: never;
@@ -763,6 +918,12 @@ export interface components {
             items: components["schemas"]["ActivityItem"][] | null;
             next_cursor?: string;
         };
+        AddDomainInBody: {
+            /** @description Also add www.<name> */
+            add_www?: boolean;
+            /** @example shop.example.com */
+            name: string;
+        };
         BackupCodesOutBody: {
             /** @description Shown once. Each code works one time. */
             codes: string[] | null;
@@ -782,6 +943,22 @@ export interface components {
              */
             owner_email?: string;
         };
+        CreateInBody1: {
+            /** @description Also serve www.<domain> */
+            add_www?: boolean;
+            /** @description Document root relative to the account home; default sites/<domain>/public */
+            doc_root?: string;
+            /**
+             * @description Primary domain; internationalised names are accepted
+             * @example example.com
+             */
+            domain: string;
+            /**
+             * @description PHP version; empty string for a static site; omitted uses the account's default
+             * @example 8.4
+             */
+            php_version?: string;
+        };
         CsrfBody: {
             /** @description Send as X-CSRF-Token on every state-changing request. */
             csrf_token: string;
@@ -792,6 +969,30 @@ export interface components {
              * @example shop1
              */
             confirm: string;
+        };
+        DeleteInBody1: {
+            /**
+             * @description Must equal the site's primary domain
+             * @example example.com
+             */
+            confirm: string;
+        };
+        DomainBody: {
+            /** Format: date-time */
+            created_at: string;
+            /** @example münchen.de */
+            display_name: string;
+            /** @description Last DNS check; absent until the first one */
+            dns?: components["schemas"]["Result"];
+            /** Format: date-time */
+            dns_checked_at?: string;
+            id: string;
+            is_primary: boolean;
+            /**
+             * @description Stored name (punycode for internationalised names)
+             * @example xn--mnchen-3ya.de
+             */
+            name: string;
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -880,6 +1081,9 @@ export interface components {
         ListOutBody1: {
             items: components["schemas"]["AccountBody"][] | null;
         };
+        ListOutBody2: {
+            items: components["schemas"]["SiteBody"][] | null;
+        };
         LogLine: {
             /** Format: date-time */
             at: string;
@@ -951,6 +1155,12 @@ export interface components {
             /** Format: int64 */
             unread: number;
         };
+        OptionsOutBody: {
+            /** @description PHP versions sites can use on this server */
+            php_versions: string[] | null;
+            /** @description This server's public addresses, for DNS records; empty when not configured */
+            server_ips: string[] | null;
+        };
         PasskeyItem: {
             /** Format: date-time */
             created_at: string;
@@ -1013,6 +1223,18 @@ export interface components {
             new_password: string;
             token: string;
         };
+        Result: {
+            /** @description IPv4 addresses the name resolves to */
+            a: string[] | null;
+            /** @description IPv6 addresses the name resolves to */
+            aaaa: string[] | null;
+            /** @enum {string} */
+            error?: "timeout" | "lookup_failed";
+            /** @description This server's public addresses: what the records should point to */
+            expected: string[] | null;
+            /** @enum {string} */
+            status: "ok" | "mismatch" | "missing" | "unconfigured" | "error";
+        };
         RevokedOutBody: {
             /** Format: int64 */
             revoked: number;
@@ -1045,6 +1267,59 @@ export interface components {
             /** @description Base32 secret for manual entry. */
             secret: string;
         };
+        SiteAccount: {
+            id: string;
+            /** @description Stable error code from the account's last failed change */
+            last_error?: string;
+            name: string;
+            /** @enum {string} */
+            status: "provisioning" | "active" | "suspended" | "deleting" | "error";
+        };
+        SiteBody: {
+            account_id: string;
+            account_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * @description Document root, relative to the account home
+             * @example sites/example.com/public
+             */
+            doc_root: string;
+            /** Format: int32 */
+            domain_count: number;
+            id: string;
+            /**
+             * @description PHP version; empty for a static site
+             * @example 8.4
+             */
+            php_version: string;
+            /** @example example.com */
+            primary_domain: string;
+            /** @example example.com */
+            primary_domain_display: string;
+            /** @enum {string} */
+            status: "provisioning" | "active" | "deleting" | "error";
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SiteChangeBody: {
+            job: components["schemas"]["JobBody"];
+            site: components["schemas"]["SiteBody"];
+        };
+        SiteDetail: {
+            account: components["schemas"]["SiteAccount"];
+            domains: components["schemas"]["DomainBody"][] | null;
+            site: components["schemas"]["SiteBody"];
+        };
+        UpdateInBody: {
+            /** @description New document root relative to the account home */
+            doc_root?: string;
+            /**
+             * @description New PHP version; empty string makes the site static
+             * @example 8.4
+             */
+            php_version?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1057,11 +1332,15 @@ export type AccountChangeBody = components['schemas']['AccountChangeBody'];
 export type AccountOwner = components['schemas']['AccountOwner'];
 export type ActivityItem = components['schemas']['ActivityItem'];
 export type ActivityOutBody = components['schemas']['ActivityOutBody'];
+export type AddDomainInBody = components['schemas']['AddDomainInBody'];
 export type BackupCodesOutBody = components['schemas']['BackupCodesOutBody'];
 export type CodeInputBody = components['schemas']['CodeInputBody'];
 export type CreateInBody = components['schemas']['CreateInBody'];
+export type CreateInBody1 = components['schemas']['CreateInBody1'];
 export type CsrfBody = components['schemas']['CsrfBody'];
 export type DeleteInBody = components['schemas']['DeleteInBody'];
+export type DeleteInBody1 = components['schemas']['DeleteInBody1'];
+export type DomainBody = components['schemas']['DomainBody'];
 export type ErrorDetail = components['schemas']['ErrorDetail'];
 export type ErrorModel = components['schemas']['ErrorModel'];
 export type ForgotInputBody = components['schemas']['ForgotInputBody'];
@@ -1070,6 +1349,7 @@ export type InfoOutBody = components['schemas']['InfoOutBody'];
 export type JobBody = components['schemas']['JobBody'];
 export type ListOutBody = components['schemas']['ListOutBody'];
 export type ListOutBody1 = components['schemas']['ListOutBody1'];
+export type ListOutBody2 = components['schemas']['ListOutBody2'];
 export type LogLine = components['schemas']['LogLine'];
 export type LoginInputBody = components['schemas']['LoginInputBody'];
 export type LoginItem = components['schemas']['LoginItem'];
@@ -1080,6 +1360,7 @@ export type MeBodyMfaStruct = components['schemas']['MeBodyMFAStruct'];
 export type MfaOutBody = components['schemas']['MfaOutBody'];
 export type NotifItem = components['schemas']['NotifItem'];
 export type NotifsOutBody = components['schemas']['NotifsOutBody'];
+export type OptionsOutBody = components['schemas']['OptionsOutBody'];
 export type PasskeyItem = components['schemas']['PasskeyItem'];
 export type PasskeyOptionsOutBody = components['schemas']['PasskeyOptionsOutBody'];
 export type PasskeyVerifyInBody = components['schemas']['PasskeyVerifyInBody'];
@@ -1091,11 +1372,17 @@ export type ReauthInputBody = components['schemas']['ReauthInputBody'];
 export type RegisterInBody = components['schemas']['RegisterInBody'];
 export type RenameInBody = components['schemas']['RenameInBody'];
 export type ResetInputBody = components['schemas']['ResetInputBody'];
+export type Result = components['schemas']['Result'];
 export type RevokedOutBody = components['schemas']['RevokedOutBody'];
 export type SessionBody = components['schemas']['SessionBody'];
 export type SessionItem = components['schemas']['SessionItem'];
 export type SessionsOutBody = components['schemas']['SessionsOutBody'];
 export type SetupOutBody = components['schemas']['SetupOutBody'];
+export type SiteAccount = components['schemas']['SiteAccount'];
+export type SiteBody = components['schemas']['SiteBody'];
+export type SiteChangeBody = components['schemas']['SiteChangeBody'];
+export type SiteDetail = components['schemas']['SiteDetail'];
+export type UpdateInBody = components['schemas']['UpdateInBody'];
 export type $defs = Record<string, never>;
 export interface operations {
     listAccounts: {
@@ -1275,6 +1562,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody1"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
                 };
             };
             /** @description Error */
@@ -1708,6 +2030,99 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    checkDomainDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    makeDomainPrimary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainBody"];
+                };
             };
             /** @description Error */
             default: {
@@ -2408,6 +2823,234 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listSites: {
+        parameters: {
+            query?: {
+                /** @description Only sites in this hosting account */
+                account_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody2"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getSiteOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteInBody1"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    applySite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    addDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDomainInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
                 };
             };
             /** @description Error */

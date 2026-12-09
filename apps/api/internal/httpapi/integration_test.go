@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pquerna/otp/totp"
 	"github.com/redis/go-redis/v9"
@@ -35,10 +36,14 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/crypto"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 )
 
 const testPassword = "correct horse battery staple 42"
+
+// testJobsDB is the Redis database integration tests queue jobs in.
+const testJobsDB = 15
 
 type env struct {
 	t   *testing.T
@@ -85,10 +90,18 @@ func newEnv(t *testing.T) *env {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	q := sqlc.New(pool)
 	lim := ratelimit.New(rdb)
+	// Jobs go to Redis database 15, where no worker listens: a dev worker
+	// that happens to run must not act on test accounts.
+	jopt := *opt
+	jopt.DB = testJobsDB
+	jrdb := redis.NewClient(&jopt)
+	aclient := asynq.NewClientFromRedisClient(jrdb)
+	t.Cleanup(func() { _ = jrdb.FlushDB(context.Background()).Err(); _ = jrdb.Close() })
 	_, h, err := New(Deps{
 		Cfg: cfg, Pool: pool, Q: q, Redis: rdb,
 		Sessions: auth.NewSessionStore(q, rdb, cfg.SessionIdle, cfg.SessionAbsolute),
 		Hasher:   auth.NewHasher(2), Keys: keys, Limiter: lim, Audit: audit.New(pool, log), Log: log,
+		Jobs: jobs.NewClient(q, aclient),
 	})
 	if err != nil {
 		t.Fatal(err)

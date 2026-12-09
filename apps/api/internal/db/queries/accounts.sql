@@ -34,6 +34,15 @@ SET status = sqlc.arg(status), desired_status = sqlc.arg(desired_status), last_e
 WHERE id = sqlc.arg(id) AND status = ANY(sqlc.arg(from_statuses)::text[])
 RETURNING *;
 
+-- name: StartSiteChange :one
+-- Marks the account busy for a change to its sites. Keeps desired_status
+-- and refuses accounts that are being (or failed being) deleted. No row
+-- returned = another change is running or the account is going away.
+UPDATE hosting_accounts
+SET status = 'provisioning', last_error = NULL, updated_at = now()
+WHERE id = $1 AND status IN ('active', 'suspended', 'error') AND desired_status <> 'deleted'
+RETURNING *;
+
 -- name: DeleteHostingAccount :exec
 DELETE FROM hosting_accounts WHERE id = $1;
 

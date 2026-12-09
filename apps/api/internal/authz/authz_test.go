@@ -61,6 +61,23 @@ func TestPolicyMatrix(t *testing.T) {
 		{"admin reconcile", admin, SystemReconcile, system, true},
 		{"user reconcile", user, SystemReconcile, system, false},
 
+		{"owner creates site in own account", user, SiteCreate, userJob, true},
+		{"other user cannot create site", other, SiteCreate, userJob, false},
+		{"reseller creates site for child", reseller, SiteCreate, userJob, true},
+		{"reseller cannot create site for non-child", reseller, SiteCreate, orphanJob, false},
+		{"admin creates site anywhere", admin, SiteCreate, orphanJob, true},
+		{"site create needs an account", user, SiteCreate, system, false},
+		{"owner reads own site", user, SiteRead, userJob, true},
+		{"other user cannot read site", other, SiteRead, userJob, false},
+		{"owner updates own site", user, SiteUpdate, userJob, true},
+		{"other user cannot update site", other, SiteUpdate, userJob, false},
+		{"owner deletes own site", user, SiteDelete, userJob, true},
+		{"other user cannot delete site", other, SiteDelete, userJob, false},
+		{"reseller cannot delete non-child site", reseller, SiteDelete, orphanJob, false},
+		{"owner edits own domains", user, DomainWrite, userJob, true},
+		{"other user cannot edit domains", other, DomainWrite, userJob, false},
+		{"admin edits any domains", admin, DomainWrite, orphanJob, true},
+
 		{"user self read", user, SelfRead, system, true},
 		{"user self write", user, SelfWrite, system, true},
 	}

@@ -92,7 +92,7 @@ e2e: ## Playwright end-to-end tests (needs `make dev` running)
 	$(DEV_ENV) && pnpm --filter @orbiopanel/web test:e2e
 
 fuzz: ## Run each Go fuzz target for 30s
-	for t in FuzzClean:./apps/agent/internal/pathsafe FuzzParsers:./apps/agent/internal/commands FuzzValidateMeta:./apps/agent/internal/server \
+	for t in FuzzClean:./apps/agent/internal/pathsafe FuzzParsers:./apps/agent/internal/commands FuzzValidateMeta:./apps/agent/internal/server FuzzSiteInputs:./apps/api/internal/validate \
 	         FuzzEmail:./apps/api/internal/validate FuzzDomain:./apps/api/internal/validate FuzzRedact:./apps/api/internal/audit \
 	         FuzzCSRF:./apps/api/internal/auth FuzzBackupCode:./apps/api/internal/auth FuzzOpen:./apps/api/internal/crypto \
 	         FuzzAccountName:./apps/agent/internal/commands FuzzParsePasswd:./apps/agent/internal/commands \

@@ -225,7 +225,7 @@ func worker(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 
 	w := &jobs.Worker{
 		Pool: pool, Q: sqlc.New(pool), Redis: rdb, Agent: agent, Audit: audit.New(pool, log), Log: log,
-		PublicURL: cfg.Origin(),
+		PublicURL: cfg.Origin(), ServerIPs: cfg.ServerIPs,
 		Mail: &mail.SMTP{Addr: cfg.SMTPAddr, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword,
 			From: cfg.SMTPFrom, RequireTLS: cfg.SMTPRequireTLS},
 	}
