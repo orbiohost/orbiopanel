@@ -73,6 +73,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Linux-only tests (peer credentials, openat2 path safety) run here.
       - run: make test-go
+      - run: make test-agent-root
       - run: make test-web
       - name: Fuzz each parser for 30 s
         run: make fuzz

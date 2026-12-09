@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts the whole panel for development, in one terminal:
-#   agent (as YOU, not root: Phase 0 commands only read /proc),
+#   agent (as root through sudo, confined to /srv/orbiopanel-dev; set
+#   ORBIO_AGENT_USER_MODE=1 to run it as you for UI-only work),
 #   API, worker, Next.js dev server and the dev proxy on http://localhost:8080.
 # Ctrl+C stops everything. Needs `make dev-env dev-up migrate` first.
 # ORBIO_WEB_MODE=prod serves a production build of the web app instead of
@@ -19,10 +20,19 @@ go build -o bin/orbiopanel-agent ./apps/agent/cmd/orbiopanel-agent
 go build -o bin/devproxy ./apps/api/cmd/devproxy
 
 pids=()
+# Each service runs inside a subshell (for the log prefix), so killing the
+# subshell alone would leave the service running and holding its port.
+# Kill every descendant, deepest first. For the root agent, the kill on sudo
+# is what counts: sudo passes the signal on to the agent.
+killtree() {
+  local child
+  for child in $(pgrep -P "$1" || true); do killtree "$child"; done
+  kill "$1" 2>/dev/null || true
+}
 cleanup() {
   trap - INT TERM EXIT
   echo "Stopping..."
-  kill "${pids[@]}" 2>/dev/null || true
+  for p in "${pids[@]}"; do killtree "$p"; done
   wait 2>/dev/null || true
 }
 trap cleanup INT TERM EXIT
@@ -34,7 +44,20 @@ start() {
   pids+=($!)
 }
 
-start agent bin/orbiopanel-agent --socket "$ORBIO_AGENT_SOCKET" --api-user "$(id -un)" --socket-group "$(id -gn)"
+agent_args=(--socket "$ORBIO_AGENT_SOCKET" --api-user "$(id -un)" --socket-group "$(id -gn)")
+if [ "${ORBIO_AGENT_USER_MODE:-0}" = 1 ]; then
+  # UI-only work: the agent runs as you, and hosting-account commands refuse
+  # with "agent_not_root".
+  start agent bin/orbiopanel-agent "${agent_args[@]}"
+else
+  # Hosting accounts create real Linux users, so the dev agent runs as root,
+  # confined to /srv/orbiopanel-dev (PLAN.md P1-D15).
+  if ! sudo -n true 2>/dev/null; then
+    echo "The agent needs root for hosting accounts; sudo will ask for your password."
+    sudo -v
+  fi
+  start agent sudo bin/orbiopanel-agent "${agent_args[@]}" --accounts-root /srv/orbiopanel-dev/accounts
+fi
 sleep 0.5
 start api bin/orbiopanel-api serve
 start worker bin/orbiopanel-api worker

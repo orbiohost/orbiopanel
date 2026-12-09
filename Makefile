@@ -50,7 +50,7 @@ gen-check: gen ## Fail if generated files are out of date
 	git diff --exit-code -- apps/api/internal/db/sqlc packages/proto/gen apps/api/openapi.json packages/types/src
 
 ## --- checks ------------------------------------------------------------
-.PHONY: lint test test-go test-go-integration test-web e2e fuzz security check
+.PHONY: lint test test-go test-agent-root test-go-integration test-web e2e fuzz security check
 lint: ## Lint Go, proto and TypeScript
 	golangci-lint run ./apps/api/... ./apps/agent/... ./packages/proto/...
 	cd packages/proto && buf lint
@@ -62,6 +62,11 @@ lint: ## Lint Go, proto and TypeScript
 
 test-go: ## Go unit tests (with the race detector)
 	go test -race ./apps/api/... ./apps/agent/... ./packages/proto/...
+
+test-agent-root: ## Agent tests that need root (real users, ownership, symlink checks)
+	@# Root gets its own build cache, so it never leaves root-owned files in yours.
+	sudo env "PATH=$$PATH" GOCACHE=/tmp/orbiopanel-root-gocache GOMODCACHE="$$(go env GOMODCACHE)" \
+	  go test -count=1 -run Linux ./apps/agent/internal/commands/
 
 test-go-integration: ## Go integration tests against the dev Postgres and Redis
 	$(DEV_ENV) && ORBIO_INTEGRATION=1 go test -race -count=1 -tags integration ./apps/api/...
@@ -77,7 +82,7 @@ e2e: ## Playwright end-to-end tests (needs `make dev` running)
 fuzz: ## Run each Go fuzz target for 30s
 	for t in FuzzClean:./apps/agent/internal/pathsafe FuzzParsers:./apps/agent/internal/commands FuzzValidateMeta:./apps/agent/internal/server \
 	         FuzzEmail:./apps/api/internal/validate FuzzDomain:./apps/api/internal/validate FuzzRedact:./apps/api/internal/audit \
-	         FuzzCSRF:./apps/api/internal/auth FuzzBackupCode:./apps/api/internal/auth FuzzOpen:./apps/api/internal/crypto; do \
+	         FuzzCSRF:./apps/api/internal/auth FuzzBackupCode:./apps/api/internal/auth FuzzOpen:./apps/api/internal/crypto \n	         FuzzAccountName:./apps/agent/internal/commands FuzzParsePasswd:./apps/agent/internal/commands; do \
 	  go test -run '^$$' -fuzz "^$${t%%:*}$$" -fuzztime 30s "$${t#*:}"; \
 	done
 
