@@ -36,6 +36,9 @@ var (
 	UploadsPerUser = Rule{"upload_user", 600, time.Minute}
 	// ArchivesPerUser bounds zipping and unzipping, which can take minutes.
 	ArchivesPerUser = Rule{"archive_user", 10, time.Minute}
+	// DatabasesPerUser bounds database changes (create, drop, grants,
+	// password resets); each one runs statements as MariaDB's root.
+	DatabasesPerUser = Rule{"db_user", 60, time.Minute}
 )
 
 // Limiter checks rules against Redis.

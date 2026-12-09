@@ -40,6 +40,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/databases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's databases, with current sizes */
+        get: operations["listDatabases"];
+        put?: never;
+        /** Create a database in a hosting account */
+        post: operations["createDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/db-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's database users */
+        get: operations["listDbUsers"];
+        put?: never;
+        /** Create a database user; the password is shown once */
+        post: operations["createDbUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/files": {
         parameters: {
             query?: never;
@@ -547,6 +583,74 @@ export interface paths {
         put?: never;
         /** Finish passkey re-authentication */
         post: operations["passkeyReauthVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Drop a database and everything in it */
+        delete: operations["deleteDatabase"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{id}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set which database users may use a database */
+        put: operations["setDatabaseGrants"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/db-users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Drop a database user */
+        delete: operations["deleteDbUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/db-users/{id}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a database user a new random password, shown once */
+        post: operations["resetDbUserPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1253,6 +1357,56 @@ export interface components {
             /** @description Send as X-CSRF-Token on every state-changing request. */
             csrf_token: string;
         };
+        DatabaseBody: {
+            account_id: string;
+            /** Format: date-time */
+            created_at: string;
+            grants: components["schemas"]["DbGrantBody"][] | null;
+            id: string;
+            /**
+             * @description Full name, as used to connect
+             * @example shop_wp
+             */
+            name: string;
+            /**
+             * Format: int64
+             * @description Data and indexes, as last measured
+             */
+            size_bytes: number;
+            /** Format: date-time */
+            size_checked_at?: string;
+        };
+        DbGrantBody: {
+            /** @enum {string} */
+            access: "all" | "read_only";
+            user_id: string;
+            /** @example shop_app */
+            user_name: string;
+        };
+        DbPasswordOutBody: {
+            /** @description Shown once; the panel does not keep it */
+            password: string;
+            user: components["schemas"]["DbUserBody"];
+        };
+        DbUserBody: {
+            account_id: string;
+            /** Format: date-time */
+            created_at: string;
+            grants: components["schemas"]["DbUserGrantBody"][] | null;
+            id: string;
+            /**
+             * @description Full name, as used to connect
+             * @example shop_app
+             */
+            name: string;
+        };
+        DbUserGrantBody: {
+            /** @enum {string} */
+            access: "all" | "read_only";
+            database_id: string;
+            /** @example shop_wp */
+            database_name: string;
+        };
         DeleteInBody: {
             /**
              * @description Must equal the account name
@@ -1383,6 +1537,10 @@ export interface components {
         ForgotInputBody: {
             email: string;
         };
+        GrantsInBody: {
+            /** @description Every user that should have access; users left out get none */
+            grants: components["schemas"]["Item"][] | null;
+        };
         HealthOutBody: {
             status: string;
         };
@@ -1405,6 +1563,11 @@ export interface components {
             /** Format: int64 */
             uptime_seconds: number;
         };
+        Item: {
+            /** @enum {string} */
+            access: "all" | "read_only";
+            user_id: string;
+        };
         JobBody: {
             /** Format: date-time */
             created_at: string;
@@ -1419,6 +1582,14 @@ export interface components {
             started_at?: string;
             /** @enum {string} */
             status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        };
+        ListDBOutBody: {
+            items: components["schemas"]["DatabaseBody"][] | null;
+            /**
+             * Format: int64
+             * @description How many databases this account may have
+             */
+            limit: number;
         };
         ListOutBody: {
             items: components["schemas"]["PasskeyItem"][] | null;
@@ -1439,6 +1610,9 @@ export interface components {
             path: string;
             /** @description The folder holds more than 10,000 entries; only the first are listed */
             truncated: boolean;
+        };
+        ListUsersOutBody: {
+            items: components["schemas"]["DbUserBody"][] | null;
         };
         LogLine: {
             /** Format: date-time */
@@ -1499,6 +1673,13 @@ export interface components {
             from: string;
             /** @description New path; nothing is ever replaced */
             to: string;
+        };
+        NameInBody: {
+            /**
+             * @description Lower-case letters, digits and _; the account name and _ are put in front
+             * @example wp
+             */
+            name: string;
         };
         NotifItem: {
             body: string;
@@ -1777,6 +1958,11 @@ export type ContentOutBody = components['schemas']['ContentOutBody'];
 export type CreateInBody = components['schemas']['CreateInBody'];
 export type CreateInBody1 = components['schemas']['CreateInBody1'];
 export type CsrfBody = components['schemas']['CsrfBody'];
+export type DatabaseBody = components['schemas']['DatabaseBody'];
+export type DbGrantBody = components['schemas']['DbGrantBody'];
+export type DbPasswordOutBody = components['schemas']['DbPasswordOutBody'];
+export type DbUserBody = components['schemas']['DbUserBody'];
+export type DbUserGrantBody = components['schemas']['DbUserGrantBody'];
 export type DeleteInBody = components['schemas']['DeleteInBody'];
 export type DeleteInBody1 = components['schemas']['DeleteInBody1'];
 export type DomainBody = components['schemas']['DomainBody'];
@@ -1790,13 +1976,17 @@ export type ExtractOutBody = components['schemas']['ExtractOutBody'];
 export type FileEntryBody = components['schemas']['FileEntryBody'];
 export type FileEntryOutBody = components['schemas']['FileEntryOutBody'];
 export type ForgotInputBody = components['schemas']['ForgotInputBody'];
+export type GrantsInBody = components['schemas']['GrantsInBody'];
 export type HealthOutBody = components['schemas']['HealthOutBody'];
 export type InfoOutBody = components['schemas']['InfoOutBody'];
+export type Item = components['schemas']['Item'];
 export type JobBody = components['schemas']['JobBody'];
+export type ListDbOutBody = components['schemas']['ListDBOutBody'];
 export type ListOutBody = components['schemas']['ListOutBody'];
 export type ListOutBody1 = components['schemas']['ListOutBody1'];
 export type ListOutBody2 = components['schemas']['ListOutBody2'];
 export type ListOutBody3 = components['schemas']['ListOutBody3'];
+export type ListUsersOutBody = components['schemas']['ListUsersOutBody'];
 export type LogLine = components['schemas']['LogLine'];
 export type LoginInputBody = components['schemas']['LoginInputBody'];
 export type LoginItem = components['schemas']['LoginItem'];
@@ -1806,6 +1996,7 @@ export type MeBody = components['schemas']['MeBody'];
 export type MeBodyMfaStruct = components['schemas']['MeBodyMFAStruct'];
 export type MfaOutBody = components['schemas']['MfaOutBody'];
 export type MoveInBody = components['schemas']['MoveInBody'];
+export type NameInBody = components['schemas']['NameInBody'];
 export type NotifItem = components['schemas']['NotifItem'];
 export type NotifsOutBody = components['schemas']['NotifsOutBody'];
 export type OptionsOutBody = components['schemas']['OptionsOutBody'];
@@ -1960,6 +2151,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listDatabases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListDBOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameInBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listDbUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListUsersOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createDbUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameInBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbPasswordOutBody"];
                 };
             };
             /** @description Error */
@@ -3028,6 +3351,130 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setDatabaseGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantsInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteDbUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    resetDbUserPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbPasswordOutBody"];
+                };
             };
             /** @description Error */
             default: {

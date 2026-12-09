@@ -72,6 +72,9 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		if rr.GetRemoved() {
 			rec.Log(ctx, "info", "✓ Container, network and server config removed")
 		}
+		if err := w.purgeDatabases(ctx, rec, a); err != nil {
+			return a, false, err
+		}
 		rec.Log(ctx, "info", "Removing Linux user %s and its home directory", "h_"+a.Name)
 		r, err := w.Agent.DeleteAccount(ctx, ag)
 		if err != nil {
@@ -250,6 +253,28 @@ func (w *Worker) reconcile(ctx context.Context, t *asynq.Task) error {
 		result = audit.Error
 	}
 	_ = w.Audit.Write(ctx, audit.Entry{Action: "system.reconcile.finish", TargetType: "job", TargetID: job.ID.String(), Result: result})
+	return nil
+}
+
+// purgeDatabases drops every database and database user of an account
+// being deleted. It runs after the container is gone, so nothing is
+// connected. Without MariaDB configured it only passes when the panel knows
+// of no databases or users for the account; otherwise the job fails and can
+// be retried, rather than leave data behind.
+func (w *Worker) purgeDatabases(ctx context.Context, rec *Recorder, a sqlc.HostingAccount) error {
+	rec.Log(ctx, "info", "Removing the account's databases and database users")
+	res, err := w.Agent.PurgeDatabases(ctx, agentAccount(a))
+	if err != nil {
+		if agentclient.ErrorCode(err) == "databases_unavailable" {
+			n, cerr := w.Q.CountCustomerDatabaseObjects(ctx, a.ID)
+			if cerr == nil && n == 0 {
+				rec.Log(ctx, "info", "✓ No databases (MariaDB is not configured)")
+				return nil
+			}
+		}
+		return agentFailure(err)
+	}
+	rec.Log(ctx, "info", "✓ Dropped %d database(s) and %d database user(s)", res.GetDatabasesDropped(), res.GetUsersDropped())
 	return nil
 }
 

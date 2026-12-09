@@ -50,6 +50,28 @@ type Certificate struct {
 	UpdatedAt   time.Time
 }
 
+type CustomerDatabase struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	Name          string
+	SizeBytes     int64
+	SizeCheckedAt *time.Time
+	CreatedAt     time.Time
+}
+
+type CustomerDbGrant struct {
+	DbID       uuid.UUID
+	DbUserID   uuid.UUID
+	Privileges string
+}
+
+type CustomerDbUser struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	Name      string
+	CreatedAt time.Time
+}
+
 type Domain struct {
 	ID                uuid.UUID
 	SiteID            uuid.UUID

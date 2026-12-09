@@ -47,6 +47,9 @@ const (
 	// The file manager works inside the account's home, as its Linux user.
 	FilesRead  Action = "files.read"
 	FilesWrite Action = "files.write"
+	// Databases and database users in MariaDB, named <account>_<name>.
+	DbRead  Action = "db.read"
+	DbWrite Action = "db.write" // create, drop, grants, password resets
 )
 
 // Resource identifies what an action targets. OwnerID is nil for
@@ -95,6 +98,8 @@ var policy = map[Action]rule{
 	DomainWrite: {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	FilesRead:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	FilesWrite:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DbRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DbWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 }
 
 // Can reports whether p may perform action on res. Unknown actions, missing

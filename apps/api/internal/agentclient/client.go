@@ -146,6 +146,9 @@ var knownCodes = map[string]bool{
 	"upload_too_large": true, "upload_incomplete": true, "trash_not_found": true,
 	"too_many_entries": true, "invalid_mode": true, "archive_invalid": true,
 	"archive_too_large": true, "archive_unsafe": true, "archive_mixed_folders": true,
+	// Databases.
+	"databases_unavailable": true, "invalid_db_name": true, "invalid_db_access": true,
+	"db_exists": true, "db_not_found": true, "db_user_exists": true, "db_user_not_found": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"
