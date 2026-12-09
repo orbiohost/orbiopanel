@@ -73,6 +73,11 @@ linters:
         linters: [forbidigo]
       - path: _test\.go$
         linters: [forbidigo, noctx]
+      # Tests build fixture trees with ordinary permissions, read back the
+      # files they wrote and embed fake passwd lines: not production paths.
+      - path: _test\.go$
+        linters: [gosec]
+        text: "G101|G301|G302|G304|G306|G703"
     paths:
       - packages/proto/gen
       - apps/api/internal/db/sqlc

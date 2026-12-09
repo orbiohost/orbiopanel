@@ -103,7 +103,7 @@ func Run(ctx context.Context, bin Binary, args []string, opt Options) (Result, e
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, string(bin), args...) // the only process start in the code base
+	cmd := exec.CommandContext(ctx, string(bin), args...) //nolint:gosec // G204: bin is allow-listed and args is an array; the only process start in the code base
 	cmd.Env = env
 	cmd.Dir = "/"
 	cmd.Stdin = nil

@@ -30,7 +30,7 @@ func NewDocker(host string) (*Docker, error) {
 	if host == "" {
 		host = DefaultDockerHost
 	}
-	c, err := client.New(client.WithHost(host), client.WithAPIVersionNegotiation(), client.WithUserAgent("orbiopanel-agent"))
+	c, err := client.New(client.WithHost(host), client.WithUserAgent("orbiopanel-agent"))
 	if err != nil {
 		return nil, err
 	}

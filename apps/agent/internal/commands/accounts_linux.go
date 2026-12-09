@@ -32,7 +32,7 @@ func (linuxHost) run(ctx context.Context, bin execsafe.Binary, args []string) er
 // root would let a user swap an account's directory for a symlink.
 func openRoot(root string, create bool) (int, error) {
 	if create {
-		if err := os.MkdirAll(root, 0o711); err != nil {
+		if err := os.MkdirAll(root, 0o711); err != nil { //nolint:gosec // G301: traverse-only, so account users can reach their own home
 			return -1, err
 		}
 	}
@@ -42,11 +42,11 @@ func openRoot(root string, create bool) (int, error) {
 	}
 	var st unix.Stat_t
 	if err := unix.Fstat(fd, &st); err != nil {
-		unix.Close(fd)
+		_ = unix.Close(fd)
 		return -1, err
 	}
 	if st.Uid != 0 || st.Mode&0o022 != 0 {
-		unix.Close(fd)
+		_ = unix.Close(fd)
 		return -1, errRootUnsafe
 	}
 	return fd, nil
@@ -123,11 +123,11 @@ func ensureDirAt(parent int, name string, gid uint32) (int, error) {
 		return -1, err
 	}
 	if err := unix.Fchown(fd, 0, int(gid)); err != nil {
-		unix.Close(fd)
+		_ = unix.Close(fd)
 		return -1, err
 	}
 	if err := unix.Fchmod(fd, 0o750); err != nil {
-		unix.Close(fd)
+		_ = unix.Close(fd)
 		return -1, err
 	}
 	return fd, nil
@@ -195,7 +195,7 @@ func (linuxHost) writeRuntime(root, name string, gid uint32, files map[string][]
 	fds := map[string]int{"": top}
 	defer func() {
 		for _, fd := range fds {
-			unix.Close(fd)
+			_ = unix.Close(fd)
 		}
 	}()
 	for _, d := range runtimeDirs {

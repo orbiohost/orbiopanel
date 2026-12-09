@@ -188,11 +188,12 @@ func (s *Server) registerAccounts() {
 		}
 		a, err := s.Q.CreateHostingAccount(ctx, sqlc.CreateHostingAccountParams{OwnerID: ownerID, Name: in.Body.Name})
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		switch {
+		case errors.As(err, &pgErr) && pgErr.Code == "23505":
 			return nil, apiErr(http.StatusConflict, "account_name_taken")
-		} else if errors.As(err, &pgErr) && pgErr.Code == "2200H" { // sequence exhausted
+		case errors.As(err, &pgErr) && pgErr.Code == "2200H": // sequence exhausted
 			return nil, apiErr(http.StatusConflict, "account_limit_reached")
-		} else if err != nil {
+		case err != nil:
 			return nil, errInternal()
 		}
 		job, err := s.Jobs.EnqueueAccountApply(ctx, p.UserID, a.ID)
