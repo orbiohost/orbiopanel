@@ -1,0 +1,92 @@
+// Package authz is the single place that decides who may do what.
+// Handlers call Can; nothing else compares roles.
+package authz
+
+import (
+	"github.com/google/uuid"
+
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/reqctx"
+)
+
+// Roles.
+const (
+	RoleAdmin    = "admin"
+	RoleReseller = "reseller"
+	RoleUser     = "user"
+)
+
+// Action names an operation.
+type Action string
+
+// Phase 0 actions.
+const (
+	SelfRead          Action = "self.read"
+	SelfWrite         Action = "self.write"
+	SystemInfo        Action = "system.info"
+	SystemDiagnostics Action = "system.diagnostics"
+	JobRead           Action = "job.read"
+)
+
+// Resource identifies what an action targets. OwnerID is nil for
+// system-wide resources.
+type Resource struct {
+	OwnerID *uuid.UUID
+	// OwnerParentID is the owner's reseller (users.parent_id), when known.
+	OwnerParentID *uuid.UUID
+}
+
+type rule struct {
+	roles      map[string]bool // roles allowed regardless of ownership
+	ownerMay   bool            // the resource owner may act
+	resellerOn bool            // the owner's reseller may act
+}
+
+func roles(r ...string) map[string]bool {
+	m := map[string]bool{}
+	for _, x := range r {
+		m[x] = true
+	}
+	return m
+}
+
+var policy = map[Action]rule{
+	SelfRead:          {roles: roles(RoleAdmin, RoleReseller, RoleUser)},
+	SelfWrite:         {roles: roles(RoleAdmin, RoleReseller, RoleUser)},
+	SystemInfo:        {roles: roles(RoleAdmin)},
+	SystemDiagnostics: {roles: roles(RoleAdmin)},
+	JobRead:           {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+}
+
+// Can reports whether p may perform action on res. Unknown actions, missing
+// principals and non-active sessions are always denied.
+func Can(p *reqctx.Principal, action Action, res Resource) bool {
+	if p == nil || p.State != reqctx.StateActive {
+		return false
+	}
+	r, ok := policy[action]
+	if !ok {
+		return false
+	}
+	if r.roles[p.Role] {
+		return true
+	}
+	if res.OwnerID == nil {
+		return false
+	}
+	if r.ownerMay && *res.OwnerID == p.UserID {
+		return true
+	}
+	if r.resellerOn && p.Role == RoleReseller && res.OwnerParentID != nil && *res.OwnerParentID == p.UserID {
+		return true
+	}
+	return false
+}
+
+// Actions returns every defined action (used by tests to prove full coverage).
+func Actions() []Action {
+	out := make([]Action, 0, len(policy))
+	for a := range policy {
+		out = append(out, a)
+	}
+	return out
+}

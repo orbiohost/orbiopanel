@@ -1,0 +1,63 @@
+// Package ratelimit implements fixed-window counters in Redis.
+package ratelimit
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+)
+
+// Rule is a limit of N events per Window.
+type Rule struct {
+	Name   string
+	Limit  int64
+	Window time.Duration
+}
+
+// Common rules. Keys are hashed so emails/IPs are never stored in clear in Redis.
+var (
+	LoginPerIP      = Rule{"login_ip", 20, time.Minute}
+	LoginPerAccount = Rule{"login_acct", 5, time.Minute}
+	MFAPerSession   = Rule{"mfa_sess", 5, 10 * time.Minute}
+	ResetPerEmail   = Rule{"reset_email", 3, time.Hour}
+	ResetPerIP      = Rule{"reset_ip", 10, time.Hour}
+	PasskeyPerIP    = Rule{"passkey_ip", 30, time.Minute}
+	ReauthPerSess   = Rule{"reauth_sess", 5, 5 * time.Minute}
+	ExpensivePerUsr = Rule{"expensive_user", 10, time.Minute}
+)
+
+// Limiter checks rules against Redis.
+type Limiter struct{ rdb redis.UniversalClient }
+
+// New returns a Limiter.
+func New(rdb redis.UniversalClient) *Limiter { return &Limiter{rdb: rdb} }
+
+// INCR, and set the expiry only when the key is new, atomically.
+var script = redis.NewScript(`
+local n = redis.call("INCR", KEYS[1])
+if n == 1 then redis.call("PEXPIRE", KEYS[1], ARGV[1]) end
+return {n, redis.call("PTTL", KEYS[1])}
+`)
+
+func keyFor(r Rule, subject string) string {
+	h := sha256.Sum256([]byte(subject))
+	return "rl:" + r.Name + ":" + hex.EncodeToString(h[:16])
+}
+
+// Allow records one event and reports whether it is within the limit,
+// plus how long until the window resets.
+func (l *Limiter) Allow(ctx context.Context, r Rule, subject string) (bool, time.Duration, error) {
+	res, err := script.Run(ctx, l.rdb, []string{keyFor(r, subject)}, r.Window.Milliseconds()).Int64Slice()
+	if err != nil {
+		return false, 0, err
+	}
+	return res[0] <= r.Limit, time.Duration(res[1]) * time.Millisecond, nil
+}
+
+// Reset clears a counter (e.g. per-account login counter after success).
+func (l *Limiter) Reset(ctx context.Context, r Rule, subject string) error {
+	return l.rdb.Del(ctx, keyFor(r, subject)).Err()
+}
