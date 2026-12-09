@@ -144,6 +144,7 @@
     "runtime_unavailable": "Web server containers are turned off on this server (the agent has no site image configured).",
     "runtime_image_missing": "The site image isn't on this server. Build or pull it, then retry.",
     "port_in_use": "Another program on the server is using this account's web server port.",
+    "network_pool_exhausted": "The server has no network addresses left for another account. An administrator needs to give Docker a larger address pool (see the deployment guide).",
     "invalid_runtime_request": "The server agent rejected the web server settings for this account.",
     "agent_error": "The server agent reported an error. Check its log.",
     "invalid_domain": "That isn't a valid domain name.",

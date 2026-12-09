@@ -61,6 +61,7 @@ var (
 	errRuntimeUnavailable = status.Error(codes.FailedPrecondition, "runtime_unavailable")
 	errInvalidRuntime     = status.Error(codes.InvalidArgument, "invalid_runtime_request")
 	errPortInUse          = status.Error(codes.FailedPrecondition, "port_in_use")
+	errNetworkPoolFull    = status.Error(codes.ResourceExhausted, "network_pool_exhausted")
 )
 
 // dockerOps is everything the runtime commands ask of Docker. The real

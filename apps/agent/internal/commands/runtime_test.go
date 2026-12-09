@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -441,4 +442,14 @@ func FuzzRuntimeInputs(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestDockerErrorsClassified(t *testing.T) {
+	pool := errors.New("Error response from daemon: all predefined address pools have been fully subnetted: could not find an available, non-overlapping IPv4 address pool among the defaults to assign to the network")
+	if !isPoolExhausted(pool) || isPoolExhausted(errors.New("network not found")) {
+		t.Fatal("isPoolExhausted")
+	}
+	if !isPortConflict(errors.New("Bind for 127.0.0.1:30010 failed: port is already allocated")) || isPortConflict(pool) {
+		t.Fatal("isPortConflict")
+	}
 }

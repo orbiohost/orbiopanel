@@ -55,7 +55,7 @@ Caddy gets and renews the automatic HTTPS certificates itself.
 - **apps/api**: Go. HTTP API (chi + Huma, OpenAPI 3.1 generated from code), background worker (Asynq), migrations (goose), queries (sqlc).
 - **apps/agent**: Go. The only process with root. It accepts typed, allow-listed gRPC commands from the API's Unix user only.
 - **packages/ui**: design tokens and components. **packages/types**: TypeScript types generated from the API's OpenAPI document. **packages/proto**: the agent contract. **packages/config**: shared TypeScript, ESLint and Prettier settings.
-- **deploy/**: development services (Docker Compose), hardened systemd units (with a drop-in that points Caddy at the agent's config) and helper scripts.
+- **deploy/**: development services (Docker Compose), hardened systemd units (with a drop-in that points Caddy at the agent's config), the Docker address-pool setting every server needs ([deploy/docker](deploy/docker/README.md)) and helper scripts.
 
 ## Development setup
 

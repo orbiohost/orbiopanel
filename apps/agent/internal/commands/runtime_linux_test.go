@@ -130,6 +130,7 @@ func TestLinuxRuntimeServesSites(t *testing.T) {
 	put("sites/php/public/index.php", `<?php echo "uid=", posix_getuid(), " php=", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;`)
 	put("sites/static/index.html", "static ok")
 	put("sites/static/secret.php", "<?php // SOURCE-MUST-NOT-LEAK")
+	put("sites/php/public/ip.php", `<?php echo $_SERVER["REMOTE_ADDR"];`)
 	if err := os.Chown(home, 59977, 59977); err != nil {
 		t.Fatal(err)
 	}
@@ -166,6 +167,20 @@ func TestLinuxRuntimeServesSites(t *testing.T) {
 	}
 	if code != http.StatusOK || body != "uid=59977 php=8.5" {
 		t.Fatalf("php site: %d %q %v", code, body, err)
+	}
+	// The client address PHP sees comes from X-Forwarded-For, which Caddy
+	// sets (P1-C23).
+	ipReq, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/ip.php", port), nil)
+	ipReq.Host = "php.zrtest.test"
+	ipReq.Header.Set("X-Forwarded-For", "203.0.113.9")
+	if resp, err := http.DefaultClient.Do(ipReq); err != nil {
+		t.Fatal(err)
+	} else {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+		_ = resp.Body.Close()
+		if string(b) != "203.0.113.9" {
+			t.Fatalf("client address seen by PHP = %q, want the forwarded one", b)
+		}
 	}
 	if code, body, _ = get("static.zrtest.test", "/"); code != http.StatusOK || body != "static ok" {
 		t.Fatalf("static site: %d %q", code, body)

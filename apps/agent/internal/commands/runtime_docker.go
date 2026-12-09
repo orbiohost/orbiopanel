@@ -164,7 +164,16 @@ func (d *Docker) ensureNetwork(ctx context.Context, name string, labels map[stri
 	if cerrdefs.IsConflict(err) {
 		return nil // created concurrently
 	}
+	if err != nil && isPoolExhausted(err) {
+		return errNetworkPoolFull
+	}
 	return err
+}
+
+// isPoolExhausted reports Docker's error when its address pools have no
+// subnet left for another network (each account has its own).
+func isPoolExhausted(err error) bool {
+	return strings.Contains(err.Error(), "non-overlapping IPv4 address pool")
 }
 
 func (d *Docker) removeNetwork(ctx context.Context, name string) (bool, error) {
