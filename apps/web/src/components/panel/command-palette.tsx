@@ -17,6 +17,7 @@ import {
   Monitor,
   Moon,
   MonitorSmartphone,
+  Server,
   Stethoscope,
   Sun,
   UserRound,
@@ -89,6 +90,12 @@ export function CommandPalette({
     { href: "/settings/activity", label: t("activity"), icon: Activity, kw: ["audit", "log"] },
     ...(me.role === "admin"
       ? [
+          {
+            href: "/settings/hosting-accounts",
+            label: t("hosting_accounts"),
+            icon: Server,
+            kw: ["hosting", "linux user", "customer"],
+          },
           {
             href: "/settings/diagnostics",
             label: t("diagnostics"),

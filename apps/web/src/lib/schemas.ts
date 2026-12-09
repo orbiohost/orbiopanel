@@ -70,3 +70,15 @@ export function passwordStrength(pw: string): 0 | 1 | 2 | 3 | 4 {
   if (classes >= 3 || n >= 16) return 3
   return 2
 }
+
+/** Same rule as the API and the agent: ^[a-z][a-z0-9]{2,15}$. */
+export const ACCOUNT_NAME_RE = /^[a-z][a-z0-9]{2,15}$/
+
+export const accountCreateSchema = z.object({
+  name: z.string().trim().regex(ACCOUNT_NAME_RE, "account_name"),
+  owner_email: z
+    .string()
+    .trim()
+    .max(254, "email")
+    .refine((v) => v === "" || z.email().safeParse(v).success, "email"),
+})

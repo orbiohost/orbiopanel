@@ -1,7 +1,7 @@
 "use client"
 
 import { cn } from "@orbiopanel/ui/lib/utils"
-import { Activity, History, KeyRound, MonitorSmartphone, Stethoscope, UserRound } from "lucide-react"
+import { Activity, History, KeyRound, MonitorSmartphone, Server, Stethoscope, UserRound } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -14,6 +14,7 @@ const items = [
   { href: "/settings/sessions", key: "sessions", icon: MonitorSmartphone },
   { href: "/settings/login-history", key: "login_history", icon: History },
   { href: "/settings/activity", key: "activity", icon: Activity },
+  { href: "/settings/hosting-accounts", key: "hosting_accounts", icon: Server, admin: true },
   { href: "/settings/diagnostics", key: "diagnostics", icon: Stethoscope, admin: true },
 ] as const
 

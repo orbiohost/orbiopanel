@@ -15,6 +15,7 @@ export type SessionItem = components["schemas"]["SessionItem"]
 export type LoginItem = components["schemas"]["LoginItem"]
 export type ActivityItem = components["schemas"]["ActivityItem"]
 export type PasskeyItem = components["schemas"]["PasskeyItem"]
+export type HostingAccount = components["schemas"]["AccountBody"]
 
 export const keys = {
   me: ["me"] as const,
@@ -24,6 +25,7 @@ export const keys = {
   logins: ["me", "login-history"] as const,
   activity: ["me", "activity"] as const,
   systemInfo: ["system", "info"] as const,
+  accounts: ["accounts"] as const,
   job: (id: string) => ["jobs", id] as const,
 }
 

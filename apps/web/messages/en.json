@@ -75,7 +75,8 @@
     "backup_code": "Backup codes look like K7QD-M2XP.",
     "name_max": "Use at most 100 characters.",
     "label_max": "Use at most 64 characters.",
-    "invalid": "Check this field."
+    "invalid": "Check this field.",
+    "account_name": "Use 3–16 lowercase letters and digits, starting with a letter."
   },
   "password_strength": {
     "empty": "",
@@ -125,7 +126,18 @@
     "internal_error": "Something went wrong on the server. It has been logged.",
     "invalid_cursor": "The list changed. Reload the page.",
     "validation_failed": "Some fields need attention.",
-    "request_failed": "The request failed. Please try again."
+    "request_failed": "The request failed. Please try again.",
+    "account_busy": "Another change to this account is still running. Wait for it to finish.",
+    "account_name_taken": "That account name is already in use.",
+    "account_limit_reached": "No more account IDs are available on this server.",
+    "owner_not_found": "No panel user has that email address.",
+    "confirm_mismatch": "The name you typed doesn't match.",
+    "agent_not_root": "The server agent isn't running as root, so it can't manage hosting accounts.",
+    "account_conflict": "A Linux user with this name or ID already exists and doesn't belong to this account.",
+    "account_missing": "The account's Linux user is missing on the server. Retry to recreate it.",
+    "invalid_account": "The server agent rejected the account name or ID.",
+    "accounts_root_unsafe": "The accounts folder on the server has unsafe permissions.",
+    "agent_error": "The server agent reported an error. Check its log."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -202,7 +214,8 @@
     "theme_light": "Switch to light theme",
     "theme_dark": "Switch to dark theme",
     "theme_system": "Use system theme",
-    "sign_out": "Sign out"
+    "sign_out": "Sign out",
+    "hosting_accounts": "Hosting accounts"
   },
   "topbar": {
     "toggle_sidebar": "Toggle sidebar",
@@ -230,7 +243,7 @@
   },
   "reauth": {
     "title": "Confirm it's you",
-    "description": "This change affects how you sign in, so we need to check it's really you.",
+    "description": "This is a sensitive change, so we need to check it's really you.",
     "method_password": "Password",
     "method_totp": "App code",
     "method_passkey": "Passkey",
@@ -347,7 +360,16 @@
     "system_diagnostics": "Ran diagnostics",
     "system_diagnostics_start": "Started diagnostics",
     "system_diagnostics_finish": "Diagnostics finished",
-    "job_read": "Viewed a job"
+    "job_read": "Viewed a job",
+    "account_create": "Created a hosting account",
+    "account_suspend": "Suspended a hosting account",
+    "account_resume": "Resumed a hosting account",
+    "account_retry": "Retried a hosting account change",
+    "account_delete": "Started deleting a hosting account",
+    "account_apply": "Applied a hosting account change",
+    "account_delete_finish": "Deleted a hosting account",
+    "system_reconcile_start": "Started an account check",
+    "system_reconcile_finish": "Account check finished"
   },
   "settings": {
     "title": "Settings",
@@ -357,7 +379,8 @@
     "sessions": "Sessions",
     "login_history": "Login history",
     "activity": "Activity",
-    "diagnostics": "Diagnostics"
+    "diagnostics": "Diagnostics",
+    "hosting_accounts": "Hosting accounts"
   },
   "account": {
     "title": "Profile",
@@ -505,5 +528,45 @@
     "passed": "All checks passed.",
     "failed": "Some checks failed. See the log.",
     "admins_only": "Only administrators can run diagnostics."
+  },
+  "accounts": {
+    "title": "Hosting accounts",
+    "subtitle": "Each hosting account is its own Linux user on the server. Its websites, databases and files live inside it.",
+    "admins_only": "Only administrators can manage hosting accounts.",
+    "new": "New account",
+    "reconcile": "Check against server",
+    "reconcile_title": "Account check",
+    "col_name": "Account",
+    "col_owner": "Owner",
+    "col_status": "Status",
+    "col_created": "Created",
+    "status_provisioning": "In progress",
+    "status_active": "Active",
+    "status_suspended": "Suspended",
+    "status_deleting": "Deleting",
+    "status_error": "Failed",
+    "actions_for": "Actions for {name}",
+    "suspend": "Suspend",
+    "resume": "Resume",
+    "retry": "Retry",
+    "delete": "Delete",
+    "empty": "No hosting accounts yet",
+    "empty_hint": "Create one to start hosting websites.",
+    "create_title": "New hosting account",
+    "create_desc": "Creates a Linux user and a home folder on the server.",
+    "name_label": "Account name",
+    "name_help": "3–16 lowercase letters and digits, starting with a letter. It can't be changed later.",
+    "owner_label": "Owner's email",
+    "owner_help": "Leave empty to own it yourself.",
+    "create_submit": "Create account",
+    "started": "Started: {name}",
+    "confirm_suspend_title": "Suspend {name}?",
+    "confirm_suspend_body": "Its Linux user is locked until you resume the account.",
+    "confirm_delete_title": "Delete {name}?",
+    "confirm_delete_body": "This removes the Linux user and permanently deletes every file in the account. It can't be undone.",
+    "last_change": "Latest change",
+    "done_ok": "Done.",
+    "done_failed": "The change failed. See the log.",
+    "last_error": "Last error: {error}"
   }
 }

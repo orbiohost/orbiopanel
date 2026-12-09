@@ -1,0 +1,348 @@
+"use client"
+
+import { zodResolver } from "@hookform/resolvers/zod"
+import { Alert, AlertDescription } from "@orbiopanel/ui/components/alert"
+import { Badge } from "@orbiopanel/ui/components/badge"
+import { Button } from "@orbiopanel/ui/components/button"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@orbiopanel/ui/components/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@orbiopanel/ui/components/dropdown-menu"
+import { Spinner } from "@orbiopanel/ui/components/spinner"
+import { cn } from "@orbiopanel/ui/lib/utils"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { MoreHorizontal, Pause, Play, Plus, RefreshCw, RotateCcw, Server, Trash2 } from "lucide-react"
+import { useTranslations } from "next-intl"
+import { useMemo, useState } from "react"
+import { useForm } from "react-hook-form"
+import { toast } from "sonner"
+import type { z } from "zod"
+
+import { ConfirmDestructive } from "@/components/confirm-destructive"
+import { columnHelper, DataTable } from "@/components/data-table/data-table"
+import { DateTime } from "@/components/date-time"
+import { TextField } from "@/components/form-field"
+import { JobProgress } from "@/components/job-progress/job-progress"
+import { ReauthCancelled, useReauth } from "@/components/reauth"
+import { SideSheetForm } from "@/components/side-sheet-form"
+import { useErrorMessage } from "@/hooks/use-error-message"
+import { api } from "@/lib/api/client"
+import { call } from "@/lib/api/errors"
+import { keys, useMeData, type HostingAccount } from "@/lib/queries"
+import { accountCreateSchema } from "@/lib/schemas"
+
+type Status = HostingAccount["status"]
+const BUSY: Status[] = ["provisioning", "deleting"]
+
+const statusStyle: Record<Status, string> = {
+  provisioning: "bg-secondary text-secondary-foreground",
+  deleting: "bg-secondary text-secondary-foreground",
+  active: "bg-success/15 text-success",
+  suspended: "bg-warning/15 text-warning",
+  error: "bg-destructive/10 text-destructive",
+}
+
+export default function HostingAccountsPage() {
+  const t = useTranslations("accounts")
+  const me = useMeData()
+  if (me.role !== "admin") {
+    return (
+      <Alert>
+        <AlertDescription>{t("admins_only")}</AlertDescription>
+      </Alert>
+    )
+  }
+  return <AccountsManager />
+}
+
+type Confirm = { kind: "suspend" | "delete"; account: HostingAccount } | null
+type RunningJob = { id: string; title: string } | null
+
+function AccountsManager() {
+  const t = useTranslations("accounts")
+  const te = useTranslations("errors")
+  const errorMessage = useErrorMessage()
+  const qc = useQueryClient()
+  const withReauth = useReauth()
+  const [creating, setCreating] = useState(false)
+  const [confirm, setConfirm] = useState<Confirm>(null)
+  const [job, setJob] = useState<RunningJob>(null)
+
+  const list = useQuery({
+    queryKey: keys.accounts,
+    queryFn: () => call(api.GET("/api/v1/accounts")),
+    // Poll while a change is running so statuses update without a reload.
+    refetchInterval: (q) => ((q.state.data?.items ?? []).some((a) => BUSY.includes(a.status)) ? 3000 : false),
+  })
+  const refresh = () => qc.invalidateQueries({ queryKey: keys.accounts })
+  const onError = (e: unknown) => {
+    if (!(e instanceof ReauthCancelled)) toast.error(errorMessage(e))
+  }
+  const started = (res: { account: HostingAccount; job: { id: string } }) => {
+    setJob({ id: res.job.id, title: res.account.name })
+    toast.success(t("started", { name: res.account.name }))
+    void refresh()
+  }
+
+  const form = useForm<z.input<typeof accountCreateSchema>>({
+    resolver: zodResolver(accountCreateSchema),
+    defaultValues: { name: "", owner_email: "" },
+  })
+  const create = useMutation({
+    mutationFn: (v: z.output<typeof accountCreateSchema>) =>
+      call(
+        api.POST("/api/v1/accounts", {
+          body: { name: v.name, ...(v.owner_email ? { owner_email: v.owner_email } : {}) },
+        }),
+      ),
+    onSuccess: (res) => {
+      setCreating(false)
+      form.reset()
+      started(res)
+    },
+    onError,
+  })
+
+  const act = useMutation({
+    mutationFn: ({ a, action }: { a: HostingAccount; action: "suspend" | "resume" | "retry" }) => {
+      const params = { params: { path: { id: a.id } } }
+      if (action === "suspend") return call(api.POST("/api/v1/accounts/{id}/suspend", params))
+      if (action === "resume") return call(api.POST("/api/v1/accounts/{id}/resume", params))
+      // Retrying a delete needs a recent sign-in confirmation, like the delete itself.
+      return withReauth(() => call(api.POST("/api/v1/accounts/{id}/retry", params)))
+    },
+    onSuccess: started,
+    onError,
+    onSettled: () => setConfirm(null),
+  })
+
+  // mutate is stable across renders, so the columns below need not rebuild.
+  const runAction = act.mutate
+
+  const remove = useMutation({
+    mutationFn: (a: HostingAccount) =>
+      withReauth(() =>
+        call(
+          api.DELETE("/api/v1/accounts/{id}", {
+            params: { path: { id: a.id } },
+            body: { confirm: a.name },
+          }),
+        ),
+      ),
+    onSuccess: started,
+    onError,
+    onSettled: () => setConfirm(null),
+  })
+
+  const reconcile = useMutation({
+    mutationFn: () => call(api.POST("/api/v1/system/reconcile")),
+    onSuccess: (j) => setJob({ id: j.id, title: t("reconcile_title") }),
+    onError,
+  })
+
+  const columns = useMemo(() => {
+    const h = columnHelper<HostingAccount>()
+    return h.columns([
+      h.accessor("name", {
+        header: () => t("col_name"),
+        cell: (c) => (
+          <span className="flex flex-col">
+            <span className="font-medium">{c.getValue()}</span>
+            <span className="text-muted-foreground font-mono text-xs">
+              {c.row.original.linux_user} · uid {c.row.original.linux_uid}
+            </span>
+          </span>
+        ),
+      }),
+      h.accessor((r) => `${r.owner.name} ${r.owner.email}`, {
+        id: "owner",
+        header: () => t("col_owner"),
+        cell: (c) => (
+          <span className="flex flex-col">
+            <span>{c.row.original.owner.name}</span>
+            <span className="text-muted-foreground text-xs">{c.row.original.owner.email}</span>
+          </span>
+        ),
+      }),
+      h.accessor("status", {
+        header: () => t("col_status"),
+        cell: (c) => {
+          const a = c.row.original
+          const err = a.last_error
+          return (
+            <span className="flex flex-col items-start gap-1">
+              <Badge className={cn(statusStyle[a.status])}>
+                {BUSY.includes(a.status) ? <Spinner className="size-3" /> : null}
+                {t(`status_${a.status}`)}
+              </Badge>
+              {a.status === "error" && err ? (
+                <span className="text-destructive text-xs">
+                  {t("last_error", {
+                    error: te.has(err as Parameters<typeof te>[0])
+                      ? te(err as Parameters<typeof te>[0])
+                      : err,
+                  })}
+                </span>
+              ) : null}
+            </span>
+          )
+        },
+      }),
+      h.accessor("created_at", {
+        header: () => t("col_created"),
+        sortFn: "datetime",
+        cell: (c) => <DateTime value={c.getValue()} relative />,
+      }),
+      h.display({
+        id: "actions",
+        cell: (c) => {
+          const a = c.row.original
+          if (BUSY.includes(a.status)) return null
+          return (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label={t("actions_for", { name: a.name })}>
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {a.status === "error" ? (
+                  <DropdownMenuItem onSelect={() => runAction({ a, action: "retry" })}>
+                    <RotateCcw /> {t("retry")}
+                  </DropdownMenuItem>
+                ) : null}
+                {a.status === "active" ? (
+                  <DropdownMenuItem onSelect={() => setConfirm({ kind: "suspend", account: a })}>
+                    <Pause /> {t("suspend")}
+                  </DropdownMenuItem>
+                ) : null}
+                {a.status === "suspended" ? (
+                  <DropdownMenuItem onSelect={() => runAction({ a, action: "resume" })}>
+                    <Play /> {t("resume")}
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setConfirm({ kind: "delete", account: a })}
+                >
+                  <Trash2 /> {t("delete")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        },
+      }),
+    ])
+  }, [t, te, runAction])
+
+  const target = confirm?.account
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Server className="text-muted-foreground size-4" /> {t("title")}
+          </CardTitle>
+          <CardDescription>{t("subtitle")}</CardDescription>
+          <CardAction className="flex gap-2">
+            <Button variant="outline" onClick={() => reconcile.mutate()} disabled={reconcile.isPending}>
+              {reconcile.isPending ? <Spinner /> : <RefreshCw />}
+              {t("reconcile")}
+            </Button>
+            <Button onClick={() => setCreating(true)} data-testid="new-account">
+              <Plus /> {t("new")}
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            label={t("title")}
+            columns={columns}
+            data={list.data?.items ?? undefined}
+            isLoading={list.isPending}
+            getRowId={(r) => r.id}
+            empty={{ title: t("empty"), description: t("empty_hint") }}
+          />
+        </CardContent>
+      </Card>
+
+      {job ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("last_change")}</CardTitle>
+            <CardDescription>{job.title}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <JobProgress
+              key={job.id}
+              jobId={job.id}
+              onDone={(status) => {
+                void refresh()
+                if (status === "succeeded") toast.success(t("done_ok"))
+                else toast.error(t("done_failed"))
+              }}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <SideSheetForm
+        open={creating}
+        onOpenChange={setCreating}
+        title={t("create_title")}
+        description={t("create_desc")}
+        submitLabel={t("create_submit")}
+        pending={create.isPending}
+        onSubmit={form.handleSubmit((v) => create.mutate(accountCreateSchema.parse(v)))}
+      >
+        <TextField
+          control={form.control}
+          name="name"
+          label={t("name_label")}
+          description={t("name_help")}
+          autoComplete="off"
+          autoFocus
+        />
+        <TextField
+          control={form.control}
+          name="owner_email"
+          type="email"
+          label={t("owner_label")}
+          description={t("owner_help")}
+          autoComplete="off"
+        />
+      </SideSheetForm>
+
+      <ConfirmDestructive
+        open={confirm?.kind === "suspend"}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={t("confirm_suspend_title", { name: target?.name ?? "" })}
+        description={t("confirm_suspend_body")}
+        actionLabel={t("suspend")}
+        pending={act.isPending}
+        onConfirm={() => target && act.mutate({ a: target, action: "suspend" })}
+      />
+      <ConfirmDestructive
+        open={confirm?.kind === "delete"}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={t("confirm_delete_title", { name: target?.name ?? "" })}
+        description={t("confirm_delete_body")}
+        confirmText={target?.name}
+        actionLabel={t("delete")}
+        pending={remove.isPending}
+        onConfirm={() => target && remove.mutate(target)}
+      />
+    </div>
+  )
+}
