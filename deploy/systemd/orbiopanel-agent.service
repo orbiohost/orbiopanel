@@ -28,7 +28,7 @@ ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/accoun
 ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/runtime
 # The edge: the agent writes Caddy's config to /etc/caddy/orbiopanel (see
 # caddy.service.d/orbiopanel.conf) and loads it through Caddy's admin socket.
-ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy
+ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy --max-upload-mb 2048
 Restart=on-failure
 RestartSec=2s
 
@@ -46,7 +46,11 @@ UMask=0077
 #   CAP_DAC_OVERRIDE     DeleteAccount: remove files inside an account's 0710 home
 #   CAP_DAC_READ_SEARCH  DeleteAccount, ListAccounts: read account directories
 #   CAP_AUDIT_WRITE      useradd/usermod/userdel write their audit records
-CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_AUDIT_WRITE
+#   CAP_SETUID           file manager: setfsuid on a single, short-lived thread
+#   CAP_SETGID           file manager: setgroups and setfsgid on that thread;
+#                        the thread then drops every capability (capset) and
+#                        touches the home with the account user's permissions
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_AUDIT_WRITE CAP_SETUID CAP_SETGID
 AmbientCapabilities=
 NoNewPrivileges=yes
 PrivateNetwork=yes
@@ -78,8 +82,10 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
-# @chown is added for the account commands. The deny list spells out the
-# rest of @privileged instead of naming the whole group, which contains @chown.
+# @chown is named for the account commands. The file manager's per-thread
+# switch (setgroups, setfsuid, setfsgid, capset) is in @system-service.
+# The deny list spells out the rest of @privileged instead of naming the
+# whole group, which contains @chown and setgroups.
 SystemCallFilter=@system-service @chown
 SystemCallFilter=~@resources @mount @module @reboot @swap @raw-io @clock @cpu-emulation @obsolete @debug
 SystemCallErrorNumber=EPERM
