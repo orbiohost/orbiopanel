@@ -253,6 +253,19 @@ func (w *Worker) reconcile(ctx context.Context, t *asynq.Task) error {
 	return nil
 }
 
+// purgeFiles deletes the account's old trash (7 days) and abandoned
+// uploads (24 hours). A failure is only logged: it changes nothing else.
+func (w *Worker) purgeFiles(ctx context.Context, rec *Recorder, a sqlc.HostingAccount) {
+	res, err := w.Agent.PurgeFiles(ctx, agentAccount(a))
+	if err != nil {
+		rec.Log(ctx, "warn", "Could not clean up %s's trash and uploads: %s", a.Name, agentclient.ErrorCode(err))
+		return
+	}
+	if n := res.GetTrashDeleted() + res.GetUploadsDeleted(); n > 0 {
+		rec.Log(ctx, "info", "Cleaned up %s: %d trash entries, %d abandoned uploads", a.Name, res.GetTrashDeleted(), res.GetUploadsDeleted())
+	}
+}
+
 func (w *Worker) runReconcile(ctx context.Context, rec *Recorder) error {
 	rec.Log(ctx, "info", "Comparing hosting accounts with the server")
 	accounts, err := w.Q.ListAllHostingAccounts(ctx)
@@ -304,6 +317,7 @@ func (w *Worker) runReconcile(ctx context.Context, rec *Recorder) error {
 			} else if recreated || (st.container == "running") != wantRunning {
 				repaired++
 			}
+			w.purgeFiles(ctx, rec, a)
 		default:
 			// provisioning, deleting or error: a job owns it, or an admin must retry it.
 			rec.Log(ctx, "info", "Skipping %s (status %s)", a.Name, a.Status)

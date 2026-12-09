@@ -196,6 +196,56 @@
         ],
         "type": "object"
       },
+      "ArchiveInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "dest": {
+            "description": "The new zip file",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "paths": {
+            "description": "Files and folders of one folder",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "paths",
+          "dest"
+        ],
+        "type": "object"
+      },
+      "ArchiveOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/FileEntryBody"
+          },
+          "files": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Symbolic links and special files left out",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entry",
+          "files",
+          "skipped"
+        ],
+        "type": "object"
+      },
       "BackupCodesOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -262,6 +312,28 @@
         ],
         "type": "object"
       },
+      "ChmodInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "description": "Permission bits, 0 to 0777 (511)",
+            "format": "int32",
+            "maximum": 511,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "mode"
+        ],
+        "type": "object"
+      },
       "CodeInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -273,6 +345,26 @@
         },
         "required": [
           "code"
+        ],
+        "type": "object"
+      },
+      "ContentOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "entry": {
+            "$ref": "#/components/schemas/FileEntryBody"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "entry",
+          "content"
         ],
         "type": "object"
       },
@@ -447,6 +539,39 @@
         ],
         "type": "object"
       },
+      "EmptyInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "description": "Empty the whole trash (ids must be empty)",
+            "type": "boolean"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "EmptyOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "properties": {
@@ -517,6 +642,106 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "ExtractInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "dest": {
+            "description": "A new folder to unpack into",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "path": {
+            "description": "The zip file",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "dest"
+        ],
+        "type": "object"
+      },
+      "ExtractOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Symbolic links and special files left out",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "skipped"
+        ],
+        "type": "object"
+      },
+      "FileEntryBody": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "file",
+              "dir",
+              "symlink",
+              "other"
+            ],
+            "type": "string"
+          },
+          "link_target": {
+            "description": "Where a symbolic link points",
+            "type": "string"
+          },
+          "mode": {
+            "description": "Permission bits, e.g. 420 (0644)",
+            "format": "int32",
+            "type": "integer"
+          },
+          "modified_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "description": "Bytes; 0 for folders",
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "size",
+          "mode",
+          "modified_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "FileEntryOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/FileEntryBody"
+          }
+        },
+        "required": [
+          "entry"
+        ],
         "type": "object"
       },
       "ForgotInputBody": {
@@ -712,6 +937,39 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "ListOutBody3": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/FileEntryBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "hidden": {
+            "description": "Entries not shown because their names are not valid UTF-8",
+            "format": "int32",
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "truncated": {
+            "description": "The folder holds more than 10,000 entries; only the first are listed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "entries",
+          "truncated",
+          "hidden"
         ],
         "type": "object"
       },
@@ -944,6 +1202,27 @@
         ],
         "type": "object"
       },
+      "MoveInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "description": "New path; nothing is ever replaced",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
       "NotifItem": {
         "additionalProperties": false,
         "properties": {
@@ -1125,6 +1404,39 @@
         },
         "type": "object"
       },
+      "PathInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "PathsInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "type": "object"
+      },
       "PwInBody": {
         "additionalProperties": false,
         "properties": {
@@ -1247,6 +1559,29 @@
         ],
         "type": "object"
       },
+      "RestoreInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "to": {
+            "description": "Restore here instead of the original path",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RestoreOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
       "Result": {
         "additionalProperties": false,
         "properties": {
@@ -1316,6 +1651,34 @@
         },
         "required": [
           "revoked"
+        ],
+        "type": "object"
+      },
+      "SaveInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "description": "The whole file, at most 5 MiB of UTF-8",
+            "type": "string"
+          },
+          "create": {
+            "description": "Create a new file; fails with path_exists if it exists",
+            "type": "boolean"
+          },
+          "path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "description": "The version the edit started from; a changed file fails with file_changed",
+            "maxLength": 24,
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
         ],
         "type": "object"
       },
@@ -1577,6 +1940,82 @@
         ],
         "type": "object"
       },
+      "TrashEntryBody": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "file",
+              "dir",
+              "symlink",
+              "other"
+            ],
+            "type": "string"
+          },
+          "original_path": {
+            "type": "string"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "original_path",
+          "deleted_at",
+          "kind",
+          "size"
+        ],
+        "type": "object"
+      },
+      "TrashListOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrashEntryBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "TrashOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
       "UpdateInBody": {
         "additionalProperties": false,
         "properties": {
@@ -1615,6 +2054,69 @@
         "required": [
           "certificate",
           "private_key"
+        ],
+        "type": "object"
+      },
+      "UploadInBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "overwrite": {
+            "description": "Replace an existing file",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Where the file goes",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "size": {
+            "description": "Total bytes",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "size"
+        ],
+        "type": "object"
+      },
+      "UploadOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "description": "Send chunks of at most this many bytes",
+            "format": "int32",
+            "type": "integer"
+          },
+          "upload_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "chunk_size"
+        ],
+        "type": "object"
+      },
+      "UploadStatusOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "received": {
+            "description": "Bytes received so far: resume from here",
+            "format": "int64",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "received",
+          "size"
         ],
         "type": "object"
       }
@@ -1817,6 +2319,875 @@
         "summary": "Get a hosting account",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files": {
+      "get": {
+        "operationId": "listFiles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Path relative to the account home; empty for the home",
+            "explode": false,
+            "in": "query",
+            "name": "path",
+            "schema": {
+              "description": "Path relative to the account home; empty for the home",
+              "maxLength": 4096,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutBody3"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List a folder of the account's home",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/archive": {
+      "post": {
+        "operationId": "archiveFiles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Zip files and folders",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/content": {
+      "get": {
+        "operationId": "getFileContent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Path relative to the account home; empty for the home",
+            "explode": false,
+            "in": "query",
+            "name": "path",
+            "schema": {
+              "description": "Path relative to the account home; empty for the home",
+              "maxLength": 4096,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Read a text file for the editor (at most 5 MiB)",
+        "tags": [
+          "files"
+        ]
+      },
+      "put": {
+        "operationId": "saveFileContent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileEntryOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Save a whole file (create or replace)",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/extract": {
+      "post": {
+        "operationId": "extractArchive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Unzip into a new folder",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/folders": {
+      "post": {
+        "operationId": "createFolder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PathInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Create a folder",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/move": {
+      "post": {
+        "operationId": "moveFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Rename or move a file or folder",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/permissions": {
+      "post": {
+        "operationId": "chmodFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChmodInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Change permissions",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/trash": {
+      "get": {
+        "operationId": "listTrash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashListOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List the trash, newest first (kept 7 days)",
+        "tags": [
+          "files"
+        ]
+      },
+      "post": {
+        "operationId": "trashFiles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PathsInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Move files and folders to the trash",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/trash/delete": {
+      "post": {
+        "operationId": "deleteTrash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete trash entries for good",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/trash/{trash_id}/restore": {
+      "post": {
+        "operationId": "restoreTrash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "trash_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Restore a trash entry",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/uploads": {
+      "post": {
+        "operationId": "createUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadInBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Start an upload",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/uploads/{upload_id}": {
+      "delete": {
+        "operationId": "abortUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Cancel an upload",
+        "tags": [
+          "files"
+        ]
+      },
+      "get": {
+        "operationId": "getUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStatusOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "How much of an upload has arrived",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/files/uploads/{upload_id}/complete": {
+      "post": {
+        "operationId": "completeUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileEntryOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Finish an upload",
+        "tags": [
+          "files"
         ]
       }
     },

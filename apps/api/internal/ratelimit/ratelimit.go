@@ -30,6 +30,12 @@ var (
 	// CertPerAccount bounds certificate requests and uploads per hosting
 	// account, so one account cannot burn the server's ACME rate limits.
 	CertPerAccount = Rule{"cert_account", 20, time.Hour}
+	// FilesPerUser bounds file manager calls (listing, reading, changes);
+	// upload chunks count separately so a large upload is not cut short.
+	FilesPerUser   = Rule{"files_user", 300, time.Minute}
+	UploadsPerUser = Rule{"upload_user", 600, time.Minute}
+	// ArchivesPerUser bounds zipping and unzipping, which can take minutes.
+	ArchivesPerUser = Rule{"archive_user", 10, time.Minute}
 )
 
 // Limiter checks rules against Redis.

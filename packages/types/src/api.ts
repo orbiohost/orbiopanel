@@ -40,6 +40,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a folder of the account's home */
+        get: operations["listFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Zip files and folders */
+        post: operations["archiveFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a text file for the editor (at most 5 MiB) */
+        get: operations["getFileContent"];
+        /** Save a whole file (create or replace) */
+        put: operations["saveFileContent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unzip into a new folder */
+        post: operations["extractArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a folder */
+        post: operations["createFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rename or move a file or folder */
+        post: operations["moveFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change permissions */
+        post: operations["chmodFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the trash, newest first (kept 7 days) */
+        get: operations["listTrash"];
+        put?: never;
+        /** Move files and folders to the trash */
+        post: operations["trashFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/trash/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete trash entries for good */
+        post: operations["deleteTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/trash/{trash_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a trash entry */
+        post: operations["restoreTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start an upload */
+        post: operations["createUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much of an upload has arrived */
+        get: operations["getUpload"];
+        put?: never;
+        post?: never;
+        /** Cancel an upload */
+        delete: operations["abortUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/uploads/{upload_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish an upload */
+        post: operations["completeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/resume": {
         parameters: {
             query?: never;
@@ -944,6 +1168,22 @@ export interface components {
             /** @example shop.example.com */
             name: string;
         };
+        ArchiveInBody: {
+            /** @description The new zip file */
+            dest: string;
+            /** @description Files and folders of one folder */
+            paths: string[] | null;
+        };
+        ArchiveOutBody: {
+            entry: components["schemas"]["FileEntryBody"];
+            /** Format: int32 */
+            files: number;
+            /**
+             * Format: int32
+             * @description Symbolic links and special files left out
+             */
+            skipped: number;
+        };
         BackupCodesOutBody: {
             /** @description Shown once. Each code works one time. */
             codes: string[] | null;
@@ -965,8 +1205,21 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "issued" | "failed" | "expiring" | "expired";
         };
+        ChmodInBody: {
+            /**
+             * Format: int32
+             * @description Permission bits, 0 to 0777 (511)
+             */
+            mode: number;
+            path: string;
+        };
         CodeInputBody: {
             code: string;
+        };
+        ContentOutBody: {
+            content: string;
+            entry: components["schemas"]["FileEntryBody"];
+            path: string;
         };
         CreateInBody: {
             /**
@@ -1039,6 +1292,15 @@ export interface components {
             /** @description Send this domain's visitors to the site's primary domain (301) */
             redirect_to_primary: boolean;
         };
+        EmptyInBody: {
+            /** @description Empty the whole trash (ids must be empty) */
+            all?: boolean;
+            ids?: string[] | null;
+        };
+        EmptyOutBody: {
+            /** Format: int32 */
+            deleted: number;
+        };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
             location?: string;
@@ -1079,6 +1341,44 @@ export interface components {
              * @example https://example.com/errors/example
              */
             type: string;
+        };
+        ExtractInBody: {
+            /** @description A new folder to unpack into */
+            dest: string;
+            /** @description The zip file */
+            path: string;
+        };
+        ExtractOutBody: {
+            /** Format: int32 */
+            files: number;
+            /**
+             * Format: int32
+             * @description Symbolic links and special files left out
+             */
+            skipped: number;
+        };
+        FileEntryBody: {
+            /** @enum {string} */
+            kind: "file" | "dir" | "symlink" | "other";
+            /** @description Where a symbolic link points */
+            link_target?: string;
+            /**
+             * Format: int32
+             * @description Permission bits, e.g. 420 (0644)
+             */
+            mode: number;
+            /** Format: date-time */
+            modified_at: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Bytes; 0 for folders
+             */
+            size: number;
+            version: string;
+        };
+        FileEntryOutBody: {
+            entry: components["schemas"]["FileEntryBody"];
         };
         ForgotInputBody: {
             email: string;
@@ -1128,6 +1428,17 @@ export interface components {
         };
         ListOutBody2: {
             items: components["schemas"]["SiteBody"][] | null;
+        };
+        ListOutBody3: {
+            entries: components["schemas"]["FileEntryBody"][] | null;
+            /**
+             * Format: int32
+             * @description Entries not shown because their names are not valid UTF-8
+             */
+            hidden: number;
+            path: string;
+            /** @description The folder holds more than 10,000 entries; only the first are listed */
+            truncated: boolean;
         };
         LogLine: {
             /** Format: date-time */
@@ -1184,6 +1495,11 @@ export interface components {
         MfaOutBody: {
             methods: ("totp" | "passkey" | "backup_code")[] | null;
         };
+        MoveInBody: {
+            from: string;
+            /** @description New path; nothing is ever replaced */
+            to: string;
+        };
         NotifItem: {
             body: string;
             /** Format: date-time */
@@ -1237,6 +1553,12 @@ export interface components {
             /** @enum {string} */
             theme?: "light" | "dark" | "system";
         };
+        PathInBody: {
+            path: string;
+        };
+        PathsInBody: {
+            paths: string[] | null;
+        };
         PwInBody: {
             current_password?: string;
             new_password: string;
@@ -1268,6 +1590,13 @@ export interface components {
             new_password: string;
             token: string;
         };
+        RestoreInBody: {
+            /** @description Restore here instead of the original path */
+            to?: string;
+        };
+        RestoreOutBody: {
+            path: string;
+        };
         Result: {
             /** @description IPv4 addresses the name resolves to */
             a: string[] | null;
@@ -1283,6 +1612,15 @@ export interface components {
         RevokedOutBody: {
             /** Format: int64 */
             revoked: number;
+        };
+        SaveInBody: {
+            /** @description The whole file, at most 5 MiB of UTF-8 */
+            content: string;
+            /** @description Create a new file; fails with path_exists if it exists */
+            create?: boolean;
+            path: string;
+            /** @description The version the edit started from; a changed file fails with file_changed */
+            version?: string;
         };
         SessionBody: {
             csrf_token: string;
@@ -1356,6 +1694,23 @@ export interface components {
             domains: components["schemas"]["DomainBody"][] | null;
             site: components["schemas"]["SiteBody"];
         };
+        TrashEntryBody: {
+            /** Format: date-time */
+            deleted_at: string;
+            id: string;
+            /** @enum {string} */
+            kind: "file" | "dir" | "symlink" | "other";
+            original_path: string;
+            /** Format: int64 */
+            size: number;
+        };
+        TrashListOutBody: {
+            items: components["schemas"]["TrashEntryBody"][] | null;
+            truncated: boolean;
+        };
+        TrashOutBody: {
+            ids: string[] | null;
+        };
         UpdateInBody: {
             /** @description New document root relative to the account home */
             doc_root?: string;
@@ -1371,6 +1726,34 @@ export interface components {
             /** @description PEM private key of the certificate (RSA 2048+, ECDSA P-256/P-384 or Ed25519) */
             private_key: string;
         };
+        UploadInBody1: {
+            /** @description Replace an existing file */
+            overwrite?: boolean;
+            /** @description Where the file goes */
+            path: string;
+            /**
+             * Format: int64
+             * @description Total bytes
+             */
+            size: number;
+        };
+        UploadOutBody: {
+            /**
+             * Format: int32
+             * @description Send chunks of at most this many bytes
+             */
+            chunk_size: number;
+            upload_id: string;
+        };
+        UploadStatusOutBody: {
+            /**
+             * Format: int64
+             * @description Bytes received so far: resume from here
+             */
+            received: number;
+            /** Format: int64 */
+            size: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -1384,9 +1767,13 @@ export type AccountOwner = components['schemas']['AccountOwner'];
 export type ActivityItem = components['schemas']['ActivityItem'];
 export type ActivityOutBody = components['schemas']['ActivityOutBody'];
 export type AddDomainInBody = components['schemas']['AddDomainInBody'];
+export type ArchiveInBody = components['schemas']['ArchiveInBody'];
+export type ArchiveOutBody = components['schemas']['ArchiveOutBody'];
 export type BackupCodesOutBody = components['schemas']['BackupCodesOutBody'];
 export type CertBody = components['schemas']['CertBody'];
+export type ChmodInBody = components['schemas']['ChmodInBody'];
 export type CodeInputBody = components['schemas']['CodeInputBody'];
+export type ContentOutBody = components['schemas']['ContentOutBody'];
 export type CreateInBody = components['schemas']['CreateInBody'];
 export type CreateInBody1 = components['schemas']['CreateInBody1'];
 export type CsrfBody = components['schemas']['CsrfBody'];
@@ -1394,8 +1781,14 @@ export type DeleteInBody = components['schemas']['DeleteInBody'];
 export type DeleteInBody1 = components['schemas']['DeleteInBody1'];
 export type DomainBody = components['schemas']['DomainBody'];
 export type DomainPatchInBody = components['schemas']['DomainPatchInBody'];
+export type EmptyInBody = components['schemas']['EmptyInBody'];
+export type EmptyOutBody = components['schemas']['EmptyOutBody'];
 export type ErrorDetail = components['schemas']['ErrorDetail'];
 export type ErrorModel = components['schemas']['ErrorModel'];
+export type ExtractInBody = components['schemas']['ExtractInBody'];
+export type ExtractOutBody = components['schemas']['ExtractOutBody'];
+export type FileEntryBody = components['schemas']['FileEntryBody'];
+export type FileEntryOutBody = components['schemas']['FileEntryOutBody'];
 export type ForgotInputBody = components['schemas']['ForgotInputBody'];
 export type HealthOutBody = components['schemas']['HealthOutBody'];
 export type InfoOutBody = components['schemas']['InfoOutBody'];
@@ -1403,6 +1796,7 @@ export type JobBody = components['schemas']['JobBody'];
 export type ListOutBody = components['schemas']['ListOutBody'];
 export type ListOutBody1 = components['schemas']['ListOutBody1'];
 export type ListOutBody2 = components['schemas']['ListOutBody2'];
+export type ListOutBody3 = components['schemas']['ListOutBody3'];
 export type LogLine = components['schemas']['LogLine'];
 export type LoginInputBody = components['schemas']['LoginInputBody'];
 export type LoginItem = components['schemas']['LoginItem'];
@@ -1411,6 +1805,7 @@ export type LogsOutBody = components['schemas']['LogsOutBody'];
 export type MeBody = components['schemas']['MeBody'];
 export type MeBodyMfaStruct = components['schemas']['MeBodyMFAStruct'];
 export type MfaOutBody = components['schemas']['MfaOutBody'];
+export type MoveInBody = components['schemas']['MoveInBody'];
 export type NotifItem = components['schemas']['NotifItem'];
 export type NotifsOutBody = components['schemas']['NotifsOutBody'];
 export type OptionsOutBody = components['schemas']['OptionsOutBody'];
@@ -1418,6 +1813,8 @@ export type PasskeyItem = components['schemas']['PasskeyItem'];
 export type PasskeyOptionsOutBody = components['schemas']['PasskeyOptionsOutBody'];
 export type PasskeyVerifyInBody = components['schemas']['PasskeyVerifyInBody'];
 export type PatchInBody = components['schemas']['PatchInBody'];
+export type PathInBody = components['schemas']['PathInBody'];
+export type PathsInBody = components['schemas']['PathsInBody'];
 export type PwInBody = components['schemas']['PwInBody'];
 export type ReadInBody = components['schemas']['ReadInBody'];
 export type ReadyOutBody = components['schemas']['ReadyOutBody'];
@@ -1425,8 +1822,11 @@ export type ReauthInputBody = components['schemas']['ReauthInputBody'];
 export type RegisterInBody = components['schemas']['RegisterInBody'];
 export type RenameInBody = components['schemas']['RenameInBody'];
 export type ResetInputBody = components['schemas']['ResetInputBody'];
+export type RestoreInBody = components['schemas']['RestoreInBody'];
+export type RestoreOutBody = components['schemas']['RestoreOutBody'];
 export type Result = components['schemas']['Result'];
 export type RevokedOutBody = components['schemas']['RevokedOutBody'];
+export type SaveInBody = components['schemas']['SaveInBody'];
 export type SessionBody = components['schemas']['SessionBody'];
 export type SessionItem = components['schemas']['SessionItem'];
 export type SessionsOutBody = components['schemas']['SessionsOutBody'];
@@ -1435,8 +1835,14 @@ export type SiteAccount = components['schemas']['SiteAccount'];
 export type SiteBody = components['schemas']['SiteBody'];
 export type SiteChangeBody = components['schemas']['SiteChangeBody'];
 export type SiteDetail = components['schemas']['SiteDetail'];
+export type TrashEntryBody = components['schemas']['TrashEntryBody'];
+export type TrashListOutBody = components['schemas']['TrashListOutBody'];
+export type TrashOutBody = components['schemas']['TrashOutBody'];
 export type UpdateInBody = components['schemas']['UpdateInBody'];
 export type UploadInBody = components['schemas']['UploadInBody'];
+export type UploadInBody1 = components['schemas']['UploadInBody1'];
+export type UploadOutBody = components['schemas']['UploadOutBody'];
+export type UploadStatusOutBody = components['schemas']['UploadStatusOutBody'];
 export type $defs = Record<string, never>;
 export interface operations {
     listAccounts: {
@@ -1554,6 +1960,544 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listFiles: {
+        parameters: {
+            query?: {
+                /** @description Path relative to the account home; empty for the home */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody3"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    archiveFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getFileContent: {
+        parameters: {
+            query?: {
+                /** @description Path relative to the account home; empty for the home */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    saveFileContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileEntryOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    extractArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathInBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    moveFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveInBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    chmodFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChmodInBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashListOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    trashFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathsInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    restoreTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                trash_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadInBody1"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStatusOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    abortUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    completeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileEntryOutBody"];
                 };
             };
             /** @description Error */

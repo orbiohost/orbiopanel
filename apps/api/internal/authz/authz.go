@@ -44,6 +44,9 @@ const (
 	SiteUpdate  Action = "site.update"
 	SiteDelete  Action = "site.delete"
 	DomainWrite Action = "domain.write" // add, remove, make primary, check DNS
+	// The file manager works inside the account's home, as its Linux user.
+	FilesRead  Action = "files.read"
+	FilesWrite Action = "files.write"
 )
 
 // Resource identifies what an action targets. OwnerID is nil for
@@ -90,6 +93,8 @@ var policy = map[Action]rule{
 	SiteUpdate:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	SiteDelete:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	DomainWrite: {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	FilesRead:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	FilesWrite:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 }
 
 // Can reports whether p may perform action on res. Unknown actions, missing

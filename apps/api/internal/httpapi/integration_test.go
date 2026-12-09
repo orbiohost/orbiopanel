@@ -28,7 +28,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pquerna/otp/totp"
 	"github.com/redis/go-redis/v9"
+	"google.golang.org/grpc"
 
+	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
+
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/agentclient"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/audit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/auth"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/authz"
@@ -39,6 +43,31 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 )
+
+// startFakeAgent serves agent on a Unix socket and returns a client for it.
+func startFakeAgent(t *testing.T, agent agentv1.AgentServiceServer) *agentclient.Client {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "orbio-agent-") // short: socket paths are limited
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	sock := dir + "/agent.sock"
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gs := grpc.NewServer(grpc.MaxRecvMsgSize(6 << 20))
+	agentv1.RegisterAgentServiceServer(gs, agent)
+	go func() { _ = gs.Serve(l) }()
+	t.Cleanup(gs.Stop)
+	c, err := agentclient.Dial(sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	return c
+}
 
 const testPassword = "correct horse battery staple 42"
 
@@ -61,6 +90,13 @@ type env struct {
 var ipCounter atomic.Uint32
 
 func newEnv(t *testing.T) *env {
+	t.Helper()
+	return newEnvWith(t, nil)
+}
+
+// newEnvWith is newEnv with agent serving the agent's gRPC API on a Unix
+// socket (nil: no agent).
+func newEnvWith(t *testing.T, agent agentv1.AgentServiceServer) *env {
 	t.Helper()
 	if os.Getenv("ORBIO_INTEGRATION") != "1" {
 		t.Skip("set ORBIO_INTEGRATION=1 (make test-go-integration)")
@@ -97,8 +133,12 @@ func newEnv(t *testing.T) *env {
 	jrdb := redis.NewClient(&jopt)
 	aclient := asynq.NewClientFromRedisClient(jrdb)
 	t.Cleanup(func() { _ = jrdb.FlushDB(context.Background()).Err(); _ = jrdb.Close() })
+	var ac *agentclient.Client
+	if agent != nil {
+		ac = startFakeAgent(t, agent)
+	}
 	_, h, err := New(Deps{
-		Cfg: cfg, Pool: pool, Q: q, Redis: rdb,
+		Cfg: cfg, Pool: pool, Q: q, Redis: rdb, Agent: ac,
 		Sessions: auth.NewSessionStore(q, rdb, cfg.SessionIdle, cfg.SessionAbsolute),
 		Hasher:   auth.NewHasher(2), Keys: keys, Limiter: lim, Audit: audit.New(pool, log), Log: log,
 		Jobs: jobs.NewClient(q, aclient),

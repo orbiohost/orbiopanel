@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net"
@@ -107,6 +108,10 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerSystem()
 	s.registerAccounts()
 	s.registerSites()
+	s.registerFiles()
+	// Raw handlers: streamed downloads and upload chunks are not JSON.
+	r.Get("/api/v1/accounts/{id}/files/download", s.filesDownload)
+	r.Put("/api/v1/accounts/{id}/files/uploads/{upload_id}", s.filesUploadChunk)
 	r.Get("/ws/v1/jobs/{id}", s.wsJob)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, http.StatusNotFound, "not_found") })
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
@@ -123,7 +128,12 @@ func (s *Server) OpenAPI() *huma.OpenAPI { return s.api.OpenAPI() }
 func writeProblem(w http.ResponseWriter, status int, code string) {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
-	_, _ = w.Write([]byte(`{"status":` + itoa(status) + `,"title":"` + http.StatusText(status) + `","detail":"` + code + `"}`))
+	// Encoded, not concatenated: the body stays valid JSON whatever code holds.
+	_ = json.NewEncoder(w).Encode(struct {
+		Status int    `json:"status"`
+		Title  string `json:"title"`
+		Detail string `json:"detail"`
+	}{status, http.StatusText(status), code})
 }
 
 func itoa(n int) string {

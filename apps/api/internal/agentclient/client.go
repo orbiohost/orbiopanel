@@ -138,6 +138,14 @@ var knownCodes = map[string]bool{
 	"runtime_unavailable": true, "runtime_image_missing": true, "port_in_use": true,
 	"invalid_runtime_request": true, "doc_root_blocked": true,
 	"edge_disabled": true, "edge_unavailable": true, "invalid_edge_request": true,
+	// File manager.
+	"invalid_path": true, "path_not_found": true, "path_exists": true, "not_a_directory": true,
+	"not_a_file": true, "path_is_symlink": true, "permission_denied": true, "reserved_path": true,
+	"managed_folder_blocked": true, "file_too_large": true, "file_changed": true, "disk_full": true,
+	"invalid_upload": true, "upload_not_found": true, "upload_offset_mismatch": true,
+	"upload_too_large": true, "upload_incomplete": true, "trash_not_found": true,
+	"too_many_entries": true, "invalid_mode": true, "archive_invalid": true,
+	"archive_too_large": true, "archive_unsafe": true, "archive_mixed_folders": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"
