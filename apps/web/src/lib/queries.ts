@@ -21,6 +21,8 @@ export type SiteDetail = components["schemas"]["SiteDetail"]
 export type Domain = components["schemas"]["DomainBody"]
 export type DnsResult = components["schemas"]["Result"]
 export type Certificate = components["schemas"]["CertBody"]
+export type FileEntry = components["schemas"]["FileEntryBody"]
+export type TrashEntry = components["schemas"]["TrashEntryBody"]
 
 export const keys = {
   me: ["me"] as const,
@@ -35,6 +37,10 @@ export const keys = {
   site: (id: string) => ["sites", id] as const,
   siteOptions: ["sites", "options"] as const,
   job: (id: string) => ["jobs", id] as const,
+  files: (accountId: string, dir: string) => ["files", accountId, "dir", dir] as const,
+  filesAll: (accountId: string) => ["files", accountId] as const,
+  fileContent: (accountId: string, path: string) => ["files", accountId, "content", path] as const,
+  trash: (accountId: string) => ["files", accountId, "trash"] as const,
 }
 
 export function useMe(initial?: Me) {
