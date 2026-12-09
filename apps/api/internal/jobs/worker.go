@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/agentclient"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/audit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/auth"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/crypto"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/dnscheck"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/mail"
@@ -42,6 +44,12 @@ type Worker struct {
 	// Resolver means the system resolver.
 	ServerIPs []netip.Addr
 	Resolver  dnscheck.Resolver
+	// Keys opens uploaded certificate keys. EdgeTLSAddr is Caddy's HTTPS
+	// listener, where the served certificates are checked; Probe replaces
+	// that check in tests.
+	Keys        *crypto.Keyring
+	EdgeTLSAddr string
+	Probe       func(ctx context.Context, host string) (*x509.Certificate, error)
 }
 
 func (w *Worker) resolver() dnscheck.Resolver {
@@ -58,6 +66,7 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	m.HandleFunc(TypePasswordReset, w.passwordReset)
 	m.HandleFunc(TypeAccountApply, w.accountApply)
 	m.HandleFunc(TypeReconcile, w.reconcile)
+	m.HandleFunc(TypeCertCheck, w.certCheck)
 	return m
 }
 

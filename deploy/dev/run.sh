@@ -18,6 +18,7 @@ echo "Building Go binaries..."
 go build -o bin/orbiopanel-api ./apps/api/cmd/orbiopanel-api
 go build -o bin/orbiopanel-agent ./apps/agent/cmd/orbiopanel-agent
 go build -o bin/devproxy ./apps/api/cmd/devproxy
+[ -x bin/caddy ] || make --no-print-directory bin/caddy
 
 pids=()
 # Each service runs inside a subshell (for the log prefix), so killing the
@@ -58,8 +59,24 @@ else
   fi
   # Account containers use the site image from `make images` (override with
   # ORBIO_OLS_IMAGE); their server config lives under /srv/orbiopanel-dev/runtime.
+  # Caddy (bin/caddy, run as you) serves the sites on 127.0.0.1:8480/8443 with
+  # certificates from the Pebble container; the agent writes its config to
+  # /srv/orbiopanel-dev/edge and loads it through the admin socket.
+  edge_args=(--edge-dir /srv/orbiopanel-dev/edge --caddy-admin-socket "$ORBIO_RUN_DIR/caddy-admin.sock"
+    --caddy-group "$(id -gn)" --edge-http-addr 127.0.0.1:8480 --edge-https-addr 127.0.0.1:8443
+    --acme-ca https://localhost:14000/dir --acme-ca-root "$ORBIO_RUN_DIR/pebble-ca.pem")
+  pebble=$(docker compose -f deploy/compose.dev.yaml --env-file deploy/dev/.env ps -q pebble)
+  if [ -z "$pebble" ]; then
+    echo "The Pebble test CA is not running: run make dev-up" >&2
+    exit 1
+  fi
+  docker cp -q "$pebble:/test/certs/pebble.minica.pem" "$ORBIO_RUN_DIR/pebble-ca.pem"
   start agent sudo bin/orbiopanel-agent "${agent_args[@]}" --accounts-root /srv/orbiopanel-dev/accounts \
-    --runtime-root /srv/orbiopanel-dev/runtime --ols-image "${ORBIO_OLS_IMAGE:-orbiopanel/ols:dev}"
+    --runtime-root /srv/orbiopanel-dev/runtime --ols-image "${ORBIO_OLS_IMAGE:-orbiopanel/ols:dev}" "${edge_args[@]}"
+  for _ in $(seq 1 50); do [ -r /srv/orbiopanel-dev/edge/caddy.json ] && break; sleep 0.1; done
+  # Caddy keeps its certificates and ACME account under deploy/dev/run/caddy.
+  start caddy env XDG_DATA_HOME="$ORBIO_RUN_DIR/caddy/data" XDG_CONFIG_HOME="$ORBIO_RUN_DIR/caddy/config" \
+    bin/caddy run --config /srv/orbiopanel-dev/edge/caddy.json
 fi
 sleep 0.5
 start api bin/orbiopanel-api serve
@@ -73,5 +90,5 @@ else
 fi
 start proxy bin/devproxy
 
-echo "Orbiopanel dev: http://localhost:8080  (mail: http://localhost:8025)"
+echo "Orbiopanel dev: http://localhost:8080  (mail: http://localhost:8025, sites: https://127.0.0.1:8443 by SNI)"
 wait -n

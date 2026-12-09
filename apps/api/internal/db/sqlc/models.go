@@ -34,14 +34,31 @@ type BackupCode struct {
 	CreatedAt time.Time
 }
 
+type Certificate struct {
+	DomainID    uuid.UUID
+	Source      string
+	Status      string
+	RequestedAt time.Time
+	CheckedAt   *time.Time
+	NotBefore   *time.Time
+	NotAfter    *time.Time
+	Issuer      *string
+	LastError   *string
+	Notified    *string
+	CertPem     *string
+	KeyEnc      []byte
+	UpdatedAt   time.Time
+}
+
 type Domain struct {
-	ID           uuid.UUID
-	SiteID       uuid.UUID
-	Name         string
-	IsPrimary    bool
-	DnsCheck     []byte
-	DnsCheckedAt *time.Time
-	CreatedAt    time.Time
+	ID                uuid.UUID
+	SiteID            uuid.UUID
+	Name              string
+	IsPrimary         bool
+	DnsCheck          []byte
+	DnsCheckedAt      *time.Time
+	CreatedAt         time.Time
+	RedirectToPrimary bool
 }
 
 type HostingAccount struct {

@@ -59,6 +59,11 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 	ag := agentAccount(a)
 	switch a.DesiredStatus {
 	case DesireDeleted:
+		// Stop routing the account's domains first (the host list leaves out
+		// accounts being deleted), so nothing points at a removed container.
+		if err := w.applyEdge(ctx, rec); err != nil && !errors.Is(err, errEdgeOff) {
+			return a, false, err
+		}
 		rec.Log(ctx, "info", "Removing the account's web server container")
 		rr, err := w.Agent.RemoveAccountRuntime(ctx, ag)
 		if err != nil {
@@ -102,6 +107,17 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		}
 		if err := w.finishSites(ctx, rec, a); err != nil {
 			return a, false, err
+		}
+		switch err := w.applyEdge(ctx, rec); {
+		case errors.Is(err, errEdgeOff):
+		case err != nil:
+			return a, false, err
+		default:
+			// New certificates usually arrive within seconds; show them in
+			// this job's log. Later changes are picked up by the background check.
+			if err := w.checkCertificates(ctx, rec, &a.ID, certWait); err != nil {
+				return a, false, err
+			}
 		}
 		final := AccountActive
 		if suspend {
@@ -296,6 +312,12 @@ func (w *Worker) runReconcile(ctx context.Context, rec *Recorder) error {
 		if len(accounts) > 0 {
 			rec.Progress(ctx, int32(20+70*(i+1)/len(accounts))) //nolint:gosec // 20..90
 		}
+	}
+
+	// The edge holds every account's routes; send them all again.
+	if err := w.applyEdge(ctx, rec); err != nil && !errors.Is(err, errEdgeOff) {
+		rec.Log(ctx, "error", "✗ Could not update the edge proxy: %v", err)
+		failed++
 	}
 
 	var unknown []string

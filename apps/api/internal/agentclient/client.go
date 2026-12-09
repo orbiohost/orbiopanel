@@ -124,12 +124,20 @@ func (c *Client) RemoveAccountRuntime(ctx context.Context, a Account) (*agentv1.
 	return c.api.RemoveAccountRuntime(ctx, &agentv1.RemoveAccountRuntimeRequest{Meta: Meta(ctx), Account: a.ref()})
 }
 
+// ApplyEdge replaces every site route on the edge (Caddy) with hosts.
+func (c *Client) ApplyEdge(ctx context.Context, hosts []*agentv1.EdgeHost) (*agentv1.ApplyEdgeResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	return c.api.ApplyEdge(ctx, &agentv1.ApplyEdgeRequest{Meta: Meta(ctx), Hosts: hosts})
+}
+
 // knownCodes are the agent's stable error messages that are safe to show.
 var knownCodes = map[string]bool{
 	"invalid_account": true, "agent_not_root": true, "account_conflict": true,
 	"account_missing": true, "account_busy": true, "accounts_root_unsafe": true,
 	"runtime_unavailable": true, "runtime_image_missing": true, "port_in_use": true,
 	"invalid_runtime_request": true, "doc_root_blocked": true,
+	"edge_disabled": true, "edge_unavailable": true, "invalid_edge_request": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

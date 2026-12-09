@@ -35,8 +35,24 @@ admin: ## Create an admin user: make admin EMAIL=you@example.com NAME="Your Name
 	@test -n "$(EMAIL)" || { echo "usage: make admin EMAIL=you@example.com NAME='Your Name'"; exit 1; }
 	$(DEV_ENV) && go run ./apps/api/cmd/orbiopanel-api admin create --email "$(EMAIL)" --name "$(or $(NAME),Administrator)"
 
-dev: ## Run agent, API, worker, web and the dev proxy on http://localhost:8080
+dev: bin/caddy ## Run agent, API, worker, web, Caddy and the dev proxy on http://localhost:8080
 	bash deploy/dev/run.sh
+
+## Caddy for development and tests (production installs Caddy's own package).
+## The checksum is the release's caddy_<version>_checksums.txt entry.
+CADDY_VERSION := 2.11.9
+CADDY_SHA512 := 0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75
+
+.PHONY: caddy
+caddy: bin/caddy ## Download the pinned Caddy binary to bin/caddy (checksum verified)
+bin/caddy:
+	@mkdir -p bin
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	  curl -fsSL -o "$$tmp/caddy.tgz" "https://github.com/caddyserver/caddy/releases/download/v$(CADDY_VERSION)/caddy_$(CADDY_VERSION)_linux_amd64.tar.gz"; \
+	  echo "$(CADDY_SHA512)  $$tmp/caddy.tgz" | sha512sum -c --quiet; \
+	  tar -xzf "$$tmp/caddy.tgz" -C "$$tmp" caddy; \
+	  install -m 0755 "$$tmp/caddy" bin/caddy
+	@bin/caddy version
 
 ## --- site runtime image ------------------------------------------------
 OLS_IMAGE ?= orbiopanel/ols:dev
@@ -96,7 +112,7 @@ fuzz: ## Run each Go fuzz target for 30s
 	         FuzzEmail:./apps/api/internal/validate FuzzDomain:./apps/api/internal/validate FuzzRedact:./apps/api/internal/audit \
 	         FuzzCSRF:./apps/api/internal/auth FuzzBackupCode:./apps/api/internal/auth FuzzOpen:./apps/api/internal/crypto \
 	         FuzzAccountName:./apps/agent/internal/commands FuzzParsePasswd:./apps/agent/internal/commands \
-	         FuzzRuntimeInputs:./apps/agent/internal/commands; do \
+	         FuzzRuntimeInputs:./apps/agent/internal/commands FuzzParseUpload:./apps/api/internal/certs; do \
 	  go test -run '^$$' -fuzz "^$${t%%:*}$$" -fuzztime 30s "$${t#*:}"; \
 	done
 

@@ -27,6 +27,9 @@ var (
 	PasskeyPerIP    = Rule{"passkey_ip", 30, time.Minute}
 	ReauthPerSess   = Rule{"reauth_sess", 5, 5 * time.Minute}
 	ExpensivePerUsr = Rule{"expensive_user", 10, time.Minute}
+	// CertPerAccount bounds certificate requests and uploads per hosting
+	// account, so one account cannot burn the server's ACME rate limits.
+	CertPerAccount = Rule{"cert_account", 20, time.Hour}
 )
 
 // Limiter checks rules against Redis.

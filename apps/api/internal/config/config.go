@@ -4,8 +4,10 @@
 package config
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"net/url"
 	"os"
@@ -37,6 +39,24 @@ type Config struct {
 	// separated), which customers' DNS records must point to. Empty: the DNS
 	// check shows what it finds without judging it.
 	ServerIPs []netip.Addr
+	// DNSResolver, if set, is the DNS server (host:port) the DNS check asks
+	// instead of the system resolver (ORBIO_DNS_RESOLVER).
+	DNSResolver string
+	// EdgeTLSAddr is where the worker reaches Caddy's HTTPS listener to see
+	// which certificate it serves (ORBIO_EDGE_TLS_ADDR, default 127.0.0.1:443).
+	EdgeTLSAddr string
+}
+
+// Resolver returns the resolver for DNS checks.
+func (c *Config) Resolver() *net.Resolver {
+	if c.DNSResolver == "" {
+		return net.DefaultResolver
+	}
+	addr := c.DNSResolver
+	return &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		var d net.Dialer
+		return d.DialContext(ctx, network, addr)
+	}}
 }
 
 func env(key, def string) string {
@@ -105,6 +125,19 @@ func Load() (*Config, error) {
 	if len(c.ServerIPs) > 16 {
 		errs = append(errs, errors.New("ORBIO_SERVER_IPS: at most 16 addresses"))
 	}
+	for _, v := range []struct{ name, val string }{
+		{"ORBIO_DNS_RESOLVER", os.Getenv("ORBIO_DNS_RESOLVER")},
+		{"ORBIO_EDGE_TLS_ADDR", env("ORBIO_EDGE_TLS_ADDR", "127.0.0.1:443")},
+	} {
+		if v.val == "" {
+			continue
+		}
+		if ap, err := netip.ParseAddrPort(v.val); err != nil || ap.Port() == 0 {
+			errs = append(errs, fmt.Errorf("%s must be an IP address and port such as 127.0.0.1:53, got %q", v.name, v.val))
+		}
+	}
+	c.DNSResolver = os.Getenv("ORBIO_DNS_RESOLVER")
+	c.EdgeTLSAddr = env("ORBIO_EDGE_TLS_ADDR", "127.0.0.1:443")
 	return c, errors.Join(errs...)
 }
 

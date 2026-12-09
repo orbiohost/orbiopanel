@@ -41,6 +41,31 @@ services:
       - "127.0.0.1:1025:1025" # SMTP
       - "127.0.0.1:8025:8025" # web UI
 
+  # Test ACME CA, so development and CI never ask Let's Encrypt. It signs
+  # every order without contacting the domain (the dev domains do not exist),
+  # with a fresh root on every start (management API :15000/roots/0).
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.3@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+    restart: unless-stopped
+    environment:
+      PEBBLE_VA_ALWAYS_VALID: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    ports:
+      - "127.0.0.1:14000:14000" # ACME directory: https://localhost:14000/dir
+      - "127.0.0.1:15000:15000" # management (roots)
+
+  # Answers every A query with 127.0.0.1 and every AAAA query with ::1, so the
+  # panel's DNS check passes for any dev domain (ORBIO_DNS_RESOLVER=127.0.0.1:8053,
+  # ORBIO_SERVER_IPS=127.0.0.1,::1). Both families need an answer: its empty
+  # AAAA reply reads as a lame referral to Go's resolver.
+  dns:
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:2.10.3@sha256:0152c8cb506e2ecba2900ed47d23932e27e3e6575a7d2c8ef93c7719ee3dea4c
+    restart: unless-stopped
+    command: ["-defaultIPv4", "127.0.0.1", "-defaultIPv6", "::1", "-http01", "", "-https01", "", "-tlsalpn01", "", "-doh", ""]
+    ports:
+      - "127.0.0.1:8053:8053/udp"
+      - "127.0.0.1:8053:8053/tcp"
+
 volumes:
   pgdata:
   redisdata:

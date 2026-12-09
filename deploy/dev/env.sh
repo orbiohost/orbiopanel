@@ -26,4 +26,10 @@ export ORBIO_SMTP_ADDR=127.0.0.1:1025
 export ORBIO_SMTP_FROM="Orbiopanel Dev <no-reply@localhost>"
 export ORBIO_SMTP_REQUIRE_TLS=false
 export ORBIO_API_INTERNAL_URL=http://127.0.0.1:8081
+# Sites: Caddy listens on 127.0.0.1:8480 (HTTP) and :8443 (HTTPS), with
+# certificates from the Pebble test CA; the dev DNS server says every name
+# points to 127.0.0.1, which is "this server".
+export ORBIO_SERVER_IPS=127.0.0.1,::1
+export ORBIO_DNS_RESOLVER=127.0.0.1:8053
+export ORBIO_EDGE_TLS_ADDR=127.0.0.1:8443
 unset _orbio_dev_dir

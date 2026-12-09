@@ -343,6 +343,26 @@ export interface paths {
         delete: operations["deleteDomain"];
         options?: never;
         head?: never;
+        /** Turn a domain's redirect to the primary domain on or off */
+        patch: operations["updateDomain"];
+        trace?: never;
+    };
+    "/api/v1/domains/{id}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Use your own HTTPS certificate for a domain */
+        put: operations["uploadCertificate"];
+        /** Request (or retry) an automatic HTTPS certificate; checks DNS first */
+        post: operations["requestCertificate"];
+        /** Stop using an uploaded certificate (an automatic one is requested if DNS points here) */
+        delete: operations["deleteCertificate"];
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -928,6 +948,23 @@ export interface components {
             /** @description Shown once. Each code works one time. */
             codes: string[] | null;
         };
+        CertBody: {
+            /** Format: date-time */
+            checked_at?: string;
+            issuer?: string;
+            last_error?: string;
+            /** Format: date-time */
+            not_after?: string;
+            /** Format: date-time */
+            requested_at: string;
+            /**
+             * @description acme: obtained and renewed automatically; uploaded: your own
+             * @enum {string}
+             */
+            source: "acme" | "uploaded";
+            /** @enum {string} */
+            status: "pending" | "issued" | "failed" | "expiring" | "expired";
+        };
         CodeInputBody: {
             code: string;
         };
@@ -978,6 +1015,8 @@ export interface components {
             confirm: string;
         };
         DomainBody: {
+            /** @description HTTPS certificate; absent until one is requested (after the DNS check passes) or uploaded */
+            certificate?: components["schemas"]["CertBody"];
             /** Format: date-time */
             created_at: string;
             /** @example münchen.de */
@@ -993,6 +1032,12 @@ export interface components {
              * @example xn--mnchen-3ya.de
              */
             name: string;
+            /** @description Visitors are sent to the site's primary domain */
+            redirect_to_primary: boolean;
+        };
+        DomainPatchInBody: {
+            /** @description Send this domain's visitors to the site's primary domain (301) */
+            redirect_to_primary: boolean;
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -1320,6 +1365,12 @@ export interface components {
              */
             php_version?: string;
         };
+        UploadInBody: {
+            /** @description PEM certificate chain, the domain's certificate first */
+            certificate: string;
+            /** @description PEM private key of the certificate (RSA 2048+, ECDSA P-256/P-384 or Ed25519) */
+            private_key: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1334,6 +1385,7 @@ export type ActivityItem = components['schemas']['ActivityItem'];
 export type ActivityOutBody = components['schemas']['ActivityOutBody'];
 export type AddDomainInBody = components['schemas']['AddDomainInBody'];
 export type BackupCodesOutBody = components['schemas']['BackupCodesOutBody'];
+export type CertBody = components['schemas']['CertBody'];
 export type CodeInputBody = components['schemas']['CodeInputBody'];
 export type CreateInBody = components['schemas']['CreateInBody'];
 export type CreateInBody1 = components['schemas']['CreateInBody1'];
@@ -1341,6 +1393,7 @@ export type CsrfBody = components['schemas']['CsrfBody'];
 export type DeleteInBody = components['schemas']['DeleteInBody'];
 export type DeleteInBody1 = components['schemas']['DeleteInBody1'];
 export type DomainBody = components['schemas']['DomainBody'];
+export type DomainPatchInBody = components['schemas']['DomainPatchInBody'];
 export type ErrorDetail = components['schemas']['ErrorDetail'];
 export type ErrorModel = components['schemas']['ErrorModel'];
 export type ForgotInputBody = components['schemas']['ForgotInputBody'];
@@ -1383,6 +1436,7 @@ export type SiteBody = components['schemas']['SiteBody'];
 export type SiteChangeBody = components['schemas']['SiteChangeBody'];
 export type SiteDetail = components['schemas']['SiteDetail'];
 export type UpdateInBody = components['schemas']['UpdateInBody'];
+export type UploadInBody = components['schemas']['UploadInBody'];
 export type $defs = Record<string, never>;
 export interface operations {
     listAccounts: {
@@ -2073,6 +2127,138 @@ export interface operations {
             };
         };
     };
+    updateDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainPatchInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    uploadCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    requestCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     checkDomainDNS: {
         parameters: {
             query?: never;
@@ -2115,13 +2301,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Accepted */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DomainBody"];
+                    "application/json": components["schemas"]["SiteChangeBody"];
                 };
             };
             /** @description Error */

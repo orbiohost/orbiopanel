@@ -215,6 +215,53 @@
         ],
         "type": "object"
       },
+      "CertBody": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "not_after": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "source": {
+            "description": "acme: obtained and renewed automatically; uploaded: your own",
+            "enum": [
+              "acme",
+              "uploaded"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "issued",
+              "failed",
+              "expiring",
+              "expired"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "status",
+          "requested_at"
+        ],
+        "type": "object"
+      },
       "CodeInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -337,6 +384,10 @@
       "DomainBody": {
         "additionalProperties": false,
         "properties": {
+          "certificate": {
+            "$ref": "#/components/schemas/CertBody",
+            "description": "HTTPS certificate; absent until one is requested (after the DNS check passes) or uploaded"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -367,6 +418,10 @@
               "xn--mnchen-3ya.de"
             ],
             "type": "string"
+          },
+          "redirect_to_primary": {
+            "description": "Visitors are sent to the site's primary domain",
+            "type": "boolean"
           }
         },
         "required": [
@@ -374,7 +429,21 @@
           "name",
           "display_name",
           "is_primary",
+          "redirect_to_primary",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "DomainPatchInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "redirect_to_primary": {
+            "description": "Send this domain's visitors to the site's primary domain (301)",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "redirect_to_primary"
         ],
         "type": "object"
       },
@@ -1526,6 +1595,28 @@
           }
         },
         "type": "object"
+      },
+      "UploadInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "certificate": {
+            "description": "PEM certificate chain, the domain's certificate first",
+            "maxLength": 32768,
+            "minLength": 1,
+            "type": "string"
+          },
+          "private_key": {
+            "description": "PEM private key of the certificate (RSA 2048+, ECDSA P-256/P-384 or Ed25519)",
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "certificate",
+          "private_key"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -2492,6 +2583,208 @@
         "tags": [
           "sites"
         ]
+      },
+      "patch": {
+        "operationId": "updateDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomainPatchInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Turn a domain's redirect to the primary domain on or off",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/v1/domains/{id}/certificate": {
+      "delete": {
+        "operationId": "deleteCertificate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Stop using an uploaded certificate (an automatic one is requested if DNS points here)",
+        "tags": [
+          "sites"
+        ]
+      },
+      "post": {
+        "operationId": "requestCertificate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Request (or retry) an automatic HTTPS certificate; checks DNS first",
+        "tags": [
+          "sites"
+        ]
+      },
+      "put": {
+        "operationId": "uploadCertificate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Use your own HTTPS certificate for a domain",
+        "tags": [
+          "sites"
+        ]
       }
     },
     "/api/v1/domains/{id}/dns-check": {
@@ -2555,15 +2848,15 @@
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DomainBody"
+                  "$ref": "#/components/schemas/SiteChangeBody"
                 }
               }
             },
-            "description": "OK"
+            "description": "Accepted"
           },
           "default": {
             "content": {

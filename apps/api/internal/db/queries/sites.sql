@@ -58,7 +58,7 @@ DELETE FROM sites WHERE account_id = $1 AND status = 'deleting';
 UPDATE sites SET status = 'error', updated_at = now() WHERE account_id = $1 AND status = 'provisioning';
 
 -- name: CreateDomain :one
-INSERT INTO domains (site_id, name, is_primary) VALUES ($1, $2, $3) RETURNING *;
+INSERT INTO domains (site_id, name, is_primary, redirect_to_primary) VALUES ($1, $2, $3, $4) RETURNING *;
 
 -- name: GetDomain :one
 SELECT * FROM domains WHERE id = $1;
@@ -76,7 +76,8 @@ DELETE FROM domains WHERE id = $1;
 UPDATE domains SET is_primary = false WHERE site_id = $1 AND is_primary;
 
 -- name: SetPrimaryDomain :exec
-UPDATE domains SET is_primary = true WHERE id = $1;
+-- The primary is where redirects go, so it never redirects itself.
+UPDATE domains SET is_primary = true, redirect_to_primary = false WHERE id = $1;
 
 -- name: SetDomainDNSCheck :exec
 UPDATE domains SET dns_check = $2, dns_checked_at = now() WHERE id = $1;

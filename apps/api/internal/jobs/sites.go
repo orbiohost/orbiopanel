@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
@@ -65,8 +66,19 @@ func (w *Worker) finishSites(ctx context.Context, rec *Recorder, a sqlc.HostingA
 	for _, d := range domains {
 		w.checkDomain(ctx, rec, d.ID, d.Name)
 	}
+	// Domains whose DNS points here get an HTTPS certificate.
+	requested, err := w.Q.RequestACMECertificates(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	if len(requested) > 0 {
+		rec.Log(ctx, "info", "Requesting HTTPS certificates for %d domain(s)", len(requested))
+	}
 	return nil
 }
+
+// certWait is how long an apply job waits for new certificates.
+const certWait = 45 * time.Second
 
 // checkDomain looks up one domain, stores the result and logs it. A DNS
 // problem is the customer's to fix, so it never fails the job.

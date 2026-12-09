@@ -54,17 +54,23 @@ func (q *Queries) CountSitesForAccount(ctx context.Context, accountID uuid.UUID)
 }
 
 const createDomain = `-- name: CreateDomain :one
-INSERT INTO domains (site_id, name, is_primary) VALUES ($1, $2, $3) RETURNING id, site_id, name, is_primary, dns_check, dns_checked_at, created_at
+INSERT INTO domains (site_id, name, is_primary, redirect_to_primary) VALUES ($1, $2, $3, $4) RETURNING id, site_id, name, is_primary, dns_check, dns_checked_at, created_at, redirect_to_primary
 `
 
 type CreateDomainParams struct {
-	SiteID    uuid.UUID
-	Name      string
-	IsPrimary bool
+	SiteID            uuid.UUID
+	Name              string
+	IsPrimary         bool
+	RedirectToPrimary bool
 }
 
 func (q *Queries) CreateDomain(ctx context.Context, arg CreateDomainParams) (Domain, error) {
-	row := q.db.QueryRow(ctx, createDomain, arg.SiteID, arg.Name, arg.IsPrimary)
+	row := q.db.QueryRow(ctx, createDomain,
+		arg.SiteID,
+		arg.Name,
+		arg.IsPrimary,
+		arg.RedirectToPrimary,
+	)
 	var i Domain
 	err := row.Scan(
 		&i.ID,
@@ -74,6 +80,7 @@ func (q *Queries) CreateDomain(ctx context.Context, arg CreateDomainParams) (Dom
 		&i.DnsCheck,
 		&i.DnsCheckedAt,
 		&i.CreatedAt,
+		&i.RedirectToPrimary,
 	)
 	return i, err
 }
@@ -132,7 +139,7 @@ func (q *Queries) FailSites(ctx context.Context, accountID uuid.UUID) error {
 }
 
 const getDomain = `-- name: GetDomain :one
-SELECT id, site_id, name, is_primary, dns_check, dns_checked_at, created_at FROM domains WHERE id = $1
+SELECT id, site_id, name, is_primary, dns_check, dns_checked_at, created_at, redirect_to_primary FROM domains WHERE id = $1
 `
 
 func (q *Queries) GetDomain(ctx context.Context, id uuid.UUID) (Domain, error) {
@@ -146,6 +153,7 @@ func (q *Queries) GetDomain(ctx context.Context, id uuid.UUID) (Domain, error) {
 		&i.DnsCheck,
 		&i.DnsCheckedAt,
 		&i.CreatedAt,
+		&i.RedirectToPrimary,
 	)
 	return i, err
 }
@@ -170,7 +178,7 @@ func (q *Queries) GetSite(ctx context.Context, id uuid.UUID) (Site, error) {
 }
 
 const listDomainsForSite = `-- name: ListDomainsForSite :many
-SELECT id, site_id, name, is_primary, dns_check, dns_checked_at, created_at FROM domains WHERE site_id = $1 ORDER BY is_primary DESC, name
+SELECT id, site_id, name, is_primary, dns_check, dns_checked_at, created_at, redirect_to_primary FROM domains WHERE site_id = $1 ORDER BY is_primary DESC, name
 `
 
 func (q *Queries) ListDomainsForSite(ctx context.Context, siteID uuid.UUID) ([]Domain, error) {
@@ -190,6 +198,7 @@ func (q *Queries) ListDomainsForSite(ctx context.Context, siteID uuid.UUID) ([]D
 			&i.DnsCheck,
 			&i.DnsCheckedAt,
 			&i.CreatedAt,
+			&i.RedirectToPrimary,
 		); err != nil {
 			return nil, err
 		}
@@ -262,7 +271,7 @@ func (q *Queries) ListSites(ctx context.Context, arg ListSitesParams) ([]ListSit
 }
 
 const listUncheckedDomains = `-- name: ListUncheckedDomains :many
-SELECT d.id, d.site_id, d.name, d.is_primary, d.dns_check, d.dns_checked_at, d.created_at FROM domains d JOIN sites s ON s.id = d.site_id
+SELECT d.id, d.site_id, d.name, d.is_primary, d.dns_check, d.dns_checked_at, d.created_at, d.redirect_to_primary FROM domains d JOIN sites s ON s.id = d.site_id
 WHERE s.account_id = $1 AND s.status <> 'deleting' AND d.dns_checked_at IS NULL
 ORDER BY d.name
 LIMIT 100
@@ -286,6 +295,7 @@ func (q *Queries) ListUncheckedDomains(ctx context.Context, accountID uuid.UUID)
 			&i.DnsCheck,
 			&i.DnsCheckedAt,
 			&i.CreatedAt,
+			&i.RedirectToPrimary,
 		); err != nil {
 			return nil, err
 		}
@@ -385,9 +395,10 @@ func (q *Queries) SetDomainDNSCheck(ctx context.Context, arg SetDomainDNSCheckPa
 }
 
 const setPrimaryDomain = `-- name: SetPrimaryDomain :exec
-UPDATE domains SET is_primary = true WHERE id = $1
+UPDATE domains SET is_primary = true, redirect_to_primary = false WHERE id = $1
 `
 
+// The primary is where redirects go, so it never redirects itself.
 func (q *Queries) SetPrimaryDomain(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, setPrimaryDomain, id)
 	return err

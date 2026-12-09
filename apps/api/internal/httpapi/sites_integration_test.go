@@ -6,6 +6,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -96,10 +97,17 @@ func TestSiteLifecycle(t *testing.T) {
 	b.must(409, "POST", "/api/v1/accounts/"+acc2.ID.String()+"/sites", map[string]any{"domain": "WWW." + domain, "php_version": ""})
 
 	// Domains: the primary cannot be removed; another can be made primary
-	// (panel data only, no job), then the old primary can go.
+	// (a job, since redirects change at the edge), then the old primary can go.
 	b.must(409, "DELETE", "/api/v1/domains/"+primaryID, nil)
-	if d := b.must(200, "POST", "/api/v1/domains/"+wwwID+"/primary", nil); d["is_primary"] != true {
-		t.Fatalf("primary = %v", d)
+	if s := b.must(202, "POST", "/api/v1/domains/"+wwwID+"/primary", nil)["site"].(map[string]any); s["status"] != "provisioning" {
+		t.Fatalf("make primary: %v", s)
+	}
+	e.finishJob(acc.ID)
+	for _, d := range b.must(200, "GET", "/api/v1/sites/"+siteID, nil)["domains"].([]any) {
+		m := d.(map[string]any)
+		if (m["id"] == wwwID) != (m["is_primary"] == true) || (m["id"] == wwwID && m["redirect_to_primary"] != false) {
+			t.Fatalf("after make primary: %v", m)
+		}
 	}
 	out = b.must(202, "DELETE", "/api/v1/domains/"+primaryID, nil)
 	if s := out["site"].(map[string]any); s["primary_domain"] != "www."+domain || s["domain_count"] != float64(1) {
@@ -194,6 +202,11 @@ func TestSitesAreScopedToTheirOwner(t *testing.T) {
 	bob.must(404, "POST", "/api/v1/domains/"+domainID+"/primary", nil)
 	bob.must(404, "POST", "/api/v1/domains/"+domainID+"/dns-check", nil)
 	bob.must(404, "DELETE", "/api/v1/domains/"+domainID, nil)
+	bob.must(404, "PATCH", "/api/v1/domains/"+domainID, map[string]any{"redirect_to_primary": true})
+	bob.must(404, "POST", "/api/v1/domains/"+domainID+"/certificate", nil)
+	bob.must(404, "DELETE", "/api/v1/domains/"+domainID+"/certificate", nil)
+	certPEM, keyPEM := testCert(t, detail["domains"].([]any)[0].(map[string]any)["name"].(string), time.Now().Add(90*24*time.Hour))
+	bob.must(404, "PUT", "/api/v1/domains/"+domainID+"/certificate", map[string]any{"certificate": certPEM, "private_key": keyPEM})
 
 	// Alice sees her site in the list, filtered by account too.
 	items := a.must(200, "GET", "/api/v1/sites?account_id="+acc.ID.String(), nil)["items"].([]any)

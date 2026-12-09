@@ -49,13 +49,36 @@ type siteBody struct {
 }
 
 type domainBody struct {
-	ID           uuid.UUID        `json:"id"`
-	Name         string           `json:"name" example:"xn--mnchen-3ya.de" doc:"Stored name (punycode for internationalised names)"`
-	DisplayName  string           `json:"display_name" example:"münchen.de"`
-	IsPrimary    bool             `json:"is_primary"`
-	DNS          *dnscheck.Result `json:"dns,omitempty" doc:"Last DNS check; absent until the first one"`
-	DNSCheckedAt *time.Time       `json:"dns_checked_at,omitempty"`
-	CreatedAt    time.Time        `json:"created_at"`
+	ID                uuid.UUID        `json:"id"`
+	Name              string           `json:"name" example:"xn--mnchen-3ya.de" doc:"Stored name (punycode for internationalised names)"`
+	DisplayName       string           `json:"display_name" example:"münchen.de"`
+	IsPrimary         bool             `json:"is_primary"`
+	RedirectToPrimary bool             `json:"redirect_to_primary" doc:"Visitors are sent to the site's primary domain"`
+	DNS               *dnscheck.Result `json:"dns,omitempty" doc:"Last DNS check; absent until the first one"`
+	DNSCheckedAt      *time.Time       `json:"dns_checked_at,omitempty"`
+	Certificate       *certBody        `json:"certificate,omitempty" doc:"HTTPS certificate; absent until one is requested (after the DNS check passes) or uploaded"`
+	CreatedAt         time.Time        `json:"created_at"`
+}
+
+type certBody struct {
+	Source      string     `json:"source" enum:"acme,uploaded" doc:"acme: obtained and renewed automatically; uploaded: your own"`
+	Status      string     `json:"status" enum:"pending,issued,failed,expiring,expired"`
+	RequestedAt time.Time  `json:"requested_at"`
+	CheckedAt   *time.Time `json:"checked_at,omitempty"`
+	NotAfter    *time.Time `json:"not_after,omitempty"`
+	Issuer      string     `json:"issuer,omitempty"`
+	LastError   string     `json:"last_error,omitempty"`
+}
+
+func toCertBody(c sqlc.Certificate) *certBody {
+	b := &certBody{Source: c.Source, Status: c.Status, RequestedAt: c.RequestedAt, CheckedAt: c.CheckedAt, NotAfter: c.NotAfter}
+	if c.Issuer != nil {
+		b.Issuer = *c.Issuer
+	}
+	if c.LastError != nil {
+		b.LastError = *c.LastError
+	}
+	return b
 }
 
 type siteAccount struct {
@@ -91,10 +114,13 @@ func toSiteBody(s sqlc.Site, accountName, primary string, domainCount int32) sit
 	return b
 }
 
-func toDomainBody(d sqlc.Domain) domainBody {
+func toDomainBody(d sqlc.Domain, cert *sqlc.Certificate) domainBody {
 	b := domainBody{
 		ID: d.ID, Name: d.Name, DisplayName: validate.DisplayDomain(d.Name), IsPrimary: d.IsPrimary,
-		DNSCheckedAt: d.DnsCheckedAt, CreatedAt: d.CreatedAt,
+		RedirectToPrimary: d.RedirectToPrimary, DNSCheckedAt: d.DnsCheckedAt, CreatedAt: d.CreatedAt,
+	}
+	if cert != nil {
+		b.Certificate = toCertBody(*cert)
 	}
 	if len(d.DnsCheck) > 0 {
 		var r dnscheck.Result
@@ -420,8 +446,11 @@ func (s *Server) registerSites() {
 				if err != nil {
 					return site, err
 				}
+				// www.<domain> sends visitors to the domain itself.
 				for i, name := range names {
-					if _, err := q.CreateDomain(ctx, sqlc.CreateDomainParams{SiteID: site.ID, Name: name, IsPrimary: i == 0}); err != nil {
+					if _, err := q.CreateDomain(ctx, sqlc.CreateDomainParams{
+						SiteID: site.ID, Name: name, IsPrimary: i == 0, RedirectToPrimary: i > 0,
+					}); err != nil {
 						return site, err
 					}
 				}
@@ -443,11 +472,19 @@ func (s *Server) registerSites() {
 			if err != nil {
 				return nil, errInternal()
 			}
+			cs, err := s.Q.ListCertificatesForSite(ctx, site.ID)
+			if err != nil {
+				return nil, errInternal()
+			}
+			certOf := make(map[uuid.UUID]*sqlc.Certificate, len(cs))
+			for i := range cs {
+				certOf[cs[i].DomainID] = &cs[i]
+			}
 			o := &detailOut{}
 			o.Body.Domains = make([]domainBody, 0, len(ds))
 			primary := ""
 			for _, d := range ds {
-				o.Body.Domains = append(o.Body.Domains, toDomainBody(d))
+				o.Body.Domains = append(o.Body.Domains, toDomainBody(d, certOf[d.ID]))
 				if d.IsPrimary {
 					primary = d.Name
 				}
@@ -602,33 +639,56 @@ func (s *Server) registerSites() {
 			})
 		})
 
-	type domainOut struct{ Body domainBody }
-	huma.Register(s.api, op("makeDomainPrimary", http.MethodPost, "/api/v1/domains/{id}/primary", "Make a domain its site's primary domain", tags, false),
-		func(ctx context.Context, in *domainIDIn) (*domainOut, error) {
-			d, site, _, err := s.loadDomainFor(ctx, in.ID)
+	// Redirects point at the primary domain, so changing it rewrites the
+	// edge config: a job, like every other domain change.
+	huma.Register(s.api, accepted("makeDomainPrimary", http.MethodPost, "/api/v1/domains/{id}/primary", "Make a domain its site's primary domain"),
+		func(ctx context.Context, in *domainIDIn) (*siteChange, error) {
+			d, site, a, err := s.loadDomainFor(ctx, in.ID)
 			if err != nil {
 				return nil, err
 			}
 			if err := requireNotDeleting(site); err != nil {
 				return nil, err
 			}
-			// Panel data only: the web server config does not depend on it.
-			err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-				q := s.Q.WithTx(tx)
+			return s.changeSites(ctx, a, "domain.primary", map[string]any{"name": d.Name}, func(q *sqlc.Queries) (sqlc.Site, error) {
 				if err := q.ClearPrimaryDomain(ctx, site.ID); err != nil {
-					return err
+					return site, err
 				}
-				return q.SetPrimaryDomain(ctx, d.ID)
+				if err := q.SetPrimaryDomain(ctx, d.ID); err != nil {
+					return site, err
+				}
+				return site, q.MarkSiteProvisioning(ctx, site.ID)
 			})
-			if err != nil {
-				return nil, errInternal()
-			}
-			_ = s.Audit.Write(ctx, audit.Entry{Action: "domain.primary", TargetType: "site", TargetID: site.ID.String(),
-				Metadata: map[string]any{"name": d.Name}})
-			d.IsPrimary = true
-			return &domainOut{Body: toDomainBody(d)}, nil
 		})
 
+	type domainPatchIn struct {
+		ID   uuid.UUID `path:"id"`
+		Body struct {
+			RedirectToPrimary bool `json:"redirect_to_primary" doc:"Send this domain's visitors to the site's primary domain (301)"`
+		}
+	}
+	huma.Register(s.api, accepted("updateDomain", http.MethodPatch, "/api/v1/domains/{id}", "Turn a domain's redirect to the primary domain on or off"),
+		func(ctx context.Context, in *domainPatchIn) (*siteChange, error) {
+			d, site, a, err := s.loadDomainFor(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			if err := requireNotDeleting(site); err != nil {
+				return nil, err
+			}
+			if d.IsPrimary && in.Body.RedirectToPrimary {
+				return nil, apiErr(http.StatusConflict, "domain_is_primary")
+			}
+			return s.changeSites(ctx, a, "domain.redirect", map[string]any{"name": d.Name, "redirect": in.Body.RedirectToPrimary},
+				func(q *sqlc.Queries) (sqlc.Site, error) {
+					if err := q.SetDomainRedirect(ctx, sqlc.SetDomainRedirectParams{ID: d.ID, RedirectToPrimary: in.Body.RedirectToPrimary}); err != nil {
+						return site, err
+					}
+					return site, q.MarkSiteProvisioning(ctx, site.ID)
+				})
+		})
+
+	type domainOut struct{ Body domainBody }
 	huma.Register(s.api, op("checkDomainDNS", http.MethodPost, "/api/v1/domains/{id}/dns-check", "Check that a domain's A/AAAA records point to this server", tags, false),
 		func(ctx context.Context, in *domainIDIn) (*domainOut, error) {
 			d, _, _, err := s.loadDomainFor(ctx, in.ID)
@@ -639,20 +699,36 @@ func (s *Server) registerSites() {
 			if err := s.limit(ctx, ratelimit.ExpensivePerUsr, p.UserID.String()); err != nil {
 				return nil, err
 			}
-			var server []netip.Addr
-			if s.Cfg != nil {
-				server = s.Cfg.ServerIPs
-			}
-			res := dnscheck.Check(ctx, net.DefaultResolver, d.Name, server)
-			b, err := json.Marshal(res)
+			d, _, err = s.checkDNS(ctx, d)
 			if err != nil {
-				return nil, errInternal()
+				return nil, err
 			}
-			if err := s.Q.SetDomainDNSCheck(ctx, sqlc.SetDomainDNSCheckParams{ID: d.ID, DnsCheck: b}); err != nil {
-				return nil, errInternal()
+			var cert *sqlc.Certificate
+			if c, err := s.Q.GetCertificate(ctx, d.ID); err == nil {
+				cert = &c
 			}
-			now := s.now()
-			d.DnsCheck, d.DnsCheckedAt = b, &now
-			return &domainOut{Body: toDomainBody(d)}, nil
+			return &domainOut{Body: toDomainBody(d, cert)}, nil
 		})
+
+	s.registerCertificates(accepted)
+}
+
+// checkDNS looks a domain up now and stores the result.
+func (s *Server) checkDNS(ctx context.Context, d sqlc.Domain) (sqlc.Domain, dnscheck.Result, error) {
+	var server []netip.Addr
+	var resolver dnscheck.Resolver = net.DefaultResolver
+	if s.Cfg != nil {
+		server, resolver = s.Cfg.ServerIPs, s.Cfg.Resolver()
+	}
+	res := dnscheck.Check(ctx, resolver, d.Name, server)
+	b, err := json.Marshal(res)
+	if err != nil {
+		return d, res, errInternal()
+	}
+	if err := s.Q.SetDomainDNSCheck(ctx, sqlc.SetDomainDNSCheckParams{ID: d.ID, DnsCheck: b}); err != nil {
+		return d, res, errInternal()
+	}
+	now := s.now()
+	d.DnsCheck, d.DnsCheckedAt = b, &now
+	return d, res, nil
 }
