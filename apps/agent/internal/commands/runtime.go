@@ -81,6 +81,26 @@ type dockerOps interface {
 	removeNetwork(ctx context.Context, name string) (bool, error)
 	// states maps account name to container state for every managed container.
 	states(ctx context.Context) (map[string]string, error)
+	// exec runs a command in a running container and waits for it. Output
+	// past the spec's caps is dropped (Truncated is set).
+	exec(ctx context.Context, name string, spec execSpec) (execResult, error)
+}
+
+// execSpec is one command run inside an account container.
+type execSpec struct {
+	User    string // "uid:gid"; never empty (the image's default is not trusted)
+	Cmd     []string
+	Env     []string
+	WorkDir string
+	Stdin   []byte // written, then closed; nil attaches no stdin
+	// MaxStdout and MaxStderr cap what is kept of each stream.
+	MaxStdout, MaxStderr int
+}
+
+type execResult struct {
+	ExitCode       int
+	Stdout, Stderr []byte
+	Truncated      bool
 }
 
 var errImageMissing = status.Error(codes.FailedPrecondition, "runtime_image_missing")
@@ -331,6 +351,28 @@ errorlog /home/site/logs/error.log {
 
 indexFiles                index.php, index.html
 
+# LiteSpeed's page cache (built in). Off unless the application asks for
+# it with response headers, which only the LiteSpeed Cache plugin sends.
+# Each vhost keeps its cache in the home (see the vhost files).
+module cache {
+  internal                1
+  ls_enabled              1
+  checkPrivateCache       1
+  checkPublicCache        1
+  maxCacheObjSize         10000000
+  maxStaleAge             200
+  qsCache                 1
+  reqCookieCache          1
+  respCookieCache         1
+  ignoreReqCacheCtrl      1
+  ignoreRespCacheCtrl     0
+  enableCache             0
+  expireInSeconds         3600
+  enablePrivateCache      0
+  privateExpireInSeconds  3600
+  storagePath             /home/site/.lscache/default
+}
+
 tuning {
   maxConnections          1000
   maxSSLConnections       0
@@ -392,6 +434,7 @@ virtualhost %[1]s {
 			h.WriteString("\ncontext exp:\\.(php[0-9]?|phtml|phar)$ {\n  allowBrowse             0\n}\n")
 		}
 		h.WriteString("\nrewrite {\n  enable                  1\n  autoLoadHtaccess        1\n}\n")
+		fmt.Fprintf(&h, "\nmodule cache {\n  storagePath             %s/%s/%s\n}\n", ctrHome, lscacheDir, v.Name)
 		files["ols/vhosts/"+v.Name+".conf"] = []byte(h.String())
 	}
 	return files

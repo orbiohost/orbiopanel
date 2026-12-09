@@ -57,6 +57,16 @@ RUN cd /usr/local/lsws \
  && rm -rf conf.dist/httpd_config.conf* conf.dist/vhosts conf.dist/templates conf.dist/cert \
  && mkdir -p extapp-sock
 
+# WP-CLI, pinned. The agent runs it inside the account's container as the
+# account's uid (PLAN P1-D8). Checked 2026-12-09: the sha256 below is of the
+# release phar, whose signature verifies against the WP-CLI release key
+# 63AF 7AA1 5067 C056 16FD DD88 A3A2 E8F2 26F0 BC06.
+ARG WP_CLI_VERSION="3.0.1"
+ADD --checksum=sha256:9fa301a5a49818abc77f5a0c70656978487cefc53150c1abc3ac2562d733a161 \
+    https://github.com/wp-cli/wp-cli/releases/download/v${WP_CLI_VERSION}/wp-cli-${WP_CLI_VERSION}.phar \
+    /usr/local/lib/orbio/wp-cli.phar
+RUN chmod 0644 /usr/local/lib/orbio/wp-cli.phar
+
 COPY admin_config.conf /usr/local/lsws/conf.dist/admin_config.conf
 COPY php-orbio.ini /etc/orbio/php.d/zz-orbio.ini
 COPY orbio-ols.sh /usr/local/bin/orbio-ols
@@ -64,7 +74,8 @@ RUN chmod 0755 /usr/local/bin/orbio-ols && chmod 0644 /etc/orbio/php.d/zz-orbio.
 
 LABEL org.opencontainers.image.title="orbiopanel-ols" \
       org.opencontainers.image.description="Orbiopanel per-account OpenLiteSpeed + PHP runtime" \
-      org.orbiopanel.php-versions="${PHP_VERSIONS}"
+      org.orbiopanel.php-versions="${PHP_VERSIONS}" \
+      org.orbiopanel.wp-cli-version="${WP_CLI_VERSION}"
 
 # Never root: the agent always sets the account's uid; this is the fallback.
 USER 65534:65534

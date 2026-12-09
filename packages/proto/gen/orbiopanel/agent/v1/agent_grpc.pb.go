@@ -57,6 +57,10 @@ const (
 	AgentService_PurgeDatabases_FullMethodName       = "/orbiopanel.agent.v1.AgentService/PurgeDatabases"
 	AgentService_ExportDatabase_FullMethodName       = "/orbiopanel.agent.v1.AgentService/ExportDatabase"
 	AgentService_ImportDatabase_FullMethodName       = "/orbiopanel.agent.v1.AgentService/ImportDatabase"
+	AgentService_WpInstall_FullMethodName            = "/orbiopanel.agent.v1.AgentService/WpInstall"
+	AgentService_WpList_FullMethodName               = "/orbiopanel.agent.v1.AgentService/WpList"
+	AgentService_WpUpdate_FullMethodName             = "/orbiopanel.agent.v1.AgentService/WpUpdate"
+	AgentService_WpLsCache_FullMethodName            = "/orbiopanel.agent.v1.AgentService/WpLsCache"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -156,6 +160,22 @@ type AgentServiceClient interface {
 	// account's import user, which may only use that database; DEFINER
 	// clauses are removed. SQL errors are a result (ok false), not a failure.
 	ImportDatabase(ctx context.Context, in *ImportDatabaseRequest, opts ...grpc.CallOption) (*ImportDatabaseResponse, error)
+	// WordPress (PLAN P1-D8). WP-CLI runs inside the account's container as
+	// the account's uid; its arguments are built here from typed fields,
+	// never passed through. WP-CLI failing is a result (ok false), not an
+	// RPC failure. One WordPress call per site at a time (wp_busy).
+	//
+	// Installs WordPress into an empty document root (or one holding only the
+	// page the agent put there): download, core verify-checksums, wp-config,
+	// install, then LiteSpeed Cache from wordpress.org, activated. On failure
+	// the document root is emptied again.
+	WpInstall(ctx context.Context, in *WpInstallRequest, opts ...grpc.CallOption) (*WpInstallResponse, error)
+	// Reads versions, plugins, themes and the LiteSpeed Cache setting.
+	WpList(ctx context.Context, in *WpListRequest, opts ...grpc.CallOption) (*WpListResponse, error)
+	// Updates core, plugins and themes, then verifies core checksums.
+	WpUpdate(ctx context.Context, in *WpUpdateRequest, opts ...grpc.CallOption) (*WpUpdateResponse, error)
+	// Turns LiteSpeed Cache on or off, or purges the site's cache.
+	WpLsCache(ctx context.Context, in *WpLsCacheRequest, opts ...grpc.CallOption) (*WpLsCacheResponse, error)
 }
 
 type agentServiceClient struct {
@@ -515,6 +535,46 @@ func (c *agentServiceClient) ImportDatabase(ctx context.Context, in *ImportDatab
 	return out, nil
 }
 
+func (c *agentServiceClient) WpInstall(ctx context.Context, in *WpInstallRequest, opts ...grpc.CallOption) (*WpInstallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WpInstallResponse)
+	err := c.cc.Invoke(ctx, AgentService_WpInstall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WpList(ctx context.Context, in *WpListRequest, opts ...grpc.CallOption) (*WpListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WpListResponse)
+	err := c.cc.Invoke(ctx, AgentService_WpList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WpUpdate(ctx context.Context, in *WpUpdateRequest, opts ...grpc.CallOption) (*WpUpdateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WpUpdateResponse)
+	err := c.cc.Invoke(ctx, AgentService_WpUpdate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WpLsCache(ctx context.Context, in *WpLsCacheRequest, opts ...grpc.CallOption) (*WpLsCacheResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WpLsCacheResponse)
+	err := c.cc.Invoke(ctx, AgentService_WpLsCache_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -612,6 +672,22 @@ type AgentServiceServer interface {
 	// account's import user, which may only use that database; DEFINER
 	// clauses are removed. SQL errors are a result (ok false), not a failure.
 	ImportDatabase(context.Context, *ImportDatabaseRequest) (*ImportDatabaseResponse, error)
+	// WordPress (PLAN P1-D8). WP-CLI runs inside the account's container as
+	// the account's uid; its arguments are built here from typed fields,
+	// never passed through. WP-CLI failing is a result (ok false), not an
+	// RPC failure. One WordPress call per site at a time (wp_busy).
+	//
+	// Installs WordPress into an empty document root (or one holding only the
+	// page the agent put there): download, core verify-checksums, wp-config,
+	// install, then LiteSpeed Cache from wordpress.org, activated. On failure
+	// the document root is emptied again.
+	WpInstall(context.Context, *WpInstallRequest) (*WpInstallResponse, error)
+	// Reads versions, plugins, themes and the LiteSpeed Cache setting.
+	WpList(context.Context, *WpListRequest) (*WpListResponse, error)
+	// Updates core, plugins and themes, then verifies core checksums.
+	WpUpdate(context.Context, *WpUpdateRequest) (*WpUpdateResponse, error)
+	// Turns LiteSpeed Cache on or off, or purges the site's cache.
+	WpLsCache(context.Context, *WpLsCacheRequest) (*WpLsCacheResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -723,6 +799,18 @@ func (UnimplementedAgentServiceServer) ExportDatabase(context.Context, *ExportDa
 }
 func (UnimplementedAgentServiceServer) ImportDatabase(context.Context, *ImportDatabaseRequest) (*ImportDatabaseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ImportDatabase not implemented")
+}
+func (UnimplementedAgentServiceServer) WpInstall(context.Context, *WpInstallRequest) (*WpInstallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WpInstall not implemented")
+}
+func (UnimplementedAgentServiceServer) WpList(context.Context, *WpListRequest) (*WpListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WpList not implemented")
+}
+func (UnimplementedAgentServiceServer) WpUpdate(context.Context, *WpUpdateRequest) (*WpUpdateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WpUpdate not implemented")
+}
+func (UnimplementedAgentServiceServer) WpLsCache(context.Context, *WpLsCacheRequest) (*WpLsCacheResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WpLsCache not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -1350,6 +1438,78 @@ func _AgentService_ImportDatabase_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_WpInstall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WpInstallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WpInstall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WpInstall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WpInstall(ctx, req.(*WpInstallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WpList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WpListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WpList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WpList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WpList(ctx, req.(*WpListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WpUpdate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WpUpdateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WpUpdate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WpUpdate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WpUpdate(ctx, req.(*WpUpdateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WpLsCache_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WpLsCacheRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WpLsCache(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WpLsCache_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WpLsCache(ctx, req.(*WpLsCacheRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1488,6 +1648,22 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ImportDatabase",
 			Handler:    _AgentService_ImportDatabase_Handler,
+		},
+		{
+			MethodName: "WpInstall",
+			Handler:    _AgentService_WpInstall_Handler,
+		},
+		{
+			MethodName: "WpList",
+			Handler:    _AgentService_WpList_Handler,
+		},
+		{
+			MethodName: "WpUpdate",
+			Handler:    _AgentService_WpUpdate_Handler,
+		},
+		{
+			MethodName: "WpLsCache",
+			Handler:    _AgentService_WpLsCache_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

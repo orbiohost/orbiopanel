@@ -94,7 +94,8 @@ test-agent-root: ## Agent tests that need root (real users, ownership, symlink c
 	@# Root gets its own build cache, so it never leaves root-owned files in yours.
 	sudo env "PATH=$$PATH" GOCACHE=/tmp/orbiopanel-root-gocache GOMODCACHE="$$(go env GOMODCACHE)" \
 	  ORBIO_TEST_OLS_IMAGE="$(ORBIO_TEST_OLS_IMAGE)" ORBIO_TEST_MARIADB_SOCKET="$(ORBIO_TEST_MARIADB_SOCKET)" \
-	  go test -count=1 -run Linux ./apps/agent/internal/commands/
+	  ORBIO_TEST_WORDPRESS="$(ORBIO_TEST_WORDPRESS)" \
+	  go test -count=1 -timeout 30m -run '$(or $(RUN),Linux)' ./apps/agent/internal/commands/
 
 test-edge-config: bin/caddy ## Render a sample edge config and check it with the real Caddy
 	@dir=$$(mktemp -d) && trap "rm -rf $$dir" EXIT && \

@@ -19,6 +19,9 @@ type fakeDocker struct {
 	containers map[string]*fakeCtr
 	networks   map[string]map[string]string
 	calls      []string
+	// execFn answers exec; nil fails every exec.
+	execFn func(name string, spec execSpec) (execResult, error)
+	execs  []execSpec
 }
 
 type fakeCtr struct {
@@ -87,6 +90,14 @@ func (d *fakeDocker) states(context.Context) (map[string]string, error) {
 		out[c.spec.Labels[labelAccount]] = c.state
 	}
 	return out, nil
+}
+
+func (d *fakeDocker) exec(_ context.Context, name string, spec execSpec) (execResult, error) {
+	d.execs = append(d.execs, spec)
+	if d.execFn == nil {
+		return execResult{}, errors.New("no exec in this test")
+	}
+	return d.execFn(name, spec)
 }
 
 const (

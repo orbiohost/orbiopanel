@@ -1,13 +1,17 @@
 package commands
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io"
 	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
 
 	cerrdefs "github.com/containerd/errdefs"
+	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/network"
@@ -200,6 +204,73 @@ func (d *Docker) states(ctx context.Context) (map[string]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// capWriter keeps the first max bytes written to it and drops the rest.
+type capWriter struct {
+	buf       bytes.Buffer
+	max       int
+	truncated bool
+}
+
+func (w *capWriter) Write(p []byte) (int, error) {
+	if room := w.max - w.buf.Len(); room < len(p) {
+		w.truncated = true
+		w.buf.Write(p[:max(room, 0)])
+		return len(p), nil
+	}
+	return w.buf.Write(p)
+}
+
+func (d *Docker) exec(ctx context.Context, name string, s execSpec) (execResult, error) {
+	if s.User == "" || len(s.Cmd) == 0 {
+		return execResult{}, errors.New("exec: user and command are required")
+	}
+	created, err := d.c.ExecCreate(ctx, name, client.ExecCreateOptions{
+		User: s.User, Cmd: s.Cmd, Env: s.Env, WorkingDir: s.WorkDir,
+		AttachStdin: s.Stdin != nil, AttachStdout: true, AttachStderr: true,
+	})
+	if err != nil {
+		return execResult{}, err
+	}
+	att, err := d.c.ExecAttach(ctx, created.ID, client.ExecAttachOptions{})
+	if err != nil {
+		return execResult{}, err
+	}
+	defer att.Close()
+	// Closing the connection when ctx ends unblocks the copy below. The
+	// process itself is bounded by the timeout(1) wrapper callers put in
+	// front of the command.
+	stop := context.AfterFunc(ctx, att.Close)
+	defer stop()
+	if s.Stdin != nil {
+		go func() {
+			_, _ = att.Conn.Write(s.Stdin)
+			_ = att.CloseWrite()
+		}()
+	}
+	out := &capWriter{max: s.MaxStdout}
+	errw := &capWriter{max: s.MaxStderr}
+	if _, err := stdcopy.StdCopy(out, errw, att.Reader); err != nil && !errors.Is(err, io.EOF) {
+		if ctx.Err() != nil {
+			return execResult{}, ctx.Err()
+		}
+		return execResult{}, err
+	}
+	if ctx.Err() != nil {
+		return execResult{}, ctx.Err()
+	}
+	ins, err := d.c.ExecInspect(ctx, created.ID, client.ExecInspectOptions{})
+	if err != nil {
+		return execResult{}, err
+	}
+	if ins.Running {
+		return execResult{}, errors.New("exec: still running after its output closed")
+	}
+	return execResult{
+		ExitCode: ins.ExitCode, Stdout: out.buf.Bytes(), Stderr: errw.buf.Bytes(),
+		Truncated: out.truncated || errw.truncated,
+	}, nil
 }
 
 var _ dockerOps = (*Docker)(nil)
