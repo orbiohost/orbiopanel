@@ -77,7 +77,7 @@ gen-check: gen ## Fail if generated files are out of date
 	git diff --exit-code -- apps/api/internal/db/sqlc packages/proto/gen apps/api/openapi.json packages/types/src
 
 ## --- checks ------------------------------------------------------------
-.PHONY: lint test test-go test-agent-root test-go-integration test-web e2e fuzz security check
+.PHONY: lint test test-go test-agent-root test-edge-config test-go-integration test-web e2e fuzz security check
 lint: ## Lint Go, proto and TypeScript
 	golangci-lint run ./apps/api/... ./apps/agent/... ./packages/proto/...
 	cd packages/proto && buf lint
@@ -95,6 +95,11 @@ test-agent-root: ## Agent tests that need root (real users, ownership, symlink c
 	sudo env "PATH=$$PATH" GOCACHE=/tmp/orbiopanel-root-gocache GOMODCACHE="$$(go env GOMODCACHE)" \
 	  ORBIO_TEST_OLS_IMAGE="$(ORBIO_TEST_OLS_IMAGE)" \
 	  go test -count=1 -run Linux ./apps/agent/internal/commands/
+
+test-edge-config: bin/caddy ## Render a sample edge config and check it with the real Caddy
+	@dir=$$(mktemp -d) && trap "rm -rf $$dir" EXIT && \
+	  ORBIO_TEST_EDGE_DUMP=$$dir go test -count=1 -run "^TestEdgeConfigDump\$$" ./apps/agent/internal/commands && \
+	  bin/caddy validate --config $$dir/caddy.json
 
 test-go-integration: ## Go integration tests against the dev Postgres and Redis
 	$(DEV_ENV) && ORBIO_INTEGRATION=1 go test -race -count=1 -tags integration ./apps/api/...
