@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -40,12 +41,16 @@ import (
 const testPassword = "correct horse battery staple 42"
 
 type env struct {
-	t    *testing.T
-	srv  *httptest.Server
-	pool *pgxpool.Pool
-	q    *sqlc.Queries
-	rdb  *redis.Client
-	lim  *ratelimit.Limiter
+	t   *testing.T
+	srv *httptest.Server
+	// origin is the panel's public origin. It names the host "localhost"
+	// because passkeys (WebAuthn) need a domain, not an IP; requests still
+	// go to srv.URL on 127.0.0.1.
+	origin string
+	pool   *pgxpool.Pool
+	q      *sqlc.Queries
+	rdb    *redis.Client
+	lim    *ratelimit.Limiter
 }
 
 var ipCounter atomic.Uint32
@@ -57,7 +62,9 @@ func newEnv(t *testing.T) *env {
 	}
 	ctx := context.Background()
 	ts := httptest.NewUnstartedServer(nil)
-	t.Setenv("ORBIO_PUBLIC_URL", "https://"+ts.Listener.Addr().String())
+	_, port, _ := net.SplitHostPort(ts.Listener.Addr().String())
+	origin := "https://localhost:" + port
+	t.Setenv("ORBIO_PUBLIC_URL", origin)
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +96,7 @@ func newEnv(t *testing.T) *env {
 	ts.Config.Handler = h
 	ts.StartTLS()
 	t.Cleanup(ts.Close)
-	return &env{t: t, srv: ts, pool: pool, q: q, rdb: rdb, lim: lim}
+	return &env{t: t, srv: ts, origin: origin, pool: pool, q: q, rdb: rdb, lim: lim}
 }
 
 // createUser inserts a user directly (there is no sign-up endpoint).
@@ -120,8 +127,9 @@ type browser struct {
 
 func (e *env) browser() *browser {
 	jar, _ := cookiejar.New(nil)
-	c := e.srv.Client()
-	c.Jar = jar
+	// srv.Client() returns one shared client: copy it so each browser keeps
+	// its own cookies.
+	c := &http.Client{Transport: e.srv.Client().Transport, Jar: jar}
 	n := ipCounter.Add(1)
 	return &browser{e: e, c: c, ip: fmt.Sprintf("198.51.%d.%d", (n>>8)&255, n&255)}
 }
@@ -141,7 +149,7 @@ func (b *browser) do(method, path string, body any) (int, map[string]any) {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Forwarded-For", b.ip)
 	if method != http.MethodGet {
-		req.Header.Set("Origin", b.e.srv.URL)
+		req.Header.Set("Origin", b.e.origin)
 		req.Header.Set("X-CSRF-Token", b.csrf)
 	}
 	res, err := b.c.Do(req)
@@ -360,7 +368,7 @@ func TestSessionCookieAttributes(t *testing.T) {
 	body, _ := json.Marshal(map[string]string{"email": email, "password": testPassword})
 	req, _ := http.NewRequest("POST", e.srv.URL+"/api/v1/auth/login", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Origin", e.srv.URL)
+	req.Header.Set("Origin", e.origin)
 	req.Header.Set("X-CSRF-Token", b.csrf)
 	req.Header.Set("X-Forwarded-For", b.ip)
 	res, err := b.c.Do(req)
