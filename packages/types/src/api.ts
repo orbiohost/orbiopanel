@@ -1192,6 +1192,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{id}/wordpress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WordPress on a site: version, plugins, themes, cache (as last checked) */
+        get: operations["getWordPress"];
+        put?: never;
+        /** Install WordPress and LiteSpeed Cache on a site; the admin password is shown once */
+        post: operations["installWordPress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/wordpress/lscache": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn LiteSpeed Cache on or off */
+        post: operations["setWordPressLsCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/wordpress/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Purge the site's page cache */
+        post: operations["purgeWordPressCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/wordpress/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read WordPress versions, plugins and themes again, and check for updates */
+        post: operations["scanWordPress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/wordpress/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update WordPress core, plugins and themes */
+        post: operations["updateWordPress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/diagnostics": {
         parameters: {
             query?: never;
@@ -1325,6 +1411,9 @@ export interface components {
         BackupCodesOutBody: {
             /** @description Shown once. Each code works one time. */
             codes: string[] | null;
+        };
+        CacheInBody: {
+            enabled: boolean;
         };
         CertBody: {
             /** Format: date-time */
@@ -1576,6 +1665,13 @@ export interface components {
         ForgotInputBody: {
             email: string;
         };
+        GetOutBody: {
+            /** @description Why it cannot be installed now (an error code) */
+            blocker?: string;
+            can_install: boolean;
+            /** @description Absent when WordPress was never installed on the site */
+            install?: components["schemas"]["WpBody"];
+        };
         GrantsInBody: {
             /** @description Every user that should have access; users left out get none */
             grants: components["schemas"]["Item"][] | null;
@@ -1609,6 +1705,29 @@ export interface components {
             /** Format: int64 */
             uptime_seconds: number;
         };
+        InstallInBody: {
+            /** @example me@example.com */
+            admin_email: string;
+            /**
+             * @description Not "admin": a guessable name invites attacks
+             * @example editor
+             */
+            admin_user: string;
+            /**
+             * @description Language WordPress is installed in; default en_US
+             * @enum {string}
+             */
+            locale?: "en_US" | "hi_IN";
+            /** @example My blog */
+            title: string;
+        };
+        InstallOutBody: {
+            /** @description Shown once; never stored */
+            admin_password: string;
+            admin_user: string;
+            install: components["schemas"]["WpBody"];
+            job: components["schemas"]["JobBody"];
+        };
         Item: {
             /** @enum {string} */
             access: "all" | "read_only";
@@ -1628,6 +1747,9 @@ export interface components {
             started_at?: string;
             /** @enum {string} */
             status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        };
+        JobOutBody: {
+            job: components["schemas"]["JobBody"];
         };
         ListDBOutBody: {
             items: components["schemas"]["DatabaseBody"][] | null;
@@ -1947,6 +2069,14 @@ export interface components {
              */
             php_version?: string;
         };
+        UpdateInBody1: {
+            /** @description Update WordPress itself to the newest version */
+            core?: boolean;
+            /** @description Plugin slugs to update */
+            plugins?: string[] | null;
+            /** @description Theme slugs to update */
+            themes?: string[] | null;
+        };
         UploadInBody: {
             /** @description PEM certificate chain, the domain's certificate first */
             certificate: string;
@@ -1981,6 +2111,38 @@ export interface components {
             /** Format: int64 */
             size: number;
         };
+        WpBody: {
+            admin_email: string;
+            admin_user: string;
+            /** Format: date-time */
+            created_at: string;
+            database_id?: string;
+            last_error?: string;
+            /** @description The LiteSpeed Cache plugin is installed and active */
+            lscache_active: boolean;
+            lscache_enabled: boolean;
+            /** @description Folder WordPress is in, relative to the account home */
+            path: string;
+            plugins: components["schemas"]["WpComponent"][] | null;
+            /** Format: date-time */
+            scanned_at?: string;
+            site_id: string;
+            /** @enum {string} */
+            status: "installing" | "active" | "failed";
+            themes: components["schemas"]["WpComponent"][] | null;
+            /** @description Newest WordPress version offered; empty when up to date */
+            update_version: string;
+            /** Format: date-time */
+            updated_at: string;
+            version: string;
+        };
+        WpComponent: {
+            name: string;
+            status: string;
+            title: string;
+            update_version?: string;
+            version: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1997,6 +2159,7 @@ export type AddDomainInBody = components['schemas']['AddDomainInBody'];
 export type ArchiveInBody = components['schemas']['ArchiveInBody'];
 export type ArchiveOutBody = components['schemas']['ArchiveOutBody'];
 export type BackupCodesOutBody = components['schemas']['BackupCodesOutBody'];
+export type CacheInBody = components['schemas']['CacheInBody'];
 export type CertBody = components['schemas']['CertBody'];
 export type ChmodInBody = components['schemas']['ChmodInBody'];
 export type CodeInputBody = components['schemas']['CodeInputBody'];
@@ -2023,12 +2186,16 @@ export type ExtractOutBody = components['schemas']['ExtractOutBody'];
 export type FileEntryBody = components['schemas']['FileEntryBody'];
 export type FileEntryOutBody = components['schemas']['FileEntryOutBody'];
 export type ForgotInputBody = components['schemas']['ForgotInputBody'];
+export type GetOutBody = components['schemas']['GetOutBody'];
 export type GrantsInBody = components['schemas']['GrantsInBody'];
 export type HealthOutBody = components['schemas']['HealthOutBody'];
 export type ImportInBody = components['schemas']['ImportInBody'];
 export type InfoOutBody = components['schemas']['InfoOutBody'];
+export type InstallInBody = components['schemas']['InstallInBody'];
+export type InstallOutBody = components['schemas']['InstallOutBody'];
 export type Item = components['schemas']['Item'];
 export type JobBody = components['schemas']['JobBody'];
+export type JobOutBody = components['schemas']['JobOutBody'];
 export type ListDbOutBody = components['schemas']['ListDBOutBody'];
 export type ListOutBody = components['schemas']['ListOutBody'];
 export type ListOutBody1 = components['schemas']['ListOutBody1'];
@@ -2078,10 +2245,13 @@ export type TrashEntryBody = components['schemas']['TrashEntryBody'];
 export type TrashListOutBody = components['schemas']['TrashListOutBody'];
 export type TrashOutBody = components['schemas']['TrashOutBody'];
 export type UpdateInBody = components['schemas']['UpdateInBody'];
+export type UpdateInBody1 = components['schemas']['UpdateInBody1'];
 export type UploadInBody = components['schemas']['UploadInBody'];
 export type UploadInBody1 = components['schemas']['UploadInBody1'];
 export type UploadOutBody = components['schemas']['UploadOutBody'];
 export type UploadStatusOutBody = components['schemas']['UploadStatusOutBody'];
+export type WpBody = components['schemas']['WpBody'];
+export type WpComponent = components['schemas']['WpComponent'];
 export type $defs = Record<string, never>;
 export interface operations {
     listAccounts: {
@@ -4742,6 +4912,204 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getWordPress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    installWordPress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setWordPressLsCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CacheInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    purgeWordPressCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    scanWordPress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateWordPress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody1"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
                 };
             };
             /** @description Error */
