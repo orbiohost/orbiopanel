@@ -32,7 +32,9 @@ export function CrowdSecCard() {
   })
   const lift = useMutation({
     mutationFn: (d: CrowdSecDecision) =>
-      call(api.DELETE("/api/v1/security/crowdsec/decisions/{id}", { params: { path: { id: String(d.id) } } })),
+      call(
+        api.DELETE("/api/v1/security/crowdsec/decisions/{id}", { params: { path: { id: String(d.id) } } }),
+      ),
     onSuccess: () => {
       toast.success(t("decision_lifted"))
       setLifting(null)
