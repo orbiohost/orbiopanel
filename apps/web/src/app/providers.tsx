@@ -36,11 +36,28 @@ function makeClient() {
   })
 }
 
+let nonceSet = false
+
+/**
+ * The nonce the page's CSP allows: the one on the document's own scripts.
+ * Not the prop on later renders: each client-side navigation fetches the
+ * page again and the server mints a new nonce for that response, but the
+ * document keeps the CSP header of its first load.
+ */
+function setDocumentNonce(fallback: string | undefined) {
+  if (nonceSet || typeof window === "undefined") return
+  // Browsers hide the nonce attribute but keep the property.
+  const n = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce ?? fallback
+  if (!n) return
+  setNonce(n)
+  nonceSet = true
+}
+
 export function Providers({ nonce, children }: { nonce: string | undefined; children: React.ReactNode }) {
   const [client] = useState(makeClient)
-  // Radix's scroll lock (react-remove-scroll) injects <style> tags when a menu
-  // or dialog opens; get-nonce is where it reads the CSP nonce from.
-  if (typeof window !== "undefined" && nonce) setNonce(nonce)
+  // Radix's scroll lock (react-remove-scroll), CodeMirror and xterm.js add
+  // <style> tags; get-nonce is where they read the CSP nonce from.
+  setDocumentNonce(nonce)
   return (
     <ThemeProvider
       attribute="class"

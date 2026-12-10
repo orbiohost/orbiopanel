@@ -19,4 +19,6 @@ export async function setPanelTheme(page: Page, theme: "light" | "dark") {
   await page.getByTestId("theme-toggle").click()
   await page.getByRole("menuitemradio", { name: theme === "dark" ? "Dark" : "Light" }).click()
   await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${theme}\\b`))
+  // Until the menu has closed, Radix keeps the rest of the page aria-hidden.
+  await expect(page.getByRole("menu")).toHaveCount(0)
 }

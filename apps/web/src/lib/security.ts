@@ -50,6 +50,13 @@ export const SONNER_STYLE_HASH = "'sha256-StEaX+se6YS7pqjzrzMIA0KaX9zF/8zAhvQXZA
 export const EMPTY_STYLE_HASH = "'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='"
 
 /**
+ * Radix Select renders one fixed <style> element in its list (hiding the
+ * scrollbar), without a nonce. Allowed by hash like Sonner's; the unit test
+ * recomputes it from the installed package.
+ */
+export const RADIX_SELECT_STYLE_HASH = "'sha256-441zG27rExd4/il+NvIqyL8zFx5XmyNQtE381kSkUJk='"
+
+/**
  * The page CSP. Scripts need the per-request nonce ('strict-dynamic' lets
  * Next's nonced bootstrap load its chunks). Style elements need the nonce in
  * production; style *attributes* are allowed because React and Radix set
@@ -63,7 +70,7 @@ export function buildCsp(nonce: string, dev: boolean): string {
     // (A hash or nonce would switch 'unsafe-inline' off, so dev gets neither.)
     dev
       ? "style-src-elem 'self' 'unsafe-inline'"
-      : `style-src-elem 'self' 'nonce-${nonce}' ${SONNER_STYLE_HASH} ${EMPTY_STYLE_HASH}`,
+      : `style-src-elem 'self' 'nonce-${nonce}' ${SONNER_STYLE_HASH} ${RADIX_SELECT_STYLE_HASH} ${EMPTY_STYLE_HASH}`,
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",

@@ -1,5 +1,9 @@
 import { z } from "zod"
 
+// Zod would otherwise probe for eval (new Function) to speed up parsing. The
+// panel's CSP forbids eval, so the probe only fails and logs a CSP violation.
+z.config({ jitless: true })
+
 // Client-side form rules. They mirror the API's rules for fast feedback; the
 // API re-checks everything (breached-password list, email similarity, etc).
 // Messages are translation keys under "validation".
