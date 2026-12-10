@@ -54,7 +54,7 @@ export const sections: readonly Section[] = [
   { key: "dashboard", href: "/dashboard", icon: LayoutDashboard, phase: 0, group: "overview" },
   { key: "sites", href: "/sites", icon: Globe, phase: 1, live: true, group: "hosting" },
   { key: "wordpress", href: "/wordpress", icon: WordPressIcon, phase: 1, live: true, group: "hosting" },
-  { key: "apps", href: "/apps", icon: AppWindow, phase: 2, group: "hosting" },
+  { key: "apps", href: "/apps", icon: AppWindow, phase: 2, live: true, group: "hosting" },
   { key: "email", href: "/email", icon: Mail, phase: 4, group: "hosting" },
   { key: "dns", href: "/dns", icon: Network, phase: 3, group: "hosting" },
   { key: "databases", href: "/databases", icon: Database, phase: 1, live: true, group: "hosting" },

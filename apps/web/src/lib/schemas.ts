@@ -212,3 +212,35 @@ export const wpInstallSchema = z.object({
   admin_email: email,
   locale: z.enum(["en_US", "hi_IN"]),
 })
+
+// One line without control characters (the API's rule for app commands).
+// eslint-disable-next-line no-control-regex
+const oneLine = /^[^\x00-\x08\x0a-\x1f\x7f\u2028\u2029]*$/
+
+/** An app's settings; the API checks the same rules (validate/apps.go). */
+export const appSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9-]{0,30}[a-z0-9]$/, "app_name")
+    .refine((v) => !v.includes("--"), "app_name"),
+  runtime_version: z.string().min(1, "required"),
+  preset: z.string().min(1, "required"),
+  git_url: z
+    .string()
+    .trim()
+    .max(512, "git_url")
+    .regex(/^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?(\/[A-Za-z0-9._~-]+)+\/?$/, "git_url"),
+  git_branch: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/, "git_branch")
+    .refine((v) => !v.includes("..") && !v.endsWith("/") && !v.endsWith(".lock"), "git_branch"),
+  build_cmd: z.string().trim().max(4096, "app_command").regex(oneLine, "app_command"),
+  release_cmd: z.string().trim().max(4096, "app_command").regex(oneLine, "app_command"),
+  start_cmd: z.string().trim().min(1, "required").max(4096, "app_command").regex(oneLine, "app_command"),
+  health_path: z
+    .string()
+    .trim()
+    .regex(/^(\/[!-~]{0,199})?$/, "health_path"),
+})

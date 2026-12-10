@@ -169,6 +169,17 @@ describe("translations", () => {
       "invalid_cron_command",
       "cron_limit_reached",
       "invalid_cron_request",
+      "invalid_app_name",
+      "invalid_app_preset",
+      "invalid_git_url",
+      "invalid_git_branch",
+      "invalid_app_command",
+      "invalid_health_path",
+      "app_name_taken",
+      "app_limit_reached",
+      "apps_unavailable",
+      "runtime_version_unavailable",
+      "app_busy",
     ]
     const missing = codes.filter((c) => !enFlat.has(`errors.${c}`))
     expect(missing).toEqual([])
