@@ -362,3 +362,97 @@ export function SiteTrafficCard({ siteId }: { siteId: string }) {
     </Card>
   )
 }
+
+/** An app's usage and traffic (app detail). */
+export function AppStatsCard({ appId }: { appId: string }) {
+  const t = useTranslations("stats")
+  const f = useFormats()
+  const [range, setRange] = useState<StatsRange>("24h")
+  const [table, setTable] = useState(false)
+  const q = useQuery({
+    queryKey: keys.appStats(appId, range),
+    queryFn: () =>
+      call(api.GET("/api/v1/apps/{id}/stats", { params: { path: { id: appId }, query: { range } } })),
+    refetchInterval: statsRefetchMs(range),
+  })
+  const step = q.data?.step_seconds ?? 60
+  const rows = toRows(q.data?.points, step, (p) => ({
+    cpu: p.cpu_percent,
+    mem: p.memory_bytes,
+    memLimit: p.memory_limit_bytes,
+    rx: p.net_rx_bps,
+    tx: p.net_tx_bps,
+    req: p.requests,
+  }))
+  const stepLabel = step === 60 ? t("step_60") : step === 300 ? t("step_300") : t("step_3600")
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ChartArea className="text-muted-foreground size-4" /> <h2>{t("app_title")}</h2>
+        </CardTitle>
+        <CardDescription>
+          {q.data
+            ? t("site_totals", {
+                requests: f.count(q.data.total_requests),
+                bytes: f.bytes(q.data.total_bytes),
+                range: t(`range_${range}`),
+              })
+            : t("app_desc")}
+        </CardDescription>
+        <CardAction className="flex flex-wrap items-center justify-end gap-2">
+          <ViewToggle table={table} onChange={setTable} />
+          <RangePicker value={range} onChange={setRange} />
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        {q.isError ? (
+          <LoadError error={q.error} />
+        ) : q.isPending ? (
+          <ChartsSkeleton n={4} />
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2">
+            <MetricChart
+              title={t("cpu")}
+              hint={t("cpu_account_hint")}
+              rows={rows}
+              series={[{ key: "cpu", label: t("cpu"), slot: 1 }]}
+              format={f.pct}
+              range={range}
+              table={table}
+            />
+            <MetricChart
+              title={t("memory")}
+              rows={rows}
+              series={[{ key: "mem", label: t("memory"), slot: 1 }]}
+              format={f.bytes}
+              range={range}
+              max={latest(rows, "memLimit") ?? undefined}
+              table={table}
+            />
+            <MetricChart
+              title={t("requests")}
+              hint={t("per_step", { step: stepLabel })}
+              rows={rows}
+              series={[{ key: "req", label: t("requests"), slot: 1 }]}
+              format={f.count}
+              range={range}
+              table={table}
+            />
+            <MetricChart
+              title={t("network")}
+              rows={rows}
+              series={[
+                { key: "rx", label: t("net_in"), slot: 1 },
+                { key: "tx", label: t("net_out"), slot: 2 },
+              ]}
+              format={f.rate}
+              range={range}
+              table={table}
+            />
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

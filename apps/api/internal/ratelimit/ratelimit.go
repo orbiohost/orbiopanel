@@ -52,6 +52,9 @@ var (
 	AppPerUser = Rule{"app_user", 60, time.Minute}
 	// DeployPerUser bounds deploys; each one runs a build of up to 15 minutes.
 	DeployPerUser = Rule{"deploy_user", 10, time.Minute}
+	// AppLogsPerUser bounds opening live app logs (the page reconnects
+	// after each deploy).
+	AppLogsPerUser = Rule{"app_logs_user", 30, time.Minute}
 )
 
 // Limiter checks rules against Redis.

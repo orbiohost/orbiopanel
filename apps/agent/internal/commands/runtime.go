@@ -101,6 +101,9 @@ type dockerOps interface {
 	logTail(ctx context.Context, name string, lines int) ([]byte, error)
 	// listLabeled lists every container (running or not) with label key=value.
 	listLabeled(ctx context.Context, key, value string) ([]ctrInfo, error)
+	// logStream copies a container's output with Docker's timestamps: the
+	// last tail lines, then, with follow, new ones until it stops.
+	logStream(ctx context.Context, name string, tail int, follow bool, stdout, stderr io.Writer) error
 }
 
 // ctrInfo is one container found by listLabeled.
@@ -167,6 +170,8 @@ type ctrSpec struct {
 	Env        []string `json:"env,omitempty"`
 	WorkDir    string   `json:"work_dir,omitempty"`
 	NoRestart  bool     `json:"no_restart,omitempty"`
+	// LogFiles is how many 10 MB log files Docker keeps (default 3).
+	LogFiles int `json:"log_files,omitempty"`
 	// Labels are set on the container but not hashed (they carry the hash).
 	Labels map[string]string `json:"-"`
 }

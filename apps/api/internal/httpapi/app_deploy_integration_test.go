@@ -7,10 +7,13 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net/http"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/coder/websocket"
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
 	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
@@ -36,6 +39,15 @@ type fakeDeployAgent struct {
 	edges     [][]*agentv1.EdgeHost
 	removed   []*agentv1.RemoveAppRequest
 	prunes    [][]string
+	logReqs   []*agentv1.AppLogsRequest
+}
+
+func (f *fakeDeployAgent) AppLogs(r *agentv1.AppLogsRequest, st grpc.ServerStreamingServer[agentv1.AppLogsResponse]) error {
+	f.mu.Lock()
+	f.logReqs = append(f.logReqs, r)
+	f.mu.Unlock()
+	_ = st.Send(&agentv1.AppLogsResponse{Text: "listening on 8080", UnixNano: 1_765_353_600_123_000_000})
+	return st.Send(&agentv1.AppLogsResponse{Stderr: true, Text: "warn: slow"})
 }
 
 func (f *fakeDeployAgent) PruneReleases(_ context.Context, r *agentv1.PruneReleasesRequest) (*agentv1.PruneReleasesResponse, error) {
@@ -374,5 +386,108 @@ func TestAppDeploy(t *testing.T) {
 	e.runAppJob(agent, jobs.TypeAppRemove, map[string]any{"id": jobID}, acc.ID, map[string]any{"app_id": id, "name": "shop-api"})
 	if agent.hostFor(domain) != nil || len(agent.removed) != 1 || agent.removed[0].GetApp().GetName() != "shop-api" {
 		t.Fatalf("after delete: host %v, removed %v", agent.hostFor(domain), agent.removed)
+	}
+}
+
+// dialWS opens a WebSocket on path; it returns the HTTP status when the
+// handshake is refused.
+func (b *browser) dialWS(path, origin string) (*websocket.Conn, int) {
+	b.e.t.Helper()
+	u := strings.Replace(b.e.srv.URL, "https://", "wss://", 1) + path
+	h := http.Header{}
+	h.Set("Origin", origin)
+	h.Set("X-Forwarded-For", b.ip)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	c, res, err := websocket.Dial(ctx, u, &websocket.DialOptions{HTTPClient: b.c, HTTPHeader: h}) //nolint:bodyclose // closed below when refused; the library owns it otherwise
+	if err != nil {
+		if res == nil {
+			b.e.t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		return nil, res.StatusCode
+	}
+	b.e.t.Cleanup(func() { _ = c.CloseNow() })
+	return c, http.StatusSwitchingProtocols
+}
+
+// readAll reads JSON messages until the server closes the socket.
+func readAll(t *testing.T, c *websocket.Conn) []map[string]any {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	var out []map[string]any
+	for {
+		_, b, err := c.Read(ctx)
+		if err != nil {
+			return out
+		}
+		var m map[string]any
+		if json.Unmarshal(b, &m) != nil {
+			t.Fatalf("not JSON: %q", b)
+		}
+		out = append(out, m)
+	}
+}
+
+func TestAppLogs(t *testing.T) {
+	agent := &fakeDeployAgent{}
+	e := newEnvWith(t, agent)
+	owner, email := e.createUser(authz.RoleUser)
+	acc := e.createAccount(owner.ID)
+	if _, err := e.pool.Exec(context.Background(), "UPDATE hosting_accounts SET runtime_state = 'running' WHERE id = $1", acc.ID); err != nil {
+		t.Fatal(err)
+	}
+	b := e.browser()
+	b.login(email)
+	app := b.must(201, "POST", "/api/v1/accounts/"+acc.ID.String()+"/apps", appBodyFor("log-app"))
+	id := app["id"].(string)
+	path := "/api/v1/apps/" + id + "/logs"
+	path = strings.Replace(path, "/api/v1/", "/ws/v1/", 1)
+
+	// Not deployed yet.
+	c, st := b.dialWS(path, e.origin)
+	if st != http.StatusSwitchingProtocols {
+		t.Fatalf("dial: %d", st)
+	}
+	if ms := readAll(t, c); len(ms) != 1 || ms[0]["type"] != "error" || ms[0]["code"] != "app_not_running" {
+		t.Fatalf("before deploy: %v", ms)
+	}
+
+	out := b.must(202, "POST", "/api/v1/apps/"+id+"/deploy", map[string]any{})
+	e.runAppJob(agent, jobs.TypeAppDeploy, out["job"].(map[string]any), acc.ID, map[string]any{"app_id": id})
+	c, _ = b.dialWS(path+"?tail=50", e.origin)
+	ms := readAll(t, c)
+	if len(ms) != 4 || ms[0]["type"] != "ready" || ms[0]["release"].(float64) != 1 ||
+		ms[1]["stream"] != "out" || ms[1]["text"] != "listening on 8080" || ms[1]["t"].(float64) != 1_765_353_600_123 ||
+		ms[2]["stream"] != "err" || ms[2]["t"] != nil || ms[3]["type"] != "end" {
+		t.Fatalf("logs = %v", ms)
+	}
+	r := agent.logReqs[len(agent.logReqs)-1]
+	var port int32
+	if err := e.pool.QueryRow(context.Background(), "SELECT port_a FROM apps WHERE id = $1", id).Scan(&port); err != nil {
+		t.Fatal(err)
+	}
+	got := b.must(200, "GET", "/api/v1/apps/"+id, nil)
+	if r.GetReleaseId() != got["current_release_id"] || r.GetPort() != uint32(port) || r.GetTail() != 50 || !r.GetFollow() || //nolint:gosec // test
+		r.GetApp().GetName() != "log-app" {
+		t.Fatalf("agent request = %v", r)
+	}
+
+	// Refused: a foreign origin, a bad tail, someone else.
+	if _, st := b.dialWS(path, "https://evil.example"); st != http.StatusForbidden {
+		t.Fatalf("foreign origin: %d", st)
+	}
+	if _, st := b.dialWS(path+"?tail=5000", e.origin); st != http.StatusUnprocessableEntity {
+		t.Fatalf("tail: %d", st)
+	}
+	_, otherEmail := e.createUser(authz.RoleUser)
+	ob := e.browser()
+	ob.login(otherEmail)
+	if _, st := ob.dialWS(path, e.origin); st != http.StatusNotFound {
+		t.Fatalf("other user: %d", st)
+	}
+	if _, st := e.browser().dialWS(path, e.origin); st != http.StatusUnauthorized {
+		t.Fatalf("signed out: %d", st)
 	}
 }

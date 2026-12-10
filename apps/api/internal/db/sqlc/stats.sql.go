@@ -95,7 +95,19 @@ INSERT INTO metric_points (scope, scope_id, res, ts, cpu_pct, mem_bytes, mem_tot
   net_rx_bps, net_tx_bps, disk_read_bps, disk_write_bps, disk_used_bytes, disk_total_bytes, requests, bytes_out)
 VALUES ($1, $2, 60, date_trunc('minute', $3::timestamptz), $4, $5, $6, $7,
   $8, $9, $10, $11, $12, $13, $14, $15)
-ON CONFLICT (scope, scope_id, res, ts) DO NOTHING
+ON CONFLICT (scope, scope_id, res, ts) DO UPDATE SET
+  cpu_pct = COALESCE(metric_points.cpu_pct, EXCLUDED.cpu_pct),
+  mem_bytes = COALESCE(metric_points.mem_bytes, EXCLUDED.mem_bytes),
+  mem_total_bytes = COALESCE(metric_points.mem_total_bytes, EXCLUDED.mem_total_bytes),
+  load1 = COALESCE(metric_points.load1, EXCLUDED.load1),
+  net_rx_bps = COALESCE(metric_points.net_rx_bps, EXCLUDED.net_rx_bps),
+  net_tx_bps = COALESCE(metric_points.net_tx_bps, EXCLUDED.net_tx_bps),
+  disk_read_bps = COALESCE(metric_points.disk_read_bps, EXCLUDED.disk_read_bps),
+  disk_write_bps = COALESCE(metric_points.disk_write_bps, EXCLUDED.disk_write_bps),
+  disk_used_bytes = COALESCE(metric_points.disk_used_bytes, EXCLUDED.disk_used_bytes),
+  disk_total_bytes = COALESCE(metric_points.disk_total_bytes, EXCLUDED.disk_total_bytes),
+  requests = COALESCE(metric_points.requests, EXCLUDED.requests),
+  bytes_out = COALESCE(metric_points.bytes_out, EXCLUDED.bytes_out)
 `
 
 type InsertMetricPointParams struct {
@@ -116,8 +128,9 @@ type InsertMetricPointParams struct {
 	BytesOut       *int64
 }
 
-// InsertMetricPoint stores one raw (one-minute) point; a second point for
-// the same minute is ignored.
+// InsertMetricPoint stores one raw (one-minute) point. A second point for
+// the same minute only fills columns the first left empty (an app's usage
+// and its requests arrive separately).
 func (q *Queries) InsertMetricPoint(ctx context.Context, arg InsertMetricPointParams) error {
 	_, err := q.db.Exec(ctx, insertMetricPoint,
 		arg.Scope,
@@ -225,6 +238,7 @@ WHERE (p.res = 60 AND p.ts < now() - interval '7 days')
    OR (p.res = 3600 AND p.ts < now() - interval '13 months')
    OR (p.scope = 'account' AND NOT EXISTS (SELECT 1 FROM hosting_accounts a WHERE a.id = p.scope_id))
    OR (p.scope = 'site' AND NOT EXISTS (SELECT 1 FROM sites s WHERE s.id = p.scope_id))
+   OR (p.scope = 'app' AND NOT EXISTS (SELECT 1 FROM apps a WHERE a.id = p.scope_id))
 `
 
 // PruneMetrics applies retention and drops points and counters of deleted
@@ -373,15 +387,46 @@ func (q *Queries) StatsAccounts(ctx context.Context) ([]StatsAccountsRow, error)
 	return items, nil
 }
 
+const statsApps = `-- name: StatsApps :many
+SELECT a.id, h.name AS account FROM apps a JOIN hosting_accounts h ON h.id = a.account_id
+`
+
+type StatsAppsRow struct {
+	ID      uuid.UUID
+	Account string
+}
+
+func (q *Queries) StatsApps(ctx context.Context) ([]StatsAppsRow, error) {
+	rows, err := q.db.Query(ctx, statsApps)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsAppsRow
+	for rows.Next() {
+		var i StatsAppsRow
+		if err := rows.Scan(&i.ID, &i.Account); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const statsDomains = `-- name: StatsDomains :many
-SELECT d.name, s.id AS site_id FROM domains d JOIN sites s ON s.id = d.site_id
+SELECT d.name, d.site_id, d.app_id FROM domains d
 `
 
 type StatsDomainsRow struct {
 	Name   string
-	SiteID uuid.UUID
+	SiteID *uuid.UUID
+	AppID  *uuid.UUID
 }
 
+// Every domain with its site or app.
 func (q *Queries) StatsDomains(ctx context.Context) ([]StatsDomainsRow, error) {
 	rows, err := q.db.Query(ctx, statsDomains)
 	if err != nil {
@@ -391,7 +436,7 @@ func (q *Queries) StatsDomains(ctx context.Context) ([]StatsDomainsRow, error) {
 	var items []StatsDomainsRow
 	for rows.Next() {
 		var i StatsDomainsRow
-		if err := rows.Scan(&i.Name, &i.SiteID); err != nil {
+		if err := rows.Scan(&i.Name, &i.SiteID, &i.AppID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

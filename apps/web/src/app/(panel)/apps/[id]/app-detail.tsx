@@ -41,6 +41,7 @@ import { CheckboxField, TextField, useValidationMessage } from "@/components/for
 import { JobProgress } from "@/components/job-progress/job-progress"
 import { PageHeader } from "@/components/page-header"
 import { PasswordInput } from "@/components/password-input"
+import { AppStatsCard } from "@/components/stats/cards"
 import { SideSheetForm } from "@/components/side-sheet-form"
 import { useErrorMessage } from "@/hooks/use-error-message"
 import { api } from "@/lib/api/client"
@@ -50,6 +51,7 @@ import { domainAddSchema, envVarsSchema } from "@/lib/schemas"
 
 import { CertBadge, DnsBadge } from "../../sites/site-ui"
 import { AppStatus } from "../apps-view"
+import { AppLogsCard } from "./app-logs"
 
 type Started = { job: { id: string } }
 type EnvForm = z.input<typeof envVarsSchema>
@@ -219,6 +221,9 @@ export function AppDetailView({ id, initialJob }: { id: string; initialJob?: str
         onAdd={() => setAdding(true)}
         onRemove={setRemoving}
       />
+      {/* A new live release means a new container: reconnect to it. */}
+      <AppLogsCard key={a.current_release_id ?? "none"} appId={id} />
+      <AppStatsCard appId={id} />
       <EnvCard
         vars={env.data?.items ?? undefined}
         loading={env.isPending}

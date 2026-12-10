@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -487,6 +488,86 @@ func TestPruneReleases(t *testing.T) {
 	}
 	if _, err := s.PruneReleases(context.Background(), &agentv1.PruneReleasesRequest{Meta: meta(), App: appRef(), Keep: []string{"../x"}}); err == nil {
 		t.Fatal("bad keep id accepted")
+	}
+}
+
+type fakeLogStream struct {
+	grpc.ServerStream
+	ctx  context.Context
+	msgs []*agentv1.AppLogsResponse
+}
+
+func (f *fakeLogStream) Context() context.Context { return f.ctx }
+func (f *fakeLogStream) Send(m *agentv1.AppLogsResponse) error {
+	f.msgs = append(f.msgs, m)
+	return nil
+}
+
+func TestAppLogs(t *testing.T) {
+	s, d := newAppsService(t)
+	stubHealth(t, func(string) (int, error) { return 200, nil })
+	if _, err := s.StartAppRelease(context.Background(), startReq(relA, 40001)); err != nil {
+		t.Fatal(err)
+	}
+	if d.containers[appContainer(relA, 40001)].spec.LogFiles != 5 {
+		t.Fatal("app logs not rotated over 5 files")
+	}
+	st := &fakeLogStream{ctx: context.Background()}
+	req := &agentv1.AppLogsRequest{Meta: meta(), App: appRef(), ReleaseId: relA, Port: 40001, Tail: 200, Follow: true}
+	if err := s.AppLogs(req, st); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(d.calls, "logs "+appContainer(relA, 40001)+" 200 true") {
+		t.Fatalf("calls = %v", d.calls)
+	}
+	var got []string
+	for _, m := range st.msgs {
+		got = append(got, fmt.Sprintf("%v|%d|%s", m.GetStderr(), m.GetUnixNano(), m.GetText()))
+	}
+	want := []string{
+		"false|" + fmt.Sprint(time.Date(2026, 12, 10, 8, 0, 0, 123456789, time.UTC).UnixNano()) + "|listening on 8080",
+		"false|" + fmt.Sprint(time.Date(2026, 12, 10, 8, 0, 1, 0, time.UTC).UnixNano()) + "|GET / 200",
+		"true|" + fmt.Sprint(time.Date(2026, 12, 10, 8, 0, 2, 0, time.UTC).UnixNano()) + "|warn: slow",
+		"true|0|no time here",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("lines = %q", got)
+	}
+	// Another app's release, a stopped one, or bad input are refused.
+	other := appRef()
+	other.Id = "0193a5f0-0000-7000-8000-0000000000a9"
+	for _, r := range []*agentv1.AppLogsRequest{
+		{Meta: meta(), App: other, ReleaseId: relA, Port: 40001},
+		{Meta: meta(), App: appRef(), ReleaseId: relB, Port: 40001},
+		{Meta: meta(), App: appRef(), ReleaseId: relA, Port: 40002},
+	} {
+		if err := s.AppLogs(r, &fakeLogStream{ctx: context.Background()}); status.Convert(err).Message() != "app_not_running" {
+			t.Errorf("%v: %v", r, err)
+		}
+	}
+	if err := s.AppLogs(&agentv1.AppLogsRequest{Meta: meta(), App: appRef(), ReleaseId: relA, Port: 40001, Tail: 1001}, st); err == nil {
+		t.Error("tail over 1000 accepted")
+	}
+}
+
+func TestAccountMetricsApps(t *testing.T) {
+	s, _ := newAppsService(t)
+	stubHealth(t, func(string) (int, error) { return 200, nil })
+	if _, err := s.StartAppRelease(context.Background(), startReq(relA, 40001)); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.AccountMetrics(context.Background(), &agentv1.AccountMetricsRequest{Meta: meta()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.GetApps()) != 1 || r.GetApps()[0].GetAppId() != appID || r.GetApps()[0].GetAccount() != "shop" ||
+		r.GetApps()[0].GetContainer() != appContainer(relA, 40001) || r.GetApps()[0].GetCpuSeconds() != 2.5 {
+		t.Fatalf("apps = %v", r.GetApps())
+	}
+	for _, a := range r.GetAccounts() {
+		if a.GetAccount() != "shop" {
+			t.Fatalf("app container counted as account %q", a.GetAccount())
+		}
 	}
 }
 

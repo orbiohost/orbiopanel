@@ -8,14 +8,27 @@ ON CONFLICT (key) DO UPDATE SET read_at = EXCLUDED.read_at, cpu_seconds = EXCLUD
   rx_bytes = EXCLUDED.rx_bytes, tx_bytes = EXCLUDED.tx_bytes, read_bytes = EXCLUDED.read_bytes,
   write_bytes = EXCLUDED.write_bytes, requests = EXCLUDED.requests;
 
--- InsertMetricPoint stores one raw (one-minute) point; a second point for
--- the same minute is ignored.
+-- InsertMetricPoint stores one raw (one-minute) point. A second point for
+-- the same minute only fills columns the first left empty (an app's usage
+-- and its requests arrive separately).
 -- name: InsertMetricPoint :exec
 INSERT INTO metric_points (scope, scope_id, res, ts, cpu_pct, mem_bytes, mem_total_bytes, load1,
   net_rx_bps, net_tx_bps, disk_read_bps, disk_write_bps, disk_used_bytes, disk_total_bytes, requests, bytes_out)
 VALUES (@scope, @scope_id, 60, date_trunc('minute', @ts::timestamptz), @cpu_pct, @mem_bytes, @mem_total_bytes, @load1,
   @net_rx_bps, @net_tx_bps, @disk_read_bps, @disk_write_bps, @disk_used_bytes, @disk_total_bytes, @requests, @bytes_out)
-ON CONFLICT (scope, scope_id, res, ts) DO NOTHING;
+ON CONFLICT (scope, scope_id, res, ts) DO UPDATE SET
+  cpu_pct = COALESCE(metric_points.cpu_pct, EXCLUDED.cpu_pct),
+  mem_bytes = COALESCE(metric_points.mem_bytes, EXCLUDED.mem_bytes),
+  mem_total_bytes = COALESCE(metric_points.mem_total_bytes, EXCLUDED.mem_total_bytes),
+  load1 = COALESCE(metric_points.load1, EXCLUDED.load1),
+  net_rx_bps = COALESCE(metric_points.net_rx_bps, EXCLUDED.net_rx_bps),
+  net_tx_bps = COALESCE(metric_points.net_tx_bps, EXCLUDED.net_tx_bps),
+  disk_read_bps = COALESCE(metric_points.disk_read_bps, EXCLUDED.disk_read_bps),
+  disk_write_bps = COALESCE(metric_points.disk_write_bps, EXCLUDED.disk_write_bps),
+  disk_used_bytes = COALESCE(metric_points.disk_used_bytes, EXCLUDED.disk_used_bytes),
+  disk_total_bytes = COALESCE(metric_points.disk_total_bytes, EXCLUDED.disk_total_bytes),
+  requests = COALESCE(metric_points.requests, EXCLUDED.requests),
+  bytes_out = COALESCE(metric_points.bytes_out, EXCLUDED.bytes_out);
 
 -- RollupMetrics5m recomputes the 5-minute points from the raw points since
 -- @since (the start of a bucket). Idempotent.
@@ -65,7 +78,8 @@ WHERE (p.res = 60 AND p.ts < now() - interval '7 days')
    OR (p.res = 300 AND p.ts < now() - interval '30 days')
    OR (p.res = 3600 AND p.ts < now() - interval '13 months')
    OR (p.scope = 'account' AND NOT EXISTS (SELECT 1 FROM hosting_accounts a WHERE a.id = p.scope_id))
-   OR (p.scope = 'site' AND NOT EXISTS (SELECT 1 FROM sites s WHERE s.id = p.scope_id));
+   OR (p.scope = 'site' AND NOT EXISTS (SELECT 1 FROM sites s WHERE s.id = p.scope_id))
+   OR (p.scope = 'app' AND NOT EXISTS (SELECT 1 FROM apps a WHERE a.id = p.scope_id));
 
 -- name: PruneMetricCounters :exec
 DELETE FROM metric_counters WHERE read_at < now() - interval '1 day';
@@ -74,7 +88,11 @@ DELETE FROM metric_counters WHERE read_at < now() - interval '1 day';
 SELECT id, name, linux_uid, owner_id, limits, status FROM hosting_accounts WHERE status <> 'deleting';
 
 -- name: StatsDomains :many
-SELECT d.name, s.id AS site_id FROM domains d JOIN sites s ON s.id = d.site_id;
+-- Every domain with its site or app.
+SELECT d.name, d.site_id, d.app_id FROM domains d;
+
+-- name: StatsApps :many
+SELECT a.id, h.name AS account FROM apps a JOIN hosting_accounts h ON h.id = a.account_id;
 
 -- name: GetAccountDiskUsage :one
 SELECT * FROM account_disk_usage WHERE account_id = @account_id;

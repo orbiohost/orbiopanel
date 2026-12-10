@@ -109,6 +109,10 @@ func (d *Docker) create(ctx context.Context, s ctrSpec) error {
 		}}}
 	}
 	restart := container.RestartPolicy{Name: container.RestartPolicyUnlessStopped}
+	logFiles := 3
+	if s.LogFiles > 0 {
+		logFiles = s.LogFiles
+	}
 	if s.NoRestart {
 		restart = container.RestartPolicy{Name: container.RestartPolicyDisabled}
 	}
@@ -119,7 +123,7 @@ func (d *Docker) create(ctx context.Context, s ctrSpec) error {
 			NetworkMode:    container.NetworkMode(s.Network),
 			PortBindings:   ports,
 			RestartPolicy:  restart,
-			LogConfig:      container.LogConfig{Type: "json-file", Config: map[string]string{"max-size": "10m", "max-file": "3"}},
+			LogConfig:      container.LogConfig{Type: "json-file", Config: map[string]string{"max-size": "10m", "max-file": strconv.Itoa(logFiles)}},
 			Mounts:         mounts,
 			Tmpfs:          s.Tmpfs,
 			ReadonlyRootfs: s.ReadOnly,
@@ -408,6 +412,20 @@ func (d *Docker) logTail(ctx context.Context, name string, lines int) ([]byte, e
 	return out.buf.Bytes(), nil
 }
 
+func (d *Docker) logStream(ctx context.Context, name string, tail int, follow bool, stdout, stderr io.Writer) error {
+	r, err := d.c.ContainerLogs(ctx, name, client.ContainerLogsOptions{
+		ShowStdout: true, ShowStderr: true, Tail: strconv.Itoa(tail), Follow: follow, Timestamps: true,
+	})
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	if _, err := stdcopy.StdCopy(stdout, stderr, r); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
+}
+
 func (d *Docker) listLabeled(ctx context.Context, key, value string) ([]ctrInfo, error) {
 	r, err := d.c.ContainerList(ctx, client.ContainerListOptions{
 		All: true, Filters: make(client.Filters).Add("label", key+"="+value),
@@ -446,22 +464,27 @@ func (d *Docker) usage(ctx context.Context) ([]ctrUsage, error) {
 	)
 	for _, c := range r.Items {
 		name := c.Labels[labelAccount]
-		if !slices.Contains(c.Names, "/"+containerName(name)) {
+		var app, cname string
+		switch {
+		case slices.Contains(c.Names, "/"+containerName(name)):
+		case c.Labels[labelKind] == "app" && c.Labels[labelApp] != "" && len(c.Names) > 0:
+			app, cname = c.Labels[labelApp], strings.TrimPrefix(c.Names[0], "/")
+		default:
 			continue
 		}
 		wg.Add(1)
 		sem <- struct{}{}
-		go func(id, name string) {
+		go func(id, name, app, cname string) {
 			defer func() { <-sem; wg.Done() }()
 			u, err := d.oneStats(ctx, id)
 			if err != nil {
 				return // left out; the next minute tries again
 			}
-			u.Account = name
+			u.Account, u.App, u.Container = name, app, cname
 			mu.Lock()
 			out = append(out, u)
 			mu.Unlock()
-		}(c.ID, name)
+		}(c.ID, name, app, cname)
 	}
 	wg.Wait()
 	return out, ctx.Err()

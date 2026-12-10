@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -53,6 +54,13 @@ func (d *fakeDocker) execStream(_ context.Context, name string, spec execSpec, s
 
 func (d *fakeDocker) logTail(context.Context, string, int) ([]byte, error) {
 	return []byte("listening\nboom: \x1b[31mcrash\x1b[0m\n"), nil
+}
+
+func (d *fakeDocker) logStream(_ context.Context, name string, tail int, follow bool, stdout, stderr io.Writer) error {
+	d.calls = append(d.calls, fmt.Sprintf("logs %s %d %v", name, tail, follow))
+	_, _ = io.WriteString(stdout, "2026-12-10T08:00:00.123456789Z listening on 8080\n2026-12-10T08:00:01Z GET / \x1b[32m200\x1b[0m\n")
+	_, _ = io.WriteString(stderr, "2026-12-10T08:00:02Z warn: slow\nno time here\n")
+	return nil
 }
 
 func (d *fakeDocker) listLabeled(_ context.Context, key, value string) ([]ctrInfo, error) {
@@ -137,9 +145,14 @@ func (d *fakeDocker) usage(context.Context) ([]ctrUsage, error) {
 	d.calls = append(d.calls, "usage")
 	var out []ctrUsage
 	for name, c := range d.containers {
-		if c.state == "running" {
-			out = append(out, ctrUsage{Account: strings.TrimPrefix(name, containerName("")), Read: time.Unix(100, 0), CPUNanos: 2_500_000_000, MemoryBytes: 1 << 20, RxBytes: 10, TxBytes: 20})
+		if c.state != "running" {
+			continue
 		}
+		u := ctrUsage{Account: strings.TrimPrefix(name, containerName("")), Read: time.Unix(100, 0), CPUNanos: 2_500_000_000, MemoryBytes: 1 << 20, RxBytes: 10, TxBytes: 20}
+		if c.spec.Labels[labelKind] == "app" {
+			u.Account, u.App, u.Container = c.spec.Labels[labelAccount], c.spec.Labels[labelApp], name
+		}
+		out = append(out, u)
 	}
 	return out, nil
 }

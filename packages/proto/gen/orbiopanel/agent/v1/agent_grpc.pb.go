@@ -72,6 +72,7 @@ const (
 	AgentService_StartAppRelease_FullMethodName      = "/orbiopanel.agent.v1.AgentService/StartAppRelease"
 	AgentService_StopApp_FullMethodName              = "/orbiopanel.agent.v1.AgentService/StopApp"
 	AgentService_PruneReleases_FullMethodName        = "/orbiopanel.agent.v1.AgentService/PruneReleases"
+	AgentService_AppLogs_FullMethodName              = "/orbiopanel.agent.v1.AgentService/AppLogs"
 	AgentService_RemoveApp_FullMethodName            = "/orbiopanel.agent.v1.AgentService/RemoveApp"
 )
 
@@ -211,7 +212,8 @@ type AgentServiceClient interface {
 	// Host CPU, memory, load, network and accounts-filesystem space from
 	// /proc and statfs. Starts no processes.
 	HostMetrics(ctx context.Context, in *HostMetricsRequest, opts ...grpc.CallOption) (*HostMetricsResponse, error)
-	// Usage of every running account container (Docker one-shot stats).
+	// Usage of every running account container and app container (Docker
+	// one-shot stats).
 	AccountMetrics(ctx context.Context, in *AccountMetricsRequest, opts ...grpc.CallOption) (*AccountMetricsResponse, error)
 	// Bytes used by one account's home, walked as the account's uid without
 	// following symlinks, within an entry and time budget.
@@ -242,6 +244,11 @@ type AgentServiceClient interface {
 	// Removes the app's release folders whose ids are not in keep (as the
 	// account's user, never following links). Other names are left alone.
 	PruneReleases(ctx context.Context, in *PruneReleasesRequest, opts ...grpc.CallOption) (*PruneReleasesResponse, error)
+	// Streams the output of the app's container running release_id on port:
+	// the last tail lines (at most 1000), then, with follow, new lines until
+	// the container stops or is replaced. "app_not_running" if there is no
+	// such container.
+	AppLogs(ctx context.Context, in *AppLogsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[AppLogsResponse], error)
 	// Removes every container of the app and its folder in the home (as the
 	// account's user). Succeeds if they are already gone.
 	RemoveApp(ctx context.Context, in *RemoveAppRequest, opts ...grpc.CallOption) (*RemoveAppResponse, error)
@@ -766,6 +773,25 @@ func (c *agentServiceClient) PruneReleases(ctx context.Context, in *PruneRelease
 	return out, nil
 }
 
+func (c *agentServiceClient) AppLogs(ctx context.Context, in *AppLogsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[AppLogsResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[3], AgentService_AppLogs_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[AppLogsRequest, AppLogsResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_AppLogsClient = grpc.ServerStreamingClient[AppLogsResponse]
+
 func (c *agentServiceClient) RemoveApp(ctx context.Context, in *RemoveAppRequest, opts ...grpc.CallOption) (*RemoveAppResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RemoveAppResponse)
@@ -912,7 +938,8 @@ type AgentServiceServer interface {
 	// Host CPU, memory, load, network and accounts-filesystem space from
 	// /proc and statfs. Starts no processes.
 	HostMetrics(context.Context, *HostMetricsRequest) (*HostMetricsResponse, error)
-	// Usage of every running account container (Docker one-shot stats).
+	// Usage of every running account container and app container (Docker
+	// one-shot stats).
 	AccountMetrics(context.Context, *AccountMetricsRequest) (*AccountMetricsResponse, error)
 	// Bytes used by one account's home, walked as the account's uid without
 	// following symlinks, within an entry and time budget.
@@ -943,6 +970,11 @@ type AgentServiceServer interface {
 	// Removes the app's release folders whose ids are not in keep (as the
 	// account's user, never following links). Other names are left alone.
 	PruneReleases(context.Context, *PruneReleasesRequest) (*PruneReleasesResponse, error)
+	// Streams the output of the app's container running release_id on port:
+	// the last tail lines (at most 1000), then, with follow, new lines until
+	// the container stops or is replaced. "app_not_running" if there is no
+	// such container.
+	AppLogs(*AppLogsRequest, grpc.ServerStreamingServer[AppLogsResponse]) error
 	// Removes every container of the app and its folder in the home (as the
 	// account's user). Succeeds if they are already gone.
 	RemoveApp(context.Context, *RemoveAppRequest) (*RemoveAppResponse, error)
@@ -1102,6 +1134,9 @@ func (UnimplementedAgentServiceServer) StopApp(context.Context, *StopAppRequest)
 }
 func (UnimplementedAgentServiceServer) PruneReleases(context.Context, *PruneReleasesRequest) (*PruneReleasesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PruneReleases not implemented")
+}
+func (UnimplementedAgentServiceServer) AppLogs(*AppLogsRequest, grpc.ServerStreamingServer[AppLogsResponse]) error {
+	return status.Error(codes.Unimplemented, "method AppLogs not implemented")
 }
 func (UnimplementedAgentServiceServer) RemoveApp(context.Context, *RemoveAppRequest) (*RemoveAppResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveApp not implemented")
@@ -1984,6 +2019,17 @@ func _AgentService_PruneReleases_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_AppLogs_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(AppLogsRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(AgentServiceServer).AppLogs(m, &grpc.GenericServerStream[AppLogsRequest, AppLogsResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_AppLogsServer = grpc.ServerStreamingServer[AppLogsResponse]
+
 func _AgentService_RemoveApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RemoveAppRequest)
 	if err := dec(in); err != nil {
@@ -2213,6 +2259,11 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "BuildRelease",
 			Handler:       _AgentService_BuildRelease_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "AppLogs",
+			Handler:       _AgentService_AppLogs_Handler,
 			ServerStreams: true,
 		},
 	},

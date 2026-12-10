@@ -594,7 +594,8 @@ func (s *Service) StartAppRelease(ctx context.Context, req *agentv1.StartAppRele
 			"HOME=" + ctrHome, "PORT=8080",
 			"ORBIO_NODE_VERSION=" + req.GetRuntimeVersion(), "ORBIO_CMD=" + req.GetStartCmd(),
 		}),
-		WorkDir: releaseDir(name, rid),
+		WorkDir:  releaseDir(name, rid),
+		LogFiles: 5, // 10 MB × 5 per container (P2-D9)
 		Labels: map[string]string{
 			labelAccount: acct, labelApp: appID, labelRelease: rid, labelKind: "app",
 			labelPort: strconv.FormatUint(uint64(port), 10),
@@ -843,4 +844,115 @@ func (s *Service) removeAccountApps(ctx context.Context, acct string) (bool, err
 		found = found || ok
 	}
 	return found, nil
+}
+
+// maxLogTail bounds the lines AppLogs sends from before the request.
+const maxLogTail = 1000
+
+var errAppNotRunning = status.Error(codes.NotFound, "app_not_running")
+
+// appCtrRe matches app container names: orbio-app-<release id>-<port>.
+var appCtrRe = regexp.MustCompile(`^orbio-app-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[0-9]{4,5}$`)
+
+// logSink turns Docker's timestamped output into sanitised lines.
+type logSink struct {
+	send   func(*agentv1.AppLogsResponse) error
+	stderr bool
+	buf    []byte
+	err    error
+}
+
+func (l *logSink) Write(p []byte) (int, error) {
+	if l.err != nil {
+		return 0, l.err
+	}
+	for _, c := range p {
+		if c == '\n' {
+			l.flush()
+			continue
+		}
+		l.buf = append(l.buf, c)
+		if len(l.buf) >= maxBuildLine+64 {
+			l.flush()
+		}
+	}
+	return len(p), l.err
+}
+
+func (l *logSink) flush() {
+	if len(l.buf) == 0 || l.err != nil {
+		l.buf = l.buf[:0]
+		return
+	}
+	line := l.buf
+	var at int64
+	// Docker puts an RFC 3339 time and a space before each line.
+	if i := bytes.IndexByte(line, ' '); i > 0 && i < 40 {
+		if t, err := time.Parse(time.RFC3339Nano, string(line[:i])); err == nil {
+			at, line = t.UnixNano(), line[i+1:]
+		}
+	}
+	text := truncUTF8(cleanLine(line), maxBuildLine)
+	l.buf = l.buf[:0]
+	if text == "" {
+		return
+	}
+	l.err = l.send(&agentv1.AppLogsResponse{Stderr: l.stderr, Text: text, UnixNano: at})
+}
+
+// AppLogs streams the output of one of the app's containers.
+func (s *Service) AppLogs(req *agentv1.AppLogsRequest, stream grpc.ServerStreamingServer[agentv1.AppLogsResponse]) error {
+	_, _, appID, _, err := s.validAppRef(req.GetApp())
+	if err != nil {
+		return err
+	}
+	rid, port, tail := req.GetReleaseId(), req.GetPort(), req.GetTail()
+	if !uuidRe.MatchString(rid) || port < 1024 || port > 65535 || tail > maxLogTail {
+		return errInvalidApp
+	}
+	if s.docker == nil {
+		return errAppsUnavailable
+	}
+	ctx := stream.Context()
+	// Only a container of this app, so a request cannot read another's.
+	list, err := s.docker.listLabeled(ctx, labelApp, appID)
+	if err != nil {
+		return dockerFailure(err, "list app containers")
+	}
+	name := appContainer(rid, port)
+	found := false
+	for _, c := range list {
+		if c.Name == name && c.Labels[labelKind] == "app" && c.Labels[labelRelease] == rid {
+			found = true
+		}
+	}
+	if !found {
+		return errAppNotRunning
+	}
+	if req.GetFollow() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Hour)
+		defer cancel()
+	}
+	var mu sync.Mutex
+	send := func(m *agentv1.AppLogsResponse) error {
+		mu.Lock()
+		defer mu.Unlock()
+		return stream.Send(m)
+	}
+	out := &logSink{send: send}
+	errw := &logSink{send: send, stderr: true}
+	err = s.docker.logStream(ctx, name, int(tail), req.GetFollow(), out, errw)
+	out.flush()
+	errw.flush()
+	if e := errors.Join(out.err, errw.err); e != nil {
+		return e
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil // the caller left, or the hour is up
+		}
+		return dockerFailure(err, "read app logs")
+	}
+	return nil
 }

@@ -191,7 +191,8 @@ service AgentService {
   // Host CPU, memory, load, network and accounts-filesystem space from
   // /proc and statfs. Starts no processes.
   rpc HostMetrics(HostMetricsRequest) returns (HostMetricsResponse);
-  // Usage of every running account container (Docker one-shot stats).
+  // Usage of every running account container and app container (Docker
+  // one-shot stats).
   rpc AccountMetrics(AccountMetricsRequest) returns (AccountMetricsResponse);
   // Bytes used by one account's home, walked as the account's uid without
   // following symlinks, within an entry and time budget.
@@ -229,6 +230,11 @@ service AgentService {
   // Removes the app's release folders whose ids are not in keep (as the
   // account's user, never following links). Other names are left alone.
   rpc PruneReleases(PruneReleasesRequest) returns (PruneReleasesResponse);
+  // Streams the output of the app's container running release_id on port:
+  // the last tail lines (at most 1000), then, with follow, new lines until
+  // the container stops or is replaced. "app_not_running" if there is no
+  // such container.
+  rpc AppLogs(AppLogsRequest) returns (stream AppLogsResponse);
   // Removes every container of the app and its folder in the home (as the
   // account's user). Succeeds if they are already gone.
   rpc RemoveApp(RemoveAppRequest) returns (RemoveAppResponse);
@@ -1019,6 +1025,23 @@ message AccountUsage {
 message AccountMetricsResponse {
   // Running containers only; one that could not be read is left out.
   repeated AccountUsage accounts = 1;
+  // One entry per running app container (two of one app during a switch).
+  repeated AppUsage apps = 2;
+}
+
+message AppUsage {
+  string account = 1;
+  string app_id = 2;
+  // The container's name: its counters start again with each container.
+  string container = 3;
+  int64 read_unix_nano = 4;
+  double cpu_seconds = 5;
+  uint64 net_rx_bytes = 6;
+  uint64 net_tx_bytes = 7;
+  uint64 disk_read_bytes = 8;
+  uint64 disk_write_bytes = 9;
+  uint64 memory_bytes = 10;
+  uint64 memory_limit_bytes = 11;
 }
 
 message DiskUsageRequest {
@@ -1176,4 +1199,21 @@ message PruneReleasesRequest {
 
 message PruneReleasesResponse {
   uint32 removed = 1;
+}
+
+message AppLogsRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+  string release_id = 3;
+  uint32 port = 4;
+  uint32 tail = 5;
+  bool follow = 6;
+}
+
+// AppLogsResponse is one line: UTF-8 without control characters, at most
+// 4 KiB (longer lines are split).
+message AppLogsResponse {
+  bool stderr = 1;
+  string text = 2;
+  int64 unix_nano = 3;
 }

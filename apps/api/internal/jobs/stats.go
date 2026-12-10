@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
 
+	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
+
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/agentclient"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 )
@@ -39,6 +41,7 @@ const (
 	ScopeHost    = "host"
 	ScopeAccount = "account"
 	ScopeSite    = "site"
+	ScopeApp     = "app"
 )
 
 // Counters is one read of cumulative counters.
@@ -201,9 +204,12 @@ func (w *Worker) collectHost(ctx context.Context, prev map[string]*Counters) err
 }
 
 func (w *Worker) collectAccounts(ctx context.Context, prev map[string]*Counters, byName map[string]sqlc.StatsAccountsRow) error {
-	us, err := w.Agent.AccountMetrics(ctx)
+	us, apps, err := w.Agent.AccountMetrics(ctx)
 	if err != nil {
 		return err
+	}
+	if err := w.collectApps(ctx, apps); err != nil {
+		w.Log.Warn("stats.apps", "err", err)
 	}
 	for _, u := range us {
 		a, ok := byName[u.GetAccount()]
@@ -233,6 +239,85 @@ func (w *Worker) collectAccounts(ctx context.Context, prev map[string]*Counters,
 	return nil
 }
 
+// collectApps stores one point per app: the sum of its running containers.
+// Counters are kept per container (a deploy starts a new one, whose
+// counters start at zero); a container's first read gives no rates yet.
+func (w *Worker) collectApps(ctx context.Context, us []*agentv1.AppUsage) error {
+	if len(us) == 0 {
+		return nil
+	}
+	rows, err := w.Q.StatsApps(ctx)
+	if err != nil {
+		return err
+	}
+	owner := make(map[uuid.UUID]string, len(rows))
+	for _, r := range rows {
+		owner[r.ID] = r.Account
+	}
+	keys := make([]string, 0, len(us))
+	for _, u := range us {
+		keys = append(keys, "appctr:"+u.GetContainer())
+	}
+	prevRows, err := w.Q.GetMetricCounters(ctx, keys)
+	if err != nil {
+		return err
+	}
+	prev := map[string]*Counters{}
+	for _, r := range prevRows {
+		prev[r.Key] = &Counters{
+			At: r.ReadAt, CPUSeconds: r.CpuSeconds, Rx: fromInt64(r.RxBytes), Tx: fromInt64(r.TxBytes),
+			ReadBytes: fromInt64(r.ReadBytes), WriteBytes: fromInt64(r.WriteBytes),
+		}
+	}
+	type sum struct {
+		at                  time.Time
+		mem, limit          uint64
+		cpu, rx, tx, rd, wr float64
+		rated               bool
+	}
+	sums := map[uuid.UUID]*sum{}
+	for _, u := range us {
+		id, err := uuid.Parse(u.GetAppId())
+		if err != nil || owner[id] != u.GetAccount() {
+			continue // gone, or not this account's
+		}
+		key := "appctr:" + u.GetContainer()
+		cur := Counters{
+			At: time.Unix(0, u.GetReadUnixNano()), CPUSeconds: u.GetCpuSeconds(), Rx: u.GetNetRxBytes(), Tx: u.GetNetTxBytes(),
+			ReadBytes: u.GetDiskReadBytes(), WriteBytes: u.GetDiskWriteBytes(),
+		}
+		if err := w.Q.PutMetricCounters(ctx, counterParams(key, cur)); err != nil {
+			return err
+		}
+		s := sums[id]
+		if s == nil {
+			s = &sum{at: cur.At}
+			sums[id] = s
+		}
+		s.mem += u.GetMemoryBytes()
+		s.limit = max(s.limit, u.GetMemoryLimitBytes())
+		if r, ok := RatesBetween(prev[key], cur); ok {
+			s.rated = true
+			s.cpu += r.CPU
+			s.rx, s.tx, s.rd, s.wr = s.rx+r.RxBps, s.tx+r.TxBps, s.rd+r.ReadBps, s.wr+r.WrBps
+		}
+	}
+	for id, s := range sums {
+		p := sqlc.InsertMetricPointParams{Scope: ScopeApp, ScopeID: id, Ts: s.at, MemBytes: ptr(toInt64(s.mem))}
+		if s.limit > 0 {
+			p.MemTotalBytes = ptr(toInt64(s.limit))
+		}
+		if s.rated {
+			p.CpuPct = ptr(s.cpu * 100)
+			p.NetRxBps, p.NetTxBps, p.DiskReadBps, p.DiskWriteBps = ptr(s.rx), ptr(s.tx), ptr(s.rd), ptr(s.wr)
+		}
+		if err := w.Q.InsertMetricPoint(ctx, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // collectSites sums each site's hosts. A host Caddy has no counter for yet
 // (no request since Caddy started) counts as zero.
 func (w *Worker) collectSites(ctx context.Context, prev map[string]*Counters, domains []sqlc.StatsDomainsRow) error {
@@ -250,11 +335,22 @@ func (w *Worker) collectSites(ctx context.Context, prev map[string]*Counters, do
 		ok         bool
 	}
 	sites := map[uuid.UUID]*sum{}
+	apps := map[uuid.UUID]*sum{}
 	for _, d := range domains {
-		s := sites[d.SiteID]
-		if s == nil {
-			s = &sum{ok: true}
-			sites[d.SiteID] = s
+		var s *sum
+		switch {
+		case d.SiteID != nil:
+			if s = sites[*d.SiteID]; s == nil {
+				s = &sum{ok: true}
+				sites[*d.SiteID] = s
+			}
+		case d.AppID != nil:
+			if s = apps[*d.AppID]; s == nil {
+				s = &sum{ok: true}
+				apps[*d.AppID] = s
+			}
+		default:
+			continue
 		}
 		cur := byHost[d.Name]
 		cur.At = at
@@ -270,14 +366,16 @@ func (w *Worker) collectSites(ctx context.Context, prev map[string]*Counters, do
 		s.req += r.Requests
 		s.bytes += r.TxBytes
 	}
-	for id, s := range sites {
-		if !s.ok {
-			continue // first read after a start or a gap: no counts yet
-		}
-		if err := w.Q.InsertMetricPoint(ctx, sqlc.InsertMetricPointParams{
-			Scope: ScopeSite, ScopeID: id, Ts: at, Requests: ptr(toInt64(s.req)), BytesOut: ptr(toInt64(s.bytes)),
-		}); err != nil {
-			return err
+	for scope, m := range map[string]map[uuid.UUID]*sum{ScopeSite: sites, ScopeApp: apps} {
+		for id, s := range m {
+			if !s.ok {
+				continue // first read after a start or a gap: no counts yet
+			}
+			if err := w.Q.InsertMetricPoint(ctx, sqlc.InsertMetricPointParams{
+				Scope: scope, ScopeID: id, Ts: at, Requests: ptr(toInt64(s.req)), BytesOut: ptr(toInt64(s.bytes)),
+			}); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

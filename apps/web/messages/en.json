@@ -1248,7 +1248,9 @@
     "disk_warning": "{percent}% of the disk limit is used. Free up space or ask for a higher limit.",
     "disk_partial": "Some folders could not be read, so the real use may be higher.",
     "disk_measured": "Measured",
-    "disk_pending": "Disk use is measured once an hour; the first figure appears soon."
+    "disk_pending": "Disk use is measured once an hour; the first figure appears soon.",
+    "app_title": "Usage and traffic",
+    "app_desc": "CPU, memory and network of the app's containers, and requests to its domains."
   },
   "apps": {
     "no_accounts_title": "No hosting account yet",
@@ -1374,6 +1376,17 @@
     "rollback_for": "Roll back to release #{number}",
     "rollback_title": "Roll back to release #{number}?",
     "rollback_desc": "Release #{number} ({commit}) starts again with the app's current settings and variables, without a rebuild. Its domains switch over once it is healthy; until then the live release keeps serving.",
-    "release_pruned": "Removed"
+    "release_pruned": "Removed",
+    "logs_title": "Logs",
+    "logs_desc": "Live output (stdout and stderr) of the running release. Docker keeps the last 50 MB per container.",
+    "logs_follow": "Follow new lines",
+    "logs_clear": "Clear",
+    "logs_live": "Live: release {release}",
+    "logs_connecting": "Connecting…",
+    "logs_reconnecting": "Reconnecting…",
+    "logs_not_running": "The app is not running. Deploy it to see its output here.",
+    "logs_failed": "The logs could not be read ({code}). Trying again…",
+    "logs_empty": "No output yet.",
+    "logs_stderr": "Error output:"
   }
 }

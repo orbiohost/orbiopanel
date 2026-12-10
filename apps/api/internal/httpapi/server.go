@@ -120,6 +120,7 @@ func New(d Deps) (*Server, http.Handler, error) {
 	r.Put("/api/v1/accounts/{id}/files/uploads/{upload_id}", s.filesUploadChunk)
 	r.Get("/ws/v1/jobs/{id}", s.wsJob)
 	r.Get("/ws/v1/accounts/{id}/terminal", s.wsTerminal)
+	r.Get("/ws/v1/apps/{id}/logs", s.wsAppLogs)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, http.StatusNotFound, "not_found") })
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
 		writeProblem(w, http.StatusMethodNotAllowed, "method_not_allowed")

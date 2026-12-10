@@ -116,3 +116,29 @@ func (c *Client) RemoveApp(ctx context.Context, app App) (bool, error) {
 	r, err := c.api.RemoveApp(ctx, &agentv1.RemoveAppRequest{Meta: Meta(ctx), App: app.ref()})
 	return r.GetRemoved(), err
 }
+
+// AppLogs streams the output of the app's container running release on
+// port, calling onLine for each line until the container stops, ctx ends
+// or onLine fails.
+func (c *Client) AppLogs(ctx context.Context, app App, release string, port, tail uint32, follow bool, onLine func(*agentv1.AppLogsResponse) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	st, err := c.api.AppLogs(ctx, &agentv1.AppLogsRequest{
+		Meta: Meta(ctx), App: app.ref(), ReleaseId: release, Port: port, Tail: tail, Follow: follow,
+	})
+	if err != nil {
+		return err
+	}
+	for {
+		m, err := st.Recv()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := onLine(m); err != nil {
+			return err
+		}
+	}
+}

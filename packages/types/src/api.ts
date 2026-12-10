@@ -578,6 +578,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app's CPU, memory, network and requests */
+        get: operations["getAppStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -1800,6 +1817,46 @@ export interface components {
             app: components["schemas"]["AppBody"];
             job: components["schemas"]["JobBody"];
         };
+        AppOutBody: {
+            points: components["schemas"]["AppPoint"][] | null;
+            range: string;
+            /**
+             * Format: int32
+             * @description Spacing of the points; a missing point means no data (gaps are not filled)
+             */
+            step_seconds: number;
+            /** Format: int64 */
+            total_bytes: number;
+            /** Format: int64 */
+            total_requests: number;
+        };
+        AppPoint: {
+            /**
+             * Format: int64
+             * @description Response bytes sent
+             */
+            bytes: number;
+            /**
+             * Format: double
+             * @description Of one CPU, all the app's containers together
+             */
+            cpu_percent?: number;
+            /** Format: int64 */
+            memory_bytes?: number;
+            /** Format: int64 */
+            memory_limit_bytes?: number;
+            /** Format: double */
+            net_rx_bps?: number;
+            /** Format: double */
+            net_tx_bps?: number;
+            /**
+             * Format: int64
+             * @description Requests to the app's domains in the bucket
+             */
+            requests: number;
+            /** Format: date-time */
+            t: string;
+        };
         AppPreset: {
             build_cmd: string;
             health_path: string;
@@ -2843,6 +2900,8 @@ export type AddInBody = components['schemas']['AddInBody'];
 export type AppBody = components['schemas']['AppBody'];
 export type AppFields = components['schemas']['AppFields'];
 export type AppJobOutBody = components['schemas']['AppJobOutBody'];
+export type AppOutBody = components['schemas']['AppOutBody'];
+export type AppPoint = components['schemas']['AppPoint'];
 export type AppPreset = components['schemas']['AppPreset'];
 export type ArchiveInBody = components['schemas']['ArchiveInBody'];
 export type ArchiveOutBody = components['schemas']['ArchiveOutBody'];
@@ -4462,6 +4521,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAppStats: {
+        parameters: {
+            query?: {
+                /** @description 1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points */
+                range?: "1h" | "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppOutBody"];
                 };
             };
             /** @description Error */

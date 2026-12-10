@@ -20,12 +20,13 @@ func (c *Client) HostMetrics(ctx context.Context) (*agentv1.HostMetricsResponse,
 	return c.api.HostMetrics(ctx, &agentv1.HostMetricsRequest{Meta: Meta(ctx)})
 }
 
-// AccountMetrics returns the counters of every running account container.
-func (c *Client) AccountMetrics(ctx context.Context) ([]*agentv1.AccountUsage, error) {
+// AccountMetrics returns the counters of every running account container
+// and app container.
+func (c *Client) AccountMetrics(ctx context.Context) ([]*agentv1.AccountUsage, []*agentv1.AppUsage, error) {
 	ctx, cancel := c.call(ctx, statsCallTimeout)
 	defer cancel()
 	res, err := c.api.AccountMetrics(ctx, &agentv1.AccountMetricsRequest{Meta: Meta(ctx)})
-	return res.GetAccounts(), err
+	return res.GetAccounts(), res.GetApps(), err
 }
 
 // DiskUsage measures one account's home.

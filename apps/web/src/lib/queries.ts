@@ -72,6 +72,7 @@ export const keys = {
   hostStats: (range: string) => ["stats", "host", range] as const,
   accountStats: (id: string, range: string) => ["stats", "account", id, range] as const,
   siteStats: (id: string, range: string) => ["stats", "site", id, range] as const,
+  appStats: (id: string, range: string) => ["stats", "app", id, range] as const,
 }
 
 export function useMe(initial?: Me) {

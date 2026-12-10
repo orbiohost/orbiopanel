@@ -29,6 +29,8 @@ type fakeStats struct {
 	account string
 	host    string
 	diskB   uint64
+	appID   string
+	appHost string
 }
 
 func (f *fakeStats) next(kind string) (int64, uint64) {
@@ -49,11 +51,28 @@ func (f *fakeStats) HostMetrics(context.Context, *agentv1.HostMetricsRequest) (*
 
 func (f *fakeStats) AccountMetrics(context.Context, *agentv1.AccountMetricsRequest) (*agentv1.AccountMetricsResponse, error) {
 	at, n := f.next("account")
-	return &agentv1.AccountMetricsResponse{Accounts: []*agentv1.AccountUsage{
+	res := &agentv1.AccountMetricsResponse{Accounts: []*agentv1.AccountUsage{
 		{Account: f.account, ReadUnixNano: at, CpuSeconds: float64(n) * 30, MemoryBytes: 64 << 20, MemoryLimitBytes: 512 << 20,
 			NetRxBytes: n * 60, DiskWriteBytes: n * 120},
 		{Account: "nosuchacct", ReadUnixNano: at, CpuSeconds: 1},
-	}}, nil
+	}}
+	if f.appID != "" {
+		// Container a runs all along; b starts at the third read (a deploy).
+		res.Apps = append(res.Apps, &agentv1.AppUsage{
+			Account: f.account, AppId: f.appID, Container: "orbio-app-a", ReadUnixNano: at, CpuSeconds: float64(n) * 30,
+			MemoryBytes: 32 << 20, MemoryLimitBytes: 256 << 20, NetRxBytes: n * 60,
+		}, &agentv1.AppUsage{
+			// Another account's claim to the app is ignored.
+			Account: "nosuchacct", AppId: f.appID, Container: "orbio-app-x", ReadUnixNano: at, CpuSeconds: 99, MemoryBytes: 1 << 30,
+		})
+		if n >= 2 {
+			res.Apps = append(res.Apps, &agentv1.AppUsage{
+				Account: f.account, AppId: f.appID, Container: "orbio-app-b", ReadUnixNano: at, CpuSeconds: 5,
+				MemoryBytes: 16 << 20, MemoryLimitBytes: 256 << 20,
+			})
+		}
+	}
+	return res, nil
 }
 
 func (f *fakeStats) EdgeTraffic(context.Context, *agentv1.EdgeTrafficRequest) (*agentv1.EdgeTrafficResponse, error) {
@@ -61,6 +80,7 @@ func (f *fakeStats) EdgeTraffic(context.Context, *agentv1.EdgeTrafficRequest) (*
 	return &agentv1.EdgeTrafficResponse{ReadUnixNano: at, Hosts: []*agentv1.HostTraffic{
 		{Host: f.host, Requests: n * 40, ResponseBytes: n * 4000},
 		{Host: "unrelated.example", Requests: 999},
+		{Host: f.appHost, Requests: n * 10, ResponseBytes: n * 100},
 	}}, nil
 }
 
@@ -84,9 +104,24 @@ func TestStatsCollectAndRead(t *testing.T) {
 	site := b.must(202, "POST", "/api/v1/accounts/"+acc.ID.String()+"/sites", map[string]any{"domain": agent.host, "php_version": ""})
 	siteID := site["site"].(map[string]any)["id"].(string)
 	e.finishJob(acc.ID)
+	var appID string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO apps (account_id, name, runtime, runtime_version, preset, git_url, git_branch, start_cmd)
+		VALUES ($1, 'stats-app', 'node', '24', 'node-npm', 'https://github.com/a/b.git', 'main', 'npm start') RETURNING id`, acc.ID).Scan(&appID); err != nil {
+		t.Fatal(err)
+	}
+	agent.appID, agent.appHost = appID, uniqueDomain()
+	if _, err := e.pool.Exec(ctx, "INSERT INTO domains (app_id, name) VALUES ($1, $2)", appID, agent.appHost); err != nil {
+		t.Fatal(err)
+	}
 	// The fake agent's host counters never go backwards; clear what the
 	// dev worker may have left so the first read here has no rate.
 	if _, err := e.pool.Exec(ctx, "DELETE FROM metric_counters WHERE key = 'host'"); err != nil {
+		t.Fatal(err)
+	}
+	// Nor may the dev worker's host points for the minutes the fake
+	// writes (a second point for a minute only fills empty columns).
+	if _, err := e.pool.Exec(ctx, "DELETE FROM metric_points WHERE scope = 'host' AND res = 60 AND ts >= $1 AND ts < $2",
+		agent.base.Truncate(time.Minute), agent.base.Add(3*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -126,6 +161,20 @@ func TestStatsCollectAndRead(t *testing.T) {
 		t.Fatalf("site stats = %v", s)
 	}
 
+	// An app: its containers summed (a new container has no rate in its
+	// first minute), the other account's claim ignored, and its domain's
+	// requests in the same points.
+	ap := b.must(200, "GET", "/api/v1/apps/"+appID+"/stats?range=1h", nil)
+	apts := ap["points"].([]any)
+	if len(apts) != 3 || ap["total_requests"].(float64) != 20 || ap["total_bytes"].(float64) != 200 {
+		t.Fatalf("app stats = %v", ap)
+	}
+	alast := apts[2].(map[string]any)
+	if alast["cpu_percent"].(float64) != 50 || alast["memory_bytes"].(float64) != 48<<20 || alast["memory_limit_bytes"].(float64) != 256<<20 ||
+		alast["net_rx_bps"].(float64) != 1 || alast["requests"].(float64) != 10 {
+		t.Fatalf("last app point = %v", alast)
+	}
+
 	// Host stats are the admin's.
 	if c, _ := b.do("GET", "/api/v1/stats/host?range=1h", nil); c != 403 {
 		t.Fatalf("user host stats: %d", c)
@@ -148,7 +197,7 @@ func TestStatsCollectAndRead(t *testing.T) {
 	_, otherEmail := e.createUser(authz.RoleUser)
 	ob := e.browser()
 	ob.login(otherEmail)
-	for _, p := range []string{"/api/v1/accounts/" + acc.ID.String() + "/stats", "/api/v1/sites/" + siteID + "/stats"} {
+	for _, p := range []string{"/api/v1/accounts/" + acc.ID.String() + "/stats", "/api/v1/sites/" + siteID + "/stats", "/api/v1/apps/" + appID + "/stats"} {
 		if c, _ := ob.do("GET", p, nil); c == 200 {
 			t.Fatalf("other user read %s", p)
 		}

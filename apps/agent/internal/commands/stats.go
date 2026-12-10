@@ -25,6 +25,7 @@ const (
 // ctrUsage is one running account container's counters.
 type ctrUsage struct {
 	Account                  string
+	App, Container           string // set for an app container
 	Read                     time.Time
 	CPUNanos                 uint64
 	RxBytes, TxBytes         uint64
@@ -96,6 +97,17 @@ func (s *Service) AccountMetrics(ctx context.Context, _ *agentv1.AccountMetricsR
 	out := &agentv1.AccountMetricsResponse{}
 	for _, u := range us {
 		if !ValidAccountName(u.Account) {
+			continue
+		}
+		if u.App != "" {
+			if !uuidRe.MatchString(u.App) || !appCtrRe.MatchString(u.Container) {
+				continue
+			}
+			out.Apps = append(out.Apps, &agentv1.AppUsage{
+				Account: u.Account, AppId: u.App, Container: u.Container, ReadUnixNano: u.Read.UnixNano(),
+				CpuSeconds: float64(u.CPUNanos) / 1e9, NetRxBytes: u.RxBytes, NetTxBytes: u.TxBytes,
+				DiskReadBytes: u.ReadBytes, DiskWriteBytes: u.WriteBytes, MemoryBytes: u.MemoryBytes, MemoryLimitBytes: u.MemoryLimit,
+			})
 			continue
 		}
 		out.Accounts = append(out.Accounts, &agentv1.AccountUsage{

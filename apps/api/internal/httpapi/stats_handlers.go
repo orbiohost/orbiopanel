@@ -80,6 +80,17 @@ type sitePoint struct {
 	Bytes    int64     `json:"bytes" doc:"Response bytes sent"`
 }
 
+type appPoint struct {
+	T                time.Time `json:"t"`
+	CPUPercent       *float64  `json:"cpu_percent,omitempty" doc:"Of one CPU, all the app's containers together"`
+	MemoryBytes      *int64    `json:"memory_bytes,omitempty"`
+	MemoryLimitBytes *int64    `json:"memory_limit_bytes,omitempty"`
+	NetRxBps         *float64  `json:"net_rx_bps,omitempty"`
+	NetTxBps         *float64  `json:"net_tx_bps,omitempty"`
+	Requests         int64     `json:"requests" doc:"Requests to the app's domains in the bucket"`
+	Bytes            int64     `json:"bytes" doc:"Response bytes sent"`
+}
+
 func (s *Server) points(ctx context.Context, scope string, id uuid.UUID, rng string) (statsHeader, []sqlc.ListMetricPointsRow, error) {
 	res, since := statsWindow(rng, time.Now())
 	if rng == "" {
@@ -173,6 +184,39 @@ func (s *Server) registerStats() {
 			Points        []sitePoint `json:"points"`
 		}
 	}
+	type appOut struct {
+		Body struct {
+			Range         string     `json:"range"`
+			StepSeconds   int32      `json:"step_seconds" doc:"Spacing of the points; a missing point means no data (gaps are not filled)"`
+			TotalRequests int64      `json:"total_requests"`
+			TotalBytes    int64      `json:"total_bytes"`
+			Points        []appPoint `json:"points"`
+		}
+	}
+	huma.Register(s.api, op("getAppStats", http.MethodGet, "/api/v1/apps/{id}/stats", "An app's CPU, memory, network and requests", tags, false),
+		func(ctx context.Context, in *statsByIDIn) (*appOut, error) {
+			app, _, err := s.loadAppFor(ctx, in.ID, false)
+			if err != nil {
+				return nil, err
+			}
+			h, rows, err := s.points(ctx, jobs.ScopeApp, app.ID, in.Range)
+			if err != nil {
+				return nil, err
+			}
+			o := &appOut{}
+			o.Body.Range, o.Body.StepSeconds, o.Body.Points = h.Range, h.StepSeconds, make([]appPoint, 0, len(rows))
+			for _, r := range rows {
+				p := appPoint{
+					T: r.Ts, CPUPercent: r.CpuPct, MemoryBytes: r.MemBytes, MemoryLimitBytes: r.MemTotalBytes,
+					NetRxBps: r.NetRxBps, NetTxBps: r.NetTxBps, Requests: deref(r.Requests), Bytes: deref(r.BytesOut),
+				}
+				o.Body.TotalRequests += p.Requests
+				o.Body.TotalBytes += p.Bytes
+				o.Body.Points = append(o.Body.Points, p)
+			}
+			return o, nil
+		})
+
 	huma.Register(s.api, op("getSiteStats", http.MethodGet, "/api/v1/sites/{id}/stats", "A site's requests and bandwidth (all its domains together)", tags, false),
 		func(ctx context.Context, in *statsByIDIn) (*siteOut, error) {
 			site, _, err := s.loadSiteFor(ctx, in.ID, authz.StatsRead)
