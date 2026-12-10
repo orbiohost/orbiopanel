@@ -3,8 +3,8 @@
 A secure, modern web hosting control panel: a simpler alternative to cPanel,
 built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
-> **Status: Phases 1 (core hosting) and 2 (apps) complete; Phase 3 (DNS,
-> security centre, backups) in progress.** Hosting accounts, sites and domains,
+> **Status: Phases 1 (core hosting), 2 (apps) and 3 (DNS, security centre,
+> backups) complete; Phase 4 (email) next.** Hosting accounts, sites and domains,
 > automatic HTTPS, the file manager, databases, WordPress, the terminal, cron,
 > usage charts and Node.js, Python and Ruby apps deployed from Git (public or
 > private, by hand or on push) work end to end on a development server.
@@ -20,6 +20,10 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
   this server's name servers, with records for the domain and `www` already
   pointing here. Add, change and delete A, AAAA, CNAME, MX, TXT, SRV, CAA and
   NS records; each value is checked before it is published.
+- **DNSSEC with one switch:** the zone is signed and the page shows the DS
+  record (and the key) to give your registrar.
+- **Zone import:** paste a BIND zone file, preview what it adds, removes and
+  leaves out, then merge it into the zone or replace the zone's records.
 
 **Security centre (Phase 3)**
 
@@ -43,6 +47,13 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
   Pick the time and how many daily, weekly and monthly snapshots to keep, or
   press Back up now. Browse any snapshot and restore a file, a folder or
   everything, into a new folder or in place.
+- **Off-server copies:** an administrator can send every account's backups to
+  S3-compatible storage (AWS S3, Backblaze B2, Wasabi, MinIO and others); they
+  are encrypted before they leave the server.
+- **Database restore:** load one database back from a snapshot. Its current
+  contents are saved to `backups/` in the home first.
+- Each snapshot also holds a list of the account's panel settings (sites,
+  apps, cron jobs, DNS records), without passwords or keys.
 
 **Apps (Phase 2)**
 

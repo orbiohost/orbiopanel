@@ -36,7 +36,19 @@ function args(msg: string): string[] {
 const enFlat = flatten(en)
 const hiFlat = flatten(hi)
 
+// next-intl refuses keys with dots (it uses them for nesting).
+function dottedKeys(t: Tree, prefix = ""): string[] {
+  return Object.entries(t).flatMap(([k, v]) => [
+    ...(k.includes(".") ? [`${prefix}${k}`] : []),
+    ...(typeof v === "string" ? [] : dottedKeys(v, `${prefix}${k}.`)),
+  ])
+}
+
 describe("translations", () => {
+  it("has no keys with dots", () => {
+    expect([...dottedKeys(en), ...dottedKeys(hi)]).toEqual([])
+  })
+
   it("Hindi has exactly the English keys", () => {
     expect([...hiFlat.keys()].sort()).toEqual([...enFlat.keys()].sort())
   })
