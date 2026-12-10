@@ -131,10 +131,24 @@ services:
     depends_on: [fw]
     networks: [fwnet]
 
+  # CrowdSec's local API and cscli (Phase 3 step 6). The agent lists and lifts
+  # its decisions with cscli through docker exec; nothing here blocks traffic.
+  crowdsec:
+    image: crowdsecurity/crowdsec:latest@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42
+    restart: unless-stopped
+    environment:
+      DISABLE_ONLINE_API: "true"
+      NO_HUB_UPGRADE: "true"
+    volumes:
+      - crowdsecdata:/var/lib/crowdsec/data
+      - crowdsecconfig:/etc/crowdsec
+
 networks:
   fwnet:
 
 volumes:
+  crowdsecconfig:
+  crowdsecdata:
   pdnsdata:
   pgdata:
   redisdata:

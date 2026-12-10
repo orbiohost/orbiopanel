@@ -36,6 +36,7 @@ export type SecurityCheck = components["schemas"]["SecurityCheck"]
 export type FirewallBlock = components["schemas"]["FirewallBlockBody"]
 export type SignIn = components["schemas"]["SignInBody"]
 export type MalwareFinding = components["schemas"]["MalwareFindingBody"]
+export type CrowdSecDecision = components["schemas"]["CrowdSecDecisionBody"]
 export type CronRun = components["schemas"]["CronRunBody"]
 export type App = components["schemas"]["AppBody"]
 export type AppPreset = components["schemas"]["AppPreset"]
@@ -76,6 +77,7 @@ export const keys = {
   firewall: ["security", "firewall"] as const,
   signIns: ["security", "sign-ins"] as const,
   malware: (accountId: string) => ["malware", accountId] as const,
+  crowdsec: ["security", "crowdsec"] as const,
   dnsZone: (id: string) => ["dns", "zone", id] as const,
   cronRuns: (jobId: string) => ["cron", "runs", jobId] as const,
   cronPreview: (schedule: string) => ["cron", "preview", schedule] as const,

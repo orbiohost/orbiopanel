@@ -313,7 +313,10 @@
     "malware_running": "A scan is already running for this account.",
     "malware_scan_failed": "The scan failed.",
     "invalid_malware_request": "That file can't be handled.",
-    "finding_closed": "This finding has already been dealt with."
+    "finding_closed": "This finding has already been dealt with.",
+    "crowdsec_unavailable": "CrowdSec is not set up on this server.",
+    "crowdsec_failed": "CrowdSec did not answer. Is it running?",
+    "invalid_crowdsec_request": "That decision can't be lifted."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -608,7 +611,8 @@
     "malware.scan.finish": "Malware scan finished",
     "malware.quarantine": "File quarantined",
     "malware.delete": "Infected file deleted",
-    "malware.ignore": "Malware finding ignored"
+    "malware.ignore": "Malware finding ignored",
+    "security.crowdsec.delete": "CrowdSec decision lifted"
   },
   "settings": {
     "title": "Settings",
@@ -1791,6 +1795,28 @@
     "delete": "Delete",
     "delete_file": "Delete {path}",
     "delete_title": "Delete this file?",
-    "delete_desc": "{path} is deleted for good. A backup may still have a copy."
+    "delete_desc": "{path} is deleted for good. A backup may still have a copy.",
+    "check_crowdsec": "CrowdSec",
+    "check_crowdsec_pass": "CrowdSec is running and a bouncer enforces its decisions ({count, plural, one {# address} other {# addresses}} banned now).",
+    "check_crowdsec_warn": "CrowdSec bans addresses, but no bouncer enforces the bans, so nothing is blocked. Install crowdsec-firewall-bouncer-nftables.",
+    "check_crowdsec_fail": "",
+    "check_crowdsec_unknown": "CrowdSec is not set up on this server.",
+    "crowdsec_title": "CrowdSec",
+    "crowdsec_desc": "Addresses CrowdSec banned after it saw attacks in the logs, or that were banned by hand with cscli.",
+    "crowdsec_off_title": "CrowdSec is not set up on this server",
+    "crowdsec_off_desc": "Install CrowdSec and start the agent with --crowdsec to see and lift its decisions here.",
+    "no_bouncer_title": "Nothing enforces these bans",
+    "no_bouncer_desc": "CrowdSec has no bouncer. Install crowdsec-firewall-bouncer-nftables so that banned addresses are blocked.",
+    "decisions_label": "CrowdSec decisions",
+    "decisions_truncated": "Only the first 1,000 decisions are shown.",
+    "decisions_empty_title": "No active decisions",
+    "decisions_empty_desc": "Addresses CrowdSec bans are listed here until the ban ends.",
+    "col_decision": "Decision",
+    "col_origin": "Source",
+    "lift": "Lift",
+    "lift_decision": "Lift the decision for {address}",
+    "lift_title": "Lift this decision?",
+    "lift_desc": "{address} is let through again. CrowdSec bans it again if the attack goes on.",
+    "decision_lifted": "Decision lifted"
   }
 }

@@ -23,67 +23,69 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentService_SystemInfo_FullMethodName           = "/orbiopanel.agent.v1.AgentService/SystemInfo"
-	AgentService_EnsureAccount_FullMethodName        = "/orbiopanel.agent.v1.AgentService/EnsureAccount"
-	AgentService_DeleteAccount_FullMethodName        = "/orbiopanel.agent.v1.AgentService/DeleteAccount"
-	AgentService_SetAccountSuspended_FullMethodName  = "/orbiopanel.agent.v1.AgentService/SetAccountSuspended"
-	AgentService_ListAccounts_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ListAccounts"
-	AgentService_EnsureAccountRuntime_FullMethodName = "/orbiopanel.agent.v1.AgentService/EnsureAccountRuntime"
-	AgentService_RemoveAccountRuntime_FullMethodName = "/orbiopanel.agent.v1.AgentService/RemoveAccountRuntime"
-	AgentService_ApplyEdge_FullMethodName            = "/orbiopanel.agent.v1.AgentService/ApplyEdge"
-	AgentService_ListDir_FullMethodName              = "/orbiopanel.agent.v1.AgentService/ListDir"
-	AgentService_ReadFile_FullMethodName             = "/orbiopanel.agent.v1.AgentService/ReadFile"
-	AgentService_WriteFile_FullMethodName            = "/orbiopanel.agent.v1.AgentService/WriteFile"
-	AgentService_UploadChunk_FullMethodName          = "/orbiopanel.agent.v1.AgentService/UploadChunk"
-	AgentService_FinishUpload_FullMethodName         = "/orbiopanel.agent.v1.AgentService/FinishUpload"
-	AgentService_AbortUpload_FullMethodName          = "/orbiopanel.agent.v1.AgentService/AbortUpload"
-	AgentService_MakeDir_FullMethodName              = "/orbiopanel.agent.v1.AgentService/MakeDir"
-	AgentService_MovePath_FullMethodName             = "/orbiopanel.agent.v1.AgentService/MovePath"
-	AgentService_ChmodPath_FullMethodName            = "/orbiopanel.agent.v1.AgentService/ChmodPath"
-	AgentService_TrashPaths_FullMethodName           = "/orbiopanel.agent.v1.AgentService/TrashPaths"
-	AgentService_ListTrash_FullMethodName            = "/orbiopanel.agent.v1.AgentService/ListTrash"
-	AgentService_RestoreTrash_FullMethodName         = "/orbiopanel.agent.v1.AgentService/RestoreTrash"
-	AgentService_DeleteTrash_FullMethodName          = "/orbiopanel.agent.v1.AgentService/DeleteTrash"
-	AgentService_PurgeFiles_FullMethodName           = "/orbiopanel.agent.v1.AgentService/PurgeFiles"
-	AgentService_ArchivePaths_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ArchivePaths"
-	AgentService_ExtractArchive_FullMethodName       = "/orbiopanel.agent.v1.AgentService/ExtractArchive"
-	AgentService_CreateDatabase_FullMethodName       = "/orbiopanel.agent.v1.AgentService/CreateDatabase"
-	AgentService_DropDatabase_FullMethodName         = "/orbiopanel.agent.v1.AgentService/DropDatabase"
-	AgentService_CreateDbUser_FullMethodName         = "/orbiopanel.agent.v1.AgentService/CreateDbUser"
-	AgentService_ResetDbUserPassword_FullMethodName  = "/orbiopanel.agent.v1.AgentService/ResetDbUserPassword"
-	AgentService_DropDbUser_FullMethodName           = "/orbiopanel.agent.v1.AgentService/DropDbUser"
-	AgentService_SetDbAccess_FullMethodName          = "/orbiopanel.agent.v1.AgentService/SetDbAccess"
-	AgentService_ListDatabases_FullMethodName        = "/orbiopanel.agent.v1.AgentService/ListDatabases"
-	AgentService_PurgeDatabases_FullMethodName       = "/orbiopanel.agent.v1.AgentService/PurgeDatabases"
-	AgentService_ExportDatabase_FullMethodName       = "/orbiopanel.agent.v1.AgentService/ExportDatabase"
-	AgentService_ImportDatabase_FullMethodName       = "/orbiopanel.agent.v1.AgentService/ImportDatabase"
-	AgentService_WpInstall_FullMethodName            = "/orbiopanel.agent.v1.AgentService/WpInstall"
-	AgentService_WpList_FullMethodName               = "/orbiopanel.agent.v1.AgentService/WpList"
-	AgentService_WpUpdate_FullMethodName             = "/orbiopanel.agent.v1.AgentService/WpUpdate"
-	AgentService_WpLsCache_FullMethodName            = "/orbiopanel.agent.v1.AgentService/WpLsCache"
-	AgentService_OpenShell_FullMethodName            = "/orbiopanel.agent.v1.AgentService/OpenShell"
-	AgentService_WriteCrontab_FullMethodName         = "/orbiopanel.agent.v1.AgentService/WriteCrontab"
-	AgentService_CronRunResults_FullMethodName       = "/orbiopanel.agent.v1.AgentService/CronRunResults"
-	AgentService_HostMetrics_FullMethodName          = "/orbiopanel.agent.v1.AgentService/HostMetrics"
-	AgentService_AccountMetrics_FullMethodName       = "/orbiopanel.agent.v1.AgentService/AccountMetrics"
-	AgentService_DiskUsage_FullMethodName            = "/orbiopanel.agent.v1.AgentService/DiskUsage"
-	AgentService_EdgeTraffic_FullMethodName          = "/orbiopanel.agent.v1.AgentService/EdgeTraffic"
-	AgentService_BuildRelease_FullMethodName         = "/orbiopanel.agent.v1.AgentService/BuildRelease"
-	AgentService_StartAppRelease_FullMethodName      = "/orbiopanel.agent.v1.AgentService/StartAppRelease"
-	AgentService_StopApp_FullMethodName              = "/orbiopanel.agent.v1.AgentService/StopApp"
-	AgentService_PruneReleases_FullMethodName        = "/orbiopanel.agent.v1.AgentService/PruneReleases"
-	AgentService_AppLogs_FullMethodName              = "/orbiopanel.agent.v1.AgentService/AppLogs"
-	AgentService_RemoveApp_FullMethodName            = "/orbiopanel.agent.v1.AgentService/RemoveApp"
-	AgentService_BackupAccount_FullMethodName        = "/orbiopanel.agent.v1.AgentService/BackupAccount"
-	AgentService_ListBackupFiles_FullMethodName      = "/orbiopanel.agent.v1.AgentService/ListBackupFiles"
-	AgentService_RestoreBackup_FullMethodName        = "/orbiopanel.agent.v1.AgentService/RestoreBackup"
-	AgentService_ForgetBackups_FullMethodName        = "/orbiopanel.agent.v1.AgentService/ForgetBackups"
-	AgentService_RemoveBackups_FullMethodName        = "/orbiopanel.agent.v1.AgentService/RemoveBackups"
-	AgentService_FirewallApply_FullMethodName        = "/orbiopanel.agent.v1.AgentService/FirewallApply"
-	AgentService_FirewallStatus_FullMethodName       = "/orbiopanel.agent.v1.AgentService/FirewallStatus"
-	AgentService_SecurityChecks_FullMethodName       = "/orbiopanel.agent.v1.AgentService/SecurityChecks"
-	AgentService_MalwareScan_FullMethodName          = "/orbiopanel.agent.v1.AgentService/MalwareScan"
-	AgentService_MalwareAct_FullMethodName           = "/orbiopanel.agent.v1.AgentService/MalwareAct"
+	AgentService_SystemInfo_FullMethodName             = "/orbiopanel.agent.v1.AgentService/SystemInfo"
+	AgentService_EnsureAccount_FullMethodName          = "/orbiopanel.agent.v1.AgentService/EnsureAccount"
+	AgentService_DeleteAccount_FullMethodName          = "/orbiopanel.agent.v1.AgentService/DeleteAccount"
+	AgentService_SetAccountSuspended_FullMethodName    = "/orbiopanel.agent.v1.AgentService/SetAccountSuspended"
+	AgentService_ListAccounts_FullMethodName           = "/orbiopanel.agent.v1.AgentService/ListAccounts"
+	AgentService_EnsureAccountRuntime_FullMethodName   = "/orbiopanel.agent.v1.AgentService/EnsureAccountRuntime"
+	AgentService_RemoveAccountRuntime_FullMethodName   = "/orbiopanel.agent.v1.AgentService/RemoveAccountRuntime"
+	AgentService_ApplyEdge_FullMethodName              = "/orbiopanel.agent.v1.AgentService/ApplyEdge"
+	AgentService_ListDir_FullMethodName                = "/orbiopanel.agent.v1.AgentService/ListDir"
+	AgentService_ReadFile_FullMethodName               = "/orbiopanel.agent.v1.AgentService/ReadFile"
+	AgentService_WriteFile_FullMethodName              = "/orbiopanel.agent.v1.AgentService/WriteFile"
+	AgentService_UploadChunk_FullMethodName            = "/orbiopanel.agent.v1.AgentService/UploadChunk"
+	AgentService_FinishUpload_FullMethodName           = "/orbiopanel.agent.v1.AgentService/FinishUpload"
+	AgentService_AbortUpload_FullMethodName            = "/orbiopanel.agent.v1.AgentService/AbortUpload"
+	AgentService_MakeDir_FullMethodName                = "/orbiopanel.agent.v1.AgentService/MakeDir"
+	AgentService_MovePath_FullMethodName               = "/orbiopanel.agent.v1.AgentService/MovePath"
+	AgentService_ChmodPath_FullMethodName              = "/orbiopanel.agent.v1.AgentService/ChmodPath"
+	AgentService_TrashPaths_FullMethodName             = "/orbiopanel.agent.v1.AgentService/TrashPaths"
+	AgentService_ListTrash_FullMethodName              = "/orbiopanel.agent.v1.AgentService/ListTrash"
+	AgentService_RestoreTrash_FullMethodName           = "/orbiopanel.agent.v1.AgentService/RestoreTrash"
+	AgentService_DeleteTrash_FullMethodName            = "/orbiopanel.agent.v1.AgentService/DeleteTrash"
+	AgentService_PurgeFiles_FullMethodName             = "/orbiopanel.agent.v1.AgentService/PurgeFiles"
+	AgentService_ArchivePaths_FullMethodName           = "/orbiopanel.agent.v1.AgentService/ArchivePaths"
+	AgentService_ExtractArchive_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ExtractArchive"
+	AgentService_CreateDatabase_FullMethodName         = "/orbiopanel.agent.v1.AgentService/CreateDatabase"
+	AgentService_DropDatabase_FullMethodName           = "/orbiopanel.agent.v1.AgentService/DropDatabase"
+	AgentService_CreateDbUser_FullMethodName           = "/orbiopanel.agent.v1.AgentService/CreateDbUser"
+	AgentService_ResetDbUserPassword_FullMethodName    = "/orbiopanel.agent.v1.AgentService/ResetDbUserPassword"
+	AgentService_DropDbUser_FullMethodName             = "/orbiopanel.agent.v1.AgentService/DropDbUser"
+	AgentService_SetDbAccess_FullMethodName            = "/orbiopanel.agent.v1.AgentService/SetDbAccess"
+	AgentService_ListDatabases_FullMethodName          = "/orbiopanel.agent.v1.AgentService/ListDatabases"
+	AgentService_PurgeDatabases_FullMethodName         = "/orbiopanel.agent.v1.AgentService/PurgeDatabases"
+	AgentService_ExportDatabase_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ExportDatabase"
+	AgentService_ImportDatabase_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ImportDatabase"
+	AgentService_WpInstall_FullMethodName              = "/orbiopanel.agent.v1.AgentService/WpInstall"
+	AgentService_WpList_FullMethodName                 = "/orbiopanel.agent.v1.AgentService/WpList"
+	AgentService_WpUpdate_FullMethodName               = "/orbiopanel.agent.v1.AgentService/WpUpdate"
+	AgentService_WpLsCache_FullMethodName              = "/orbiopanel.agent.v1.AgentService/WpLsCache"
+	AgentService_OpenShell_FullMethodName              = "/orbiopanel.agent.v1.AgentService/OpenShell"
+	AgentService_WriteCrontab_FullMethodName           = "/orbiopanel.agent.v1.AgentService/WriteCrontab"
+	AgentService_CronRunResults_FullMethodName         = "/orbiopanel.agent.v1.AgentService/CronRunResults"
+	AgentService_HostMetrics_FullMethodName            = "/orbiopanel.agent.v1.AgentService/HostMetrics"
+	AgentService_AccountMetrics_FullMethodName         = "/orbiopanel.agent.v1.AgentService/AccountMetrics"
+	AgentService_DiskUsage_FullMethodName              = "/orbiopanel.agent.v1.AgentService/DiskUsage"
+	AgentService_EdgeTraffic_FullMethodName            = "/orbiopanel.agent.v1.AgentService/EdgeTraffic"
+	AgentService_BuildRelease_FullMethodName           = "/orbiopanel.agent.v1.AgentService/BuildRelease"
+	AgentService_StartAppRelease_FullMethodName        = "/orbiopanel.agent.v1.AgentService/StartAppRelease"
+	AgentService_StopApp_FullMethodName                = "/orbiopanel.agent.v1.AgentService/StopApp"
+	AgentService_PruneReleases_FullMethodName          = "/orbiopanel.agent.v1.AgentService/PruneReleases"
+	AgentService_AppLogs_FullMethodName                = "/orbiopanel.agent.v1.AgentService/AppLogs"
+	AgentService_RemoveApp_FullMethodName              = "/orbiopanel.agent.v1.AgentService/RemoveApp"
+	AgentService_BackupAccount_FullMethodName          = "/orbiopanel.agent.v1.AgentService/BackupAccount"
+	AgentService_ListBackupFiles_FullMethodName        = "/orbiopanel.agent.v1.AgentService/ListBackupFiles"
+	AgentService_RestoreBackup_FullMethodName          = "/orbiopanel.agent.v1.AgentService/RestoreBackup"
+	AgentService_ForgetBackups_FullMethodName          = "/orbiopanel.agent.v1.AgentService/ForgetBackups"
+	AgentService_RemoveBackups_FullMethodName          = "/orbiopanel.agent.v1.AgentService/RemoveBackups"
+	AgentService_FirewallApply_FullMethodName          = "/orbiopanel.agent.v1.AgentService/FirewallApply"
+	AgentService_FirewallStatus_FullMethodName         = "/orbiopanel.agent.v1.AgentService/FirewallStatus"
+	AgentService_SecurityChecks_FullMethodName         = "/orbiopanel.agent.v1.AgentService/SecurityChecks"
+	AgentService_MalwareScan_FullMethodName            = "/orbiopanel.agent.v1.AgentService/MalwareScan"
+	AgentService_MalwareAct_FullMethodName             = "/orbiopanel.agent.v1.AgentService/MalwareAct"
+	AgentService_CrowdSecStatus_FullMethodName         = "/orbiopanel.agent.v1.AgentService/CrowdSecStatus"
+	AgentService_CrowdSecDeleteDecision_FullMethodName = "/orbiopanel.agent.v1.AgentService/CrowdSecDeleteDecision"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -298,6 +300,10 @@ type AgentServiceClient interface {
 	// MalwareAct quarantines (moves into ~/.quarantine with mode 000) or
 	// deletes one file the scan reported.
 	MalwareAct(ctx context.Context, in *MalwareActRequest, opts ...grpc.CallOption) (*MalwareActResponse, error)
+	// CrowdSec (PLAN P3-D5), through cscli: the active decisions and the
+	// number of bouncers that enforce them; lifting one decision.
+	CrowdSecStatus(ctx context.Context, in *CrowdSecStatusRequest, opts ...grpc.CallOption) (*CrowdSecStatusResponse, error)
+	CrowdSecDeleteDecision(ctx context.Context, in *CrowdSecDeleteDecisionRequest, opts ...grpc.CallOption) (*CrowdSecDeleteDecisionResponse, error)
 }
 
 type agentServiceClient struct {
@@ -948,6 +954,26 @@ func (c *agentServiceClient) MalwareAct(ctx context.Context, in *MalwareActReque
 	return out, nil
 }
 
+func (c *agentServiceClient) CrowdSecStatus(ctx context.Context, in *CrowdSecStatusRequest, opts ...grpc.CallOption) (*CrowdSecStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CrowdSecStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_CrowdSecStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CrowdSecDeleteDecision(ctx context.Context, in *CrowdSecDeleteDecisionRequest, opts ...grpc.CallOption) (*CrowdSecDeleteDecisionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CrowdSecDeleteDecisionResponse)
+	err := c.cc.Invoke(ctx, AgentService_CrowdSecDeleteDecision_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -1160,6 +1186,10 @@ type AgentServiceServer interface {
 	// MalwareAct quarantines (moves into ~/.quarantine with mode 000) or
 	// deletes one file the scan reported.
 	MalwareAct(context.Context, *MalwareActRequest) (*MalwareActResponse, error)
+	// CrowdSec (PLAN P3-D5), through cscli: the active decisions and the
+	// number of bouncers that enforce them; lifting one decision.
+	CrowdSecStatus(context.Context, *CrowdSecStatusRequest) (*CrowdSecStatusResponse, error)
+	CrowdSecDeleteDecision(context.Context, *CrowdSecDeleteDecisionRequest) (*CrowdSecDeleteDecisionResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -1352,6 +1382,12 @@ func (UnimplementedAgentServiceServer) MalwareScan(context.Context, *MalwareScan
 }
 func (UnimplementedAgentServiceServer) MalwareAct(context.Context, *MalwareActRequest) (*MalwareActResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MalwareAct not implemented")
+}
+func (UnimplementedAgentServiceServer) CrowdSecStatus(context.Context, *CrowdSecStatusRequest) (*CrowdSecStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CrowdSecStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) CrowdSecDeleteDecision(context.Context, *CrowdSecDeleteDecisionRequest) (*CrowdSecDeleteDecisionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CrowdSecDeleteDecision not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -2440,6 +2476,42 @@ func _AgentService_MalwareAct_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_CrowdSecStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CrowdSecStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CrowdSecStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CrowdSecStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CrowdSecStatus(ctx, req.(*CrowdSecStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CrowdSecDeleteDecision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CrowdSecDeleteDecisionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CrowdSecDeleteDecision(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CrowdSecDeleteDecision_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CrowdSecDeleteDecision(ctx, req.(*CrowdSecDeleteDecisionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2674,6 +2746,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MalwareAct",
 			Handler:    _AgentService_MalwareAct_Handler,
+		},
+		{
+			MethodName: "CrowdSecStatus",
+			Handler:    _AgentService_CrowdSecStatus_Handler,
+		},
+		{
+			MethodName: "CrowdSecDeleteDecision",
+			Handler:    _AgentService_CrowdSecDeleteDecision_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

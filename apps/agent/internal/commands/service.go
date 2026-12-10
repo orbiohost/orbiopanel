@@ -39,6 +39,8 @@ type Service struct {
 	Backups BackupConfig
 	// Firewall manages the nftables table (Phase 3); a nil Nft turns it off.
 	Firewall FirewallConfig
+	// CrowdSec lists and lifts CrowdSec's decisions; a nil Cscli turns it off.
+	CrowdSec CrowdSecConfig
 	// Malware configures ClamAV scans (Phase 3); an empty Image turns them off.
 	Malware MalwareConfig
 
@@ -127,6 +129,7 @@ func (s *Service) SystemInfo(_ context.Context, _ *agentv1.SystemInfoRequest) (*
 		Backups:              s.docker != nil && s.Backups.Image != "" && s.Backups.Root != "",
 		Firewall:             s.Firewall.Nft != nil,
 		Malware:              s.docker != nil && s.Malware.Image != "",
+		Crowdsec:             s.CrowdSec.Cscli != nil,
 	}, nil
 }
 

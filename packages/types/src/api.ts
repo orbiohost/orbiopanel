@@ -1645,6 +1645,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/security/crowdsec": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CrowdSec's active decisions */
+        get: operations["getCrowdSec"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/crowdsec/decisions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Lift a CrowdSec decision */
+        delete: operations["deleteCrowdSecDecision"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/security/firewall": {
         parameters: {
             query?: never;
@@ -2459,6 +2493,32 @@ export interface components {
              * @enum {string}
              */
             status: "running" | "succeeded" | "failed" | "interrupted";
+        };
+        CrowdSecBody: {
+            /** @description False when the agent was started without --crowdsec */
+            available: boolean;
+            /**
+             * Format: int32
+             * @description Bouncers that enforce decisions; 0 means nothing is blocked; -1 unknown
+             */
+            bouncers: number;
+            decisions: components["schemas"]["CrowdSecDecisionBody"][] | null;
+            /** @description Over 1,000 decisions: only the first are listed */
+            truncated: boolean;
+        };
+        CrowdSecDecisionBody: {
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: int64 */
+            id: number;
+            /** @description crowdsec (a scenario on this server), cscli (by hand), CAPI or lists (community) */
+            origin: string;
+            scenario: string;
+            /** @description Ip, Range, Country, AS, ... */
+            scope: string;
+            /** @description ban, captcha, ... */
+            type: string;
+            value: string;
         };
         CsrfBody: {
             /** @description Send as X-CSRF-Token on every state-changing request. */
@@ -3298,7 +3358,7 @@ export interface components {
              */
             count: number;
             /** @enum {string} */
-            id: "admins_mfa" | "firewall" | "ssh_root_login" | "ssh_password_auth" | "updates" | "reboot" | "certificates" | "backups" | "malware";
+            id: "admins_mfa" | "firewall" | "ssh_root_login" | "ssh_password_auth" | "updates" | "reboot" | "certificates" | "backups" | "malware" | "crowdsec";
             /** @description What needs attention, e.g. admin emails */
             items?: string[] | null;
             /** @enum {string} */
@@ -3643,6 +3703,8 @@ export type CreateInBody3 = components['schemas']['CreateInBody3'];
 export type CreateInBody4 = components['schemas']['CreateInBody4'];
 export type CronJobBody = components['schemas']['CronJobBody'];
 export type CronRunBody = components['schemas']['CronRunBody'];
+export type CrowdSecBody = components['schemas']['CrowdSecBody'];
+export type CrowdSecDecisionBody = components['schemas']['CrowdSecDecisionBody'];
 export type CsrfBody = components['schemas']['CsrfBody'];
 export type DatabaseBody = components['schemas']['DatabaseBody'];
 export type DbGrantBody = components['schemas']['DbGrantBody'];
@@ -7629,6 +7691,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReadyOutBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getCrowdSec: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrowdSecBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteCrowdSecDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The decision id, a positive integer */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

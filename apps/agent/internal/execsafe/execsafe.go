@@ -40,6 +40,8 @@ const (
 	// nft, for the panel's own firewall table (RunStream with the script on
 	// stdin).
 	Nft Binary = "/usr/sbin/nft"
+	// cscli, to list and lift CrowdSec's decisions (Run, fixed arguments).
+	Cscli Binary = "/usr/bin/cscli"
 )
 
 var allowed = map[Binary]bool{
@@ -50,7 +52,8 @@ var allowed = map[Binary]bool{
 	MariaDB:     true,
 	MariaDBDump: true,
 
-	Nft: true,
+	Nft:   true,
+	Cscli: true,
 }
 
 // Limits.

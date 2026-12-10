@@ -167,6 +167,8 @@ var knownCodes = map[string]bool{
 	"firewall_unavailable": true, "invalid_firewall_request": true, "firewall_failed": true,
 	// Malware.
 	"malware_unavailable": true, "malware_busy": true, "malware_scan_failed": true, "invalid_malware_request": true,
+	// CrowdSec.
+	"crowdsec_unavailable": true, "crowdsec_failed": true, "decision_not_found": true, "invalid_crowdsec_request": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

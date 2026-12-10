@@ -313,7 +313,10 @@
     "malware_running": "इस खाते का एक स्कैन पहले से चल रहा है।",
     "malware_scan_failed": "स्कैन विफल रहा।",
     "invalid_malware_request": "इस फ़ाइल पर यह कार्रवाई नहीं हो सकती।",
-    "finding_closed": "इस पर पहले ही कार्रवाई हो चुकी है।"
+    "finding_closed": "इस पर पहले ही कार्रवाई हो चुकी है।",
+    "crowdsec_unavailable": "इस सर्वर पर CrowdSec सेट नहीं है।",
+    "crowdsec_failed": "CrowdSec ने जवाब नहीं दिया। क्या वह चल रहा है?",
+    "invalid_crowdsec_request": "यह फ़ैसला हटाया नहीं जा सकता।"
   },
   "nav": {
     "dashboard": "डैशबोर्ड",
@@ -608,7 +611,8 @@
     "malware.scan.finish": "मैलवेयर स्कैन पूरा हुआ",
     "malware.quarantine": "फ़ाइल क्वारंटीन की गई",
     "malware.delete": "संक्रमित फ़ाइल हटाई गई",
-    "malware.ignore": "मैलवेयर चेतावनी अनदेखी की गई"
+    "malware.ignore": "मैलवेयर चेतावनी अनदेखी की गई",
+    "security.crowdsec.delete": "CrowdSec फ़ैसला हटाया गया"
   },
   "settings": {
     "title": "सेटिंग्स",
@@ -1791,6 +1795,28 @@
     "delete": "हटाएँ",
     "delete_file": "{path} हटाएँ",
     "delete_title": "यह फ़ाइल हटाएँ?",
-    "delete_desc": "{path} हमेशा के लिए हट जाएगी। किसी बैकअप में उसकी प्रति हो सकती है।"
+    "delete_desc": "{path} हमेशा के लिए हट जाएगी। किसी बैकअप में उसकी प्रति हो सकती है।",
+    "check_crowdsec": "CrowdSec",
+    "check_crowdsec_pass": "CrowdSec चल रहा है और एक बाउंसर उसके फ़ैसले लागू करता है (अभी {count, plural, one {# पता} other {# पते}} प्रतिबंधित)।",
+    "check_crowdsec_warn": "CrowdSec पते प्रतिबंधित करता है, पर कोई बाउंसर उन्हें लागू नहीं करता, इसलिए कुछ भी ब्लॉक नहीं होता। crowdsec-firewall-bouncer-nftables इंस्टॉल करें।",
+    "check_crowdsec_fail": "",
+    "check_crowdsec_unknown": "इस सर्वर पर CrowdSec सेट नहीं है।",
+    "crowdsec_title": "CrowdSec",
+    "crowdsec_desc": "वे पते जिन्हें CrowdSec ने लॉग में हमले देखकर प्रतिबंधित किया, या जिन्हें cscli से हाथ से प्रतिबंधित किया गया।",
+    "crowdsec_off_title": "इस सर्वर पर CrowdSec सेट नहीं है",
+    "crowdsec_off_desc": "CrowdSec इंस्टॉल करें और एजेंट को --crowdsec के साथ शुरू करें, ताकि उसके फ़ैसले यहाँ दिखें और हटाए जा सकें।",
+    "no_bouncer_title": "ये प्रतिबंध कोई लागू नहीं करता",
+    "no_bouncer_desc": "CrowdSec का कोई बाउंसर नहीं है। crowdsec-firewall-bouncer-nftables इंस्टॉल करें ताकि प्रतिबंधित पते ब्लॉक हों।",
+    "decisions_label": "CrowdSec फ़ैसले",
+    "decisions_truncated": "केवल पहले 1,000 फ़ैसले दिखाए गए हैं।",
+    "decisions_empty_title": "कोई सक्रिय फ़ैसला नहीं",
+    "decisions_empty_desc": "CrowdSec जिन पतों को प्रतिबंधित करता है, वे प्रतिबंध ख़त्म होने तक यहाँ दिखते हैं।",
+    "col_decision": "फ़ैसला",
+    "col_origin": "स्रोत",
+    "lift": "हटाएँ",
+    "lift_decision": "{address} का फ़ैसला हटाएँ",
+    "lift_title": "यह फ़ैसला हटाएँ?",
+    "lift_desc": "{address} को फिर से आने दिया जाएगा। हमला जारी रहा तो CrowdSec उसे फिर प्रतिबंधित करेगा।",
+    "decision_lifted": "फ़ैसला हटाया गया"
   }
 }

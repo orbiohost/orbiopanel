@@ -29,6 +29,9 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
   keeps only the ports you choose open and blocks addresses or networks, for a
   while or for good; and recent sign-ins with the addresses that fail most, one
   click from a block.
+- **CrowdSec** for administrators: the addresses it banned after attacks,
+  with a warning when no bouncer enforces the bans, and one click to lift a
+  ban.
 - **Malware scans with ClamAV** for every user's own hosting accounts: scan
   now or let the weekly scan run, then quarantine, delete or ignore what was
   found. Quarantined files are moved into a folder no account can read.

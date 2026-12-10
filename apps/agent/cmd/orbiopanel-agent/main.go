@@ -62,6 +62,7 @@ func run() error {
 	malwareImage := flag.String("malware-image", "", "ClamAV image for malware scans (pin by digest in production); empty turns scans off")
 	malwareDB := flag.String("malware-db", "", "host folder freshclam keeps signatures in, mounted over the image's own; empty uses the image's")
 	firewall := flag.String("firewall", "", `nftables firewall: "host" manages the host's table "inet orbiopanel"; "container:<name>" uses that container's network namespace (development); empty turns it off`)
+	crowdsec := flag.String("crowdsec", "", `CrowdSec decisions through cscli: "host" runs /usr/bin/cscli; "container:<name>" runs it in that container (development); empty turns it off`)
 	sshPort := flag.Uint("ssh-port", 22, "SSH port the firewall always keeps open")
 	backupRoot := flag.String("backup-root", "/var/lib/orbiopanel/backups", "directory that holds each account's backup repository")
 	mariadbSocket := flag.String("mariadb-socket", "", "MariaDB's Unix socket for customer databases (e.g. /run/mysqld/mysqld.sock); empty turns databases off")
@@ -189,6 +190,20 @@ func run() error {
 		return fmt.Errorf("--firewall %q: want host or container:<name> (with a runtime image)", *firewall)
 	default:
 		log.Warn("agent.firewall_off", "reason", "no --firewall")
+	}
+	switch {
+	case *crowdsec == "host":
+		// cscli talks to CrowdSec's local API over TCP on the host.
+		self, err1 := os.Readlink("/proc/self/ns/net")
+		host, err2 := os.Readlink("/proc/1/ns/net")
+		if err1 != nil || err2 != nil || self != host {
+			return errors.New("--crowdsec host needs the host's network namespace: install deploy/systemd/crowdsec/orbiopanel-crowdsec.conf")
+		}
+		svc.CrowdSec = commands.CrowdSecConfig{Cscli: commands.HostCscli}
+	case strings.HasPrefix(*crowdsec, "container:") && docker != nil:
+		svc.CrowdSec = commands.CrowdSecConfig{Cscli: commands.ContainerCscli(docker, strings.TrimPrefix(*crowdsec, "container:"))}
+	case *crowdsec != "":
+		return fmt.Errorf("--crowdsec %q: want host or container:<name> (with a runtime image)", *crowdsec)
 	}
 	if *mariadbSocket == "" {
 		log.Warn("agent.databases_off", "reason", "no --mariadb-socket")

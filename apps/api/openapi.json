@@ -1306,6 +1306,81 @@
         ],
         "type": "object"
       },
+      "CrowdSecBody": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "description": "False when the agent was started without --crowdsec",
+            "type": "boolean"
+          },
+          "bouncers": {
+            "description": "Bouncers that enforce decisions; 0 means nothing is blocked; -1 unknown",
+            "format": "int32",
+            "type": "integer"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/CrowdSecDecisionBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "truncated": {
+            "description": "Over 1,000 decisions: only the first are listed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available",
+          "bouncers",
+          "truncated",
+          "decisions"
+        ],
+        "type": "object"
+      },
+      "CrowdSecDecisionBody": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "origin": {
+            "description": "crowdsec (a scenario on this server), cscli (by hand), CAPI or lists (community)",
+            "type": "string"
+          },
+          "scenario": {
+            "type": "string"
+          },
+          "scope": {
+            "description": "Ip, Range, Country, AS, ...",
+            "type": "string"
+          },
+          "type": {
+            "description": "ban, captcha, ...",
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "scope",
+          "value",
+          "origin",
+          "scenario",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "CsrfBody": {
         "additionalProperties": false,
         "properties": {
@@ -4021,7 +4096,8 @@
               "reboot",
               "certificates",
               "backups",
-              "malware"
+              "malware",
+              "crowdsec"
             ],
             "type": "string"
           },
@@ -10843,6 +10919,85 @@
         "summary": "Readiness (loopback only)",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/security/crowdsec": {
+      "get": {
+        "operationId": "getCrowdSec",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrowdSecBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "CrowdSec's active decisions",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/crowdsec/decisions/{id}": {
+      "delete": {
+        "operationId": "deleteCrowdSecDecision",
+        "parameters": [
+          {
+            "description": "The decision id, a positive integer",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The decision id, a positive integer",
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Lift a CrowdSec decision",
+        "tags": [
+          "security"
         ]
       }
     },

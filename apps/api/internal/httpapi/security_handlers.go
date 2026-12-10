@@ -30,7 +30,7 @@ import (
 const MaxFirewallBlocks = 10_000
 
 type securityCheck struct {
-	ID     string   `json:"id" enum:"admins_mfa,firewall,ssh_root_login,ssh_password_auth,updates,reboot,certificates,backups,malware"`
+	ID     string   `json:"id" enum:"admins_mfa,firewall,ssh_root_login,ssh_password_auth,updates,reboot,certificates,backups,malware,crowdsec"`
 	Status string   `json:"status" enum:"pass,warn,fail,unknown"`
 	Count  int64    `json:"count" doc:"How many things need attention (admins, updates, certificates, accounts)"`
 	Value  string   `json:"value,omitempty" doc:"The setting found, e.g. sshd's PermitRootLogin"`
@@ -286,6 +286,18 @@ func (s *Server) securityOverview(ctx context.Context) (*securityOverview, error
 			c.Status, c.Count = "fail", bp.Failing
 		} else if c.Count > 0 {
 			c.Status = "warn"
+		}
+	}
+	add(c)
+
+	// CrowdSec: decisions count for nothing without a bouncer to enforce them.
+	c = securityCheck{ID: "crowdsec", Status: "unknown"}
+	if s.crowdSecAvailable(ctx) {
+		if res, err := s.Agent.CrowdSecStatus(ctx); err == nil {
+			c.Status, c.Count = "pass", int64(len(res.GetDecisions()))
+			if res.GetBouncers() == 0 {
+				c.Status = "warn"
+			}
 		}
 	}
 	add(c)

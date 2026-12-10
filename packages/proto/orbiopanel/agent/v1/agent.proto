@@ -277,6 +277,11 @@ service AgentService {
   // MalwareAct quarantines (moves into ~/.quarantine with mode 000) or
   // deletes one file the scan reported.
   rpc MalwareAct(MalwareActRequest) returns (MalwareActResponse);
+
+  // CrowdSec (PLAN P3-D5), through cscli: the active decisions and the
+  // number of bouncers that enforce them; lifting one decision.
+  rpc CrowdSecStatus(CrowdSecStatusRequest) returns (CrowdSecStatusResponse);
+  rpc CrowdSecDeleteDecision(CrowdSecDeleteDecisionRequest) returns (CrowdSecDeleteDecisionResponse);
 }
 
 enum FileKind {
@@ -707,6 +712,8 @@ message SystemInfoResponse {
   bool firewall = 19;
   // Whether malware scanning is configured (--malware-image).
   bool malware = 20;
+  // Whether CrowdSec is configured (--crowdsec).
+  bool crowdsec = 21;
 }
 
 // A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.
@@ -1448,3 +1455,35 @@ message MalwareActResponse {
   // Where a quarantined file went, relative to the home; empty for delete.
   string quarantine_path = 1;
 }
+
+message CrowdSecStatusRequest {
+  RequestMeta meta = 1;
+}
+
+message CrowdSecDecision {
+  int64 id = 1;
+  // ban, captcha, ...
+  string type = 2;
+  // Ip, Range, Country, AS, ...
+  string scope = 3;
+  string value = 4;
+  // crowdsec (a local scenario), cscli (manual), CAPI, lists, ...
+  string origin = 5;
+  string scenario = 6;
+  int64 expires_in_seconds = 7;
+}
+
+message CrowdSecStatusResponse {
+  repeated CrowdSecDecision decisions = 1;
+  // More than 1,000 decisions: only the first are listed.
+  bool truncated = 2;
+  // Bouncers registered and not revoked; -1 when unknown.
+  int32 bouncers = 3;
+}
+
+message CrowdSecDeleteDecisionRequest {
+  RequestMeta meta = 1;
+  int64 id = 2;
+}
+
+message CrowdSecDeleteDecisionResponse {}

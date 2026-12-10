@@ -45,6 +45,7 @@ import { ReauthCancelled, useReauth } from "@/components/reauth"
 import { useErrorMessage } from "@/hooks/use-error-message"
 import { api } from "@/lib/api/client"
 import { call } from "@/lib/api/errors"
+import { CrowdSecCard } from "./crowdsec-card"
 import { MalwareCard } from "./malware-card"
 import { keys, useMeData, type FirewallBlock, type SecurityCheck, type SignIn } from "@/lib/queries"
 
@@ -70,6 +71,7 @@ export function SecurityView() {
           <Checklist />
           <MalwareCard />
           <Firewall adding={adding} setAdding={setAdding} />
+          <CrowdSecCard />
           <SignIns onBlock={setAdding} />
         </div>
       )}
