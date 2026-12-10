@@ -75,6 +75,9 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		if err := w.purgeDatabases(ctx, rec, a); err != nil {
 			return a, false, err
 		}
+		if err := w.purgeDNSZones(ctx, rec, a); err != nil {
+			return a, false, err
+		}
 		rec.Log(ctx, "info", "Removing Linux user %s and its home directory", "h_"+a.Name)
 		r, err := w.Agent.DeleteAccount(ctx, ag)
 		if err != nil {
@@ -377,5 +380,24 @@ func (w *Worker) runReconcile(ctx context.Context, rec *Recorder) error {
 	if failed > 0 {
 		return fmt.Errorf("%d account(s) could not be repaired", failed)
 	}
+	return nil
+}
+
+// purgeDNSZones removes the account's zones from PowerDNS; the rows go with
+// the account.
+func (w *Worker) purgeDNSZones(ctx context.Context, rec *Recorder, a sqlc.HostingAccount) error {
+	names, err := w.Q.ListAccountDNSZoneNames(ctx, a.ID)
+	if err != nil || len(names) == 0 {
+		return err
+	}
+	if w.DNS == nil {
+		return errors.New("the account has DNS zones but DNS hosting is off; turn it on to remove them")
+	}
+	for _, n := range names {
+		if err := w.DNS.Delete(ctx, n); err != nil {
+			return err
+		}
+	}
+	rec.Log(ctx, "info", "✓ Removed %d DNS zone(s)", len(names))
 	return nil
 }

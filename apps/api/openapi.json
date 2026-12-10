@@ -1008,6 +1008,27 @@
         ],
         "type": "object"
       },
+      "CreateInBody4": {
+        "additionalProperties": false,
+        "properties": {
+          "defaults": {
+            "description": "Add A/AAAA records for the zone and www pointing at this server (default true)",
+            "type": "boolean"
+          },
+          "name": {
+            "examples": [
+              "example.com"
+            ],
+            "maxLength": 253,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "CronJobBody": {
         "additionalProperties": false,
         "properties": {
@@ -1373,6 +1394,194 @@
           "public_key",
           "fingerprint",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "DnsRecordBody": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "description": "Host names end with a dot; TXT is the text itself, unquoted",
+            "examples": [
+              "203.0.113.7"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "description": "Relative to the zone; @ is the zone itself",
+            "examples": [
+              "www"
+            ],
+            "type": "string"
+          },
+          "priority": {
+            "description": "MX and SRV only",
+            "format": "int64",
+            "type": "integer"
+          },
+          "ttl": {
+            "examples": [
+              3600
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "A",
+              "AAAA",
+              "CNAME",
+              "MX",
+              "TXT",
+              "SRV",
+              "CAA",
+              "NS"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "content",
+          "ttl"
+        ],
+        "type": "object"
+      },
+      "DnsRecordIn": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "description": "MX, CNAME, NS: a host name (a single label is inside the zone, @ is the zone); SRV: weight port target; CAA: flags tag \"value\"",
+            "examples": [
+              "203.0.113.7"
+            ],
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "@ (or empty) for the zone itself, a relative name, or a name inside the zone",
+            "examples": [
+              "www"
+            ],
+            "maxLength": 253,
+            "type": "string"
+          },
+          "priority": {
+            "description": "Required for MX and SRV, refused for the others",
+            "format": "int64",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ttl": {
+            "description": "60 to 86400 seconds; default 3600",
+            "format": "int64",
+            "maximum": 86400,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "A",
+              "AAAA",
+              "CNAME",
+              "MX",
+              "TXT",
+              "SRV",
+              "CAA",
+              "NS"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "content"
+        ],
+        "type": "object"
+      },
+      "DnsZoneBody": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "examples": [
+              "example.com"
+            ],
+            "type": "string"
+          },
+          "records": {
+            "description": "How many records the zone has (besides SOA and NS)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "name",
+          "records",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "DnsZoneDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "How many records the zone may have",
+            "format": "int64",
+            "type": "integer"
+          },
+          "nameservers": {
+            "description": "Give these to the domain's registrar",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DnsRecordBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "zone": {
+            "$ref": "#/components/schemas/DnsZoneBody"
+          }
+        },
+        "required": [
+          "zone",
+          "records",
+          "nameservers",
+          "limit"
         ],
         "type": "object"
       },
@@ -2289,6 +2498,55 @@
         "required": [
           "items",
           "limit"
+        ],
+        "type": "object"
+      },
+      "ListOutBody6": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "description": "Whether this server hosts DNS",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DnsZoneBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "nameservers": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "server_ips": {
+            "description": "New zones point their name and www here",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "items",
+          "limit",
+          "nameservers",
+          "server_ips"
         ],
         "type": "object"
       },
@@ -4636,6 +4894,107 @@
         "summary": "Create a database user; the password is shown once",
         "tags": [
           "databases"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/dns/zones": {
+      "get": {
+        "operationId": "listDNSZones",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutBody6"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List a hosting account's DNS zones",
+        "tags": [
+          "dns"
+        ]
+      },
+      "post": {
+        "operationId": "createDNSZone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInBody4"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsZoneDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Add a DNS zone to a hosting account",
+        "tags": [
+          "dns"
         ]
       }
     },
@@ -7739,6 +8098,258 @@
         "summary": "Give a database user a new random password, shown once",
         "tags": [
           "databases"
+        ]
+      }
+    },
+    "/api/v1/dns/zones/{id}": {
+      "delete": {
+        "operationId": "deleteDNSZone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete a DNS zone and all its records",
+        "tags": [
+          "dns"
+        ]
+      },
+      "get": {
+        "operationId": "getDNSZone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsZoneDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A DNS zone with its records",
+        "tags": [
+          "dns"
+        ]
+      }
+    },
+    "/api/v1/dns/zones/{id}/records": {
+      "post": {
+        "operationId": "createDNSRecord",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DnsRecordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsRecordBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Add a record to a DNS zone",
+        "tags": [
+          "dns"
+        ]
+      }
+    },
+    "/api/v1/dns/zones/{id}/records/{record}": {
+      "delete": {
+        "operationId": "deleteDNSRecord",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete a record from a DNS zone",
+        "tags": [
+          "dns"
+        ]
+      },
+      "put": {
+        "operationId": "updateDNSRecord",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DnsRecordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsRecordBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Change a record of a DNS zone",
+        "tags": [
+          "dns"
         ]
       }
     },

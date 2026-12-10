@@ -287,3 +287,33 @@ export const envVarsSchema = z.object({
       })
     }),
 })
+
+// DNS (Phase 3): the API checks each record fully; these catch the obvious.
+export const dnsZoneSchema = z.object({ name: domainInput, defaults: z.boolean() })
+
+const intText = (min: number, max: number, msg: string) =>
+  z
+    .string()
+    .trim()
+    .regex(/^[0-9]{1,6}$/, msg)
+    .refine((v) => Number(v) >= min && Number(v) <= max, msg)
+
+export const dnsRecordSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .max(253, "dns_name")
+    .regex(
+      /^(@|\*|(\*\.)?[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?(\.[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?)*\.?)?$/,
+      "dns_name",
+    ),
+  type: z.enum(["A", "AAAA", "CNAME", "MX", "TXT", "SRV", "CAA", "NS"]),
+  content: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .max(4096, "dns_content")
+    .regex(/^[\x20-\x7e]+$/, "dns_content"),
+  ttl: intText(60, 86400, "dns_ttl"),
+  priority: intText(0, 65535, "dns_priority"),
+})

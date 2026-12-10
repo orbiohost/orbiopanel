@@ -32,4 +32,8 @@ export ORBIO_API_INTERNAL_URL=http://127.0.0.1:8081
 export ORBIO_SERVER_IPS=127.0.0.1,::1
 export ORBIO_DNS_RESOLVER=127.0.0.1:8053
 export ORBIO_EDGE_TLS_ADDR=127.0.0.1:8443
+# DNS hosting (Phase 3): the dev PowerDNS's API, and made-up name servers.
+export ORBIO_PDNS_URL=http://127.0.0.1:8082
+export ORBIO_PDNS_API_KEY_FILE="$_orbio_dev_dir/pdns-api.key"
+export ORBIO_DNS_NAMESERVERS=ns1.orbiopanel.test,ns2.orbiopanel.test
 unset _orbio_dev_dir

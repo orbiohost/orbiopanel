@@ -14,6 +14,13 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
 ## What works now
 
+**DNS (Phase 3)**
+
+- **DNS hosting with PowerDNS:** add a domain as a zone and it is served by
+  this server's name servers, with records for the domain and `www` already
+  pointing here. Add, change and delete A, AAAA, CNAME, MX, TXT, SRV, CAA and
+  NS records; each value is checked before it is published.
+
 **Apps (Phase 2)**
 
 - **Node.js, Python and Ruby apps from Git:** add an app with a public HTTPS

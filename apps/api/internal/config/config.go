@@ -45,6 +45,13 @@ type Config struct {
 	// EdgeTLSAddr is where the worker reaches Caddy's HTTPS listener to see
 	// which certificate it serves (ORBIO_EDGE_TLS_ADDR, default 127.0.0.1:443).
 	EdgeTLSAddr string
+	// PDNSURL is PowerDNS's HTTP API (ORBIO_PDNS_URL, e.g.
+	// http://127.0.0.1:8082); empty turns DNS hosting off. Its key is read
+	// from ORBIO_PDNS_API_KEY_FILE. DNSNameservers are the name servers
+	// zones are delegated to (ORBIO_DNS_NAMESERVERS, comma separated).
+	PDNSURL        string
+	PDNSAPIKey     string
+	DNSNameservers []string
 }
 
 // Resolver returns the resolver for DNS checks.
@@ -137,6 +144,21 @@ func Load() (*Config, error) {
 		}
 	}
 	c.DNSResolver = os.Getenv("ORBIO_DNS_RESOLVER")
+	if c.PDNSURL = os.Getenv("ORBIO_PDNS_URL"); c.PDNSURL != "" {
+		for n := range strings.SplitSeq(os.Getenv("ORBIO_DNS_NAMESERVERS"), ",") {
+			if n = strings.TrimSpace(n); n != "" {
+				c.DNSNameservers = append(c.DNSNameservers, n)
+			}
+		}
+		if len(c.DNSNameservers) == 0 || len(c.DNSNameservers) > 8 {
+			errs = append(errs, errors.New("ORBIO_DNS_NAMESERVERS: one to eight name servers when ORBIO_PDNS_URL is set"))
+		}
+		if b, err := os.ReadFile(env("ORBIO_PDNS_API_KEY_FILE", "/etc/orbiopanel/pdns-api.key")); err != nil {
+			errs = append(errs, fmt.Errorf("ORBIO_PDNS_API_KEY_FILE: %w", err))
+		} else {
+			c.PDNSAPIKey = strings.TrimSpace(string(b))
+		}
+	}
 	c.EdgeTLSAddr = env("ORBIO_EDGE_TLS_ADDR", "127.0.0.1:443")
 	return c, errors.Join(errs...)
 }

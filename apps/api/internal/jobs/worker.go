@@ -25,6 +25,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/dnscheck"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/mail"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/pdns"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/reqctx"
 )
 
@@ -33,10 +34,13 @@ const ResetTokenTTL = 30 * time.Minute
 
 // Worker holds the dependencies of task handlers.
 type Worker struct {
-	Pool      *pgxpool.Pool
-	Q         *sqlc.Queries
-	Redis     redis.UniversalClient
-	Agent     *agentclient.Client
+	Pool  *pgxpool.Pool
+	Q     *sqlc.Queries
+	Redis redis.UniversalClient
+	Agent *agentclient.Client
+	// DNS is PowerDNS's API (nil: DNS hosting off); deleting an account
+	// removes its zones there.
+	DNS       *pdns.Client
 	Mail      mail.Sender
 	Audit     *audit.Writer
 	Log       *slog.Logger

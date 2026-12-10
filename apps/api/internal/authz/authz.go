@@ -61,6 +61,9 @@ const (
 	// Cron jobs run in the account's container, as its Linux user.
 	CronRead  Action = "cron.read"
 	CronWrite Action = "cron.write" // create, change, delete
+	// DNS zones and their records, served by PowerDNS.
+	DNSRead  Action = "dns.read"
+	DNSWrite Action = "dns.write" // zones and records
 
 	// Stats: an account's or a site's usage; on the system resource, the
 	// host's (admin only).
@@ -126,6 +129,8 @@ var policy = map[Action]rule{
 	TerminalOpen: {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	CronRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	CronWrite:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DNSRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DNSWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	StatsRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	AppRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	AppWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},

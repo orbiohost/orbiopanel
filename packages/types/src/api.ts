@@ -112,6 +112,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/dns/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's DNS zones */
+        get: operations["listDNSZones"];
+        put?: never;
+        /** Add a DNS zone to a hosting account */
+        post: operations["createDNSZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/files": {
         parameters: {
             query?: never;
@@ -1035,6 +1053,59 @@ export interface paths {
         /** Give a database user a new random password, shown once */
         post: operations["resetDbUserPassword"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dns/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A DNS zone with its records */
+        get: operations["getDNSZone"];
+        put?: never;
+        post?: never;
+        /** Delete a DNS zone and all its records */
+        delete: operations["deleteDNSZone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dns/zones/{id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a record to a DNS zone */
+        post: operations["createDNSRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dns/zones/{id}/records/{record}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a record of a DNS zone */
+        put: operations["updateDNSRecord"];
+        post?: never;
+        /** Delete a record from a DNS zone */
+        delete: operations["deleteDNSRecord"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2073,6 +2144,12 @@ export interface components {
             /** @description Starts the app; it must listen on $PORT */
             start_cmd: string;
         };
+        CreateInBody4: {
+            /** @description Add A/AAAA records for the zone and www pointing at this server (default true) */
+            defaults?: boolean;
+            /** @example example.com */
+            name: string;
+        };
         CronJobBody: {
             account_id: string;
             /** @example wp cron event run --due-now */
@@ -2195,6 +2272,81 @@ export interface components {
             fingerprint: string;
             /** @description Add this to the repository as a read-only deploy key */
             public_key: string;
+        };
+        DnsRecordBody: {
+            /**
+             * @description Host names end with a dot; TXT is the text itself, unquoted
+             * @example 203.0.113.7
+             */
+            content: string;
+            id: string;
+            /**
+             * @description Relative to the zone; @ is the zone itself
+             * @example www
+             */
+            name: string;
+            /**
+             * Format: int64
+             * @description MX and SRV only
+             */
+            priority?: number;
+            /**
+             * Format: int64
+             * @example 3600
+             */
+            ttl: number;
+            /** @enum {string} */
+            type: "A" | "AAAA" | "CNAME" | "MX" | "TXT" | "SRV" | "CAA" | "NS";
+        };
+        DnsRecordIn: {
+            /**
+             * @description MX, CNAME, NS: a host name (a single label is inside the zone, @ is the zone); SRV: weight port target; CAA: flags tag "value"
+             * @example 203.0.113.7
+             */
+            content: string;
+            /**
+             * @description @ (or empty) for the zone itself, a relative name, or a name inside the zone
+             * @example www
+             */
+            name: string;
+            /**
+             * Format: int64
+             * @description Required for MX and SRV, refused for the others
+             */
+            priority?: number;
+            /**
+             * Format: int64
+             * @description 60 to 86400 seconds; default 3600
+             */
+            ttl?: number;
+            /** @enum {string} */
+            type: "A" | "AAAA" | "CNAME" | "MX" | "TXT" | "SRV" | "CAA" | "NS";
+        };
+        DnsZoneBody: {
+            account_id: string;
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            /** @example example.com */
+            name: string;
+            /**
+             * Format: int64
+             * @description How many records the zone has (besides SOA and NS)
+             */
+            records: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DnsZoneDetail: {
+            /**
+             * Format: int64
+             * @description How many records the zone may have
+             */
+            limit: number;
+            /** @description Give these to the domain's registrar */
+            nameservers: string[] | null;
+            records: components["schemas"]["DnsRecordBody"][] | null;
+            zone: components["schemas"]["DnsZoneBody"];
         };
         DomainBody: {
             /** @description HTTPS certificate; absent until one is requested (after the DNS check passes) or uploaded */
@@ -2518,6 +2670,16 @@ export interface components {
              * @description How many apps this account may have
              */
             limit: number;
+        };
+        ListOutBody6: {
+            /** @description Whether this server hosts DNS */
+            enabled: boolean;
+            items: components["schemas"]["DnsZoneBody"][] | null;
+            /** Format: int64 */
+            limit: number;
+            nameservers: string[] | null;
+            /** @description New zones point their name and www here */
+            server_ips: string[] | null;
         };
         ListUsersOutBody: {
             items: components["schemas"]["DbUserBody"][] | null;
@@ -3034,6 +3196,7 @@ export type CreateInBody = components['schemas']['CreateInBody'];
 export type CreateInBody1 = components['schemas']['CreateInBody1'];
 export type CreateInBody2 = components['schemas']['CreateInBody2'];
 export type CreateInBody3 = components['schemas']['CreateInBody3'];
+export type CreateInBody4 = components['schemas']['CreateInBody4'];
 export type CronJobBody = components['schemas']['CronJobBody'];
 export type CronRunBody = components['schemas']['CronRunBody'];
 export type CsrfBody = components['schemas']['CsrfBody'];
@@ -3047,6 +3210,10 @@ export type DeleteInBody = components['schemas']['DeleteInBody'];
 export type DeleteInBody1 = components['schemas']['DeleteInBody1'];
 export type DeployInBody = components['schemas']['DeployInBody'];
 export type DeployKeyBody = components['schemas']['DeployKeyBody'];
+export type DnsRecordBody = components['schemas']['DnsRecordBody'];
+export type DnsRecordIn = components['schemas']['DnsRecordIn'];
+export type DnsZoneBody = components['schemas']['DnsZoneBody'];
+export type DnsZoneDetail = components['schemas']['DnsZoneDetail'];
 export type DomainBody = components['schemas']['DomainBody'];
 export type DomainPatchInBody = components['schemas']['DomainPatchInBody'];
 export type DomainsOutBody = components['schemas']['DomainsOutBody'];
@@ -3082,6 +3249,7 @@ export type ListOutBody2 = components['schemas']['ListOutBody2'];
 export type ListOutBody3 = components['schemas']['ListOutBody3'];
 export type ListOutBody4 = components['schemas']['ListOutBody4'];
 export type ListOutBody5 = components['schemas']['ListOutBody5'];
+export type ListOutBody6 = components['schemas']['ListOutBody6'];
 export type ListUsersOutBody = components['schemas']['ListUsersOutBody'];
 export type LogLine = components['schemas']['LogLine'];
 export type LoginInputBody = components['schemas']['LoginInputBody'];
@@ -3529,6 +3697,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DbPasswordOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listDNSZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody6"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createDNSZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody4"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZoneDetail"];
                 };
             };
             /** @description Error */
@@ -5586,6 +5820,167 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DbPasswordOutBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getDNSZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZoneDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteDNSZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createDNSRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsRecordIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsRecordBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateDNSRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                record: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsRecordIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsRecordBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteDNSRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                record: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

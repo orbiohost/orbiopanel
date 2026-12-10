@@ -100,7 +100,22 @@ services:
       interval: 5s
       retries: 20
 
+  # Authoritative DNS (PLAN P3-D1): PowerDNS with its own SQLite database.
+  # The panel manages zones through the HTTP API on 127.0.0.1:8082; DNS
+  # answers on 127.0.0.1:8054 (dig @127.0.0.1 -p 8054 example.test).
+  pdns:
+    image: powerdns/pdns-auth-51:5.1.7@sha256:a8e7fafd960caec0253d63cb0bac5ee0620d5e8ea34e942b023240f19fcdc556
+    restart: unless-stopped
+    environment:
+      PDNS_AUTH_API_KEY: ${PDNS_API_KEY:?run make dev-env}
+    ports:
+      - "127.0.0.1:8054:53/udp"
+      - "127.0.0.1:8054:53/tcp"
+      - "127.0.0.1:8082:8081"
+    volumes: [pdnsdata:/var/lib/powerdns]
+
 volumes:
+  pdnsdata:
   pgdata:
   redisdata:
   mariadbdata:

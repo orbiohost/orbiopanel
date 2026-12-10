@@ -41,6 +41,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/pdns"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 )
 
@@ -92,6 +93,10 @@ type env struct {
 }
 
 var ipCounter atomic.Uint32
+
+// testDNS, when a test sets it before newEnv, is the PowerDNS client the
+// server uses (nil: DNS hosting off).
+var testDNS *pdns.Client
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
@@ -145,7 +150,7 @@ func newEnvWith(t *testing.T, agent agentv1.AgentServiceServer) *env {
 		Cfg: cfg, Pool: pool, Q: q, Redis: rdb, Agent: ac,
 		Sessions: auth.NewSessionStore(q, rdb, cfg.SessionIdle, cfg.SessionAbsolute),
 		Hasher:   auth.NewHasher(2), Keys: keys, Limiter: lim, Audit: audit.New(pool, log), Log: log,
-		Jobs: jobs.NewClient(q, aclient),
+		Jobs: jobs.NewClient(q, aclient), DNS: testDNS,
 	})
 	if err != nil {
 		t.Fatal(err)

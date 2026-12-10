@@ -29,6 +29,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/crypto"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/pdns"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/reqctx"
 )
@@ -50,7 +51,9 @@ type Deps struct {
 	Audit    *audit.Writer
 	Agent    *agentclient.Client
 	Jobs     *jobs.Client
-	Log      *slog.Logger
+	// DNS is PowerDNS's API; nil when DNS hosting is off.
+	DNS *pdns.Client
+	Log *slog.Logger
 }
 
 // Server holds dependencies plus derived keys.
@@ -116,6 +119,7 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerStats()
 	s.registerApps()
 	s.registerAppGit()
+	s.registerDNS()
 	// Raw handlers: streamed downloads and upload chunks are not JSON.
 	r.Get("/api/v1/accounts/{id}/files/download", s.filesDownload)
 	r.Put("/api/v1/accounts/{id}/files/uploads/{upload_id}", s.filesUploadChunk)

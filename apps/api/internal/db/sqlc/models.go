@@ -153,6 +153,25 @@ type CustomerDbUser struct {
 	CreatedAt time.Time
 }
 
+type DnsRecord struct {
+	ID        uuid.UUID
+	ZoneID    uuid.UUID
+	Name      string
+	Type      string
+	Content   string
+	Ttl       int32
+	Priority  *int32
+	CreatedAt time.Time
+}
+
+type DnsZone struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	Name      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type Domain struct {
 	ID                uuid.UUID
 	SiteID            *uuid.UUID

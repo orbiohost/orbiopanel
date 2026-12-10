@@ -41,6 +41,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/httpapi"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/mail"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/pdns"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/validate"
 )
@@ -166,6 +167,10 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	defer aclient.Close()
 
 	q := sqlc.New(pool)
+	dns, err := dnsClient(cfg)
+	if err != nil {
+		return err
+	}
 	_, handler, err := httpapi.New(httpapi.Deps{
 		Cfg: cfg, Pool: pool, Q: q, Redis: rdb,
 		Sessions: auth.NewSessionStore(q, rdb, cfg.SessionIdle, cfg.SessionAbsolute),
@@ -175,6 +180,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Audit:    audit.New(pool, log),
 		Agent:    agent,
 		Jobs:     jobs.NewClient(q, aclient),
+		DNS:      dns,
 		Log:      log,
 	})
 	if err != nil {
@@ -228,7 +234,12 @@ func worker(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	}
 	defer agent.Close()
 
+	dns, err := dnsClient(cfg)
+	if err != nil {
+		return err
+	}
 	w := &jobs.Worker{
+		DNS:  dns,
 		Pool: pool, Q: sqlc.New(pool), Redis: rdb, Agent: agent, Audit: audit.New(pool, log), Log: log,
 		PublicURL: cfg.Origin(), ServerIPs: cfg.ServerIPs, Resolver: cfg.Resolver(),
 		Keys: keys, EdgeTLSAddr: cfg.EdgeTLSAddr,
@@ -391,4 +402,12 @@ func printOpenAPI() error {
 	}
 	_, err = os.Stdout.Write(append(b, '\n'))
 	return err
+}
+
+// dnsClient is PowerDNS's API client, or nil when DNS hosting is off.
+func dnsClient(cfg *config.Config) (*pdns.Client, error) {
+	if cfg.PDNSURL == "" {
+		return nil, nil
+	}
+	return pdns.New(cfg.PDNSURL, cfg.PDNSAPIKey, cfg.DNSNameservers)
 }
