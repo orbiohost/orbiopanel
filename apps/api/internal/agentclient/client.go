@@ -165,6 +165,8 @@ var knownCodes = map[string]bool{
 	"restore_target_exists": true, "snapshot_missing": true,
 	// Firewall.
 	"firewall_unavailable": true, "invalid_firewall_request": true, "firewall_failed": true,
+	// Malware.
+	"malware_unavailable": true, "malware_busy": true, "malware_scan_failed": true, "invalid_malware_request": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

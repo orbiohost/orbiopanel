@@ -29,6 +29,9 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
   keeps only the ports you choose open and blocks addresses or networks, for a
   while or for good; and recent sign-ins with the addresses that fail most, one
   click from a block.
+- **Malware scans with ClamAV** for every user's own hosting accounts: scan
+  now or let the weekly scan run, then quarantine, delete or ignore what was
+  found. Quarantined files are moved into a folder no account can read.
 
 **Backups (Phase 3)**
 

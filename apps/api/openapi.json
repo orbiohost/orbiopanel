@@ -219,6 +219,24 @@
         ],
         "type": "object"
       },
+      "ActInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "quarantine moves the file into ~/.quarantine where nothing can read it; ignore keeps it (a false alarm)",
+            "enum": [
+              "quarantine",
+              "delete",
+              "ignore"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
       "ActivityItem": {
         "additionalProperties": false,
         "properties": {
@@ -3007,6 +3025,107 @@
         ],
         "type": "object"
       },
+      "MalwareFindingBody": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "path": {
+            "description": "Relative to the home",
+            "type": "string"
+          },
+          "quarantine_path": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "quarantined",
+              "deleted",
+              "ignored",
+              "gone"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "signature",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "MalwareScanBody": {
+        "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "description": "ClamAV and signature versions",
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "infected_files": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "scanned_files": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "clean",
+              "infected",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "trigger": {
+            "enum": [
+              "manual",
+              "schedule"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trigger",
+          "status",
+          "scanned_files",
+          "infected_files",
+          "started_at"
+        ],
+        "type": "object"
+      },
       "MeBody": {
         "additionalProperties": false,
         "properties": {
@@ -3901,7 +4020,8 @@
               "updates",
               "reboot",
               "certificates",
-              "backups"
+              "backups",
+              "malware"
             ],
             "type": "string"
           },
@@ -4402,6 +4522,45 @@
           "t",
           "requests",
           "bytes"
+        ],
+        "type": "object"
+      },
+      "StateOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "description": "False when the server has no scanner",
+            "type": "boolean"
+          },
+          "findings": {
+            "description": "Open and quarantined findings, and others from the last 30 days",
+            "items": {
+              "$ref": "#/components/schemas/MalwareFindingBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "scans": {
+            "description": "The last 10, newest first",
+            "items": {
+              "$ref": "#/components/schemas/MalwareScanBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "running",
+          "scans",
+          "findings"
         ],
         "type": "object"
       },
@@ -6624,6 +6783,99 @@
         "summary": "Finish an upload",
         "tags": [
           "files"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/malware": {
+      "get": {
+        "operationId": "getMalware",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "An account's malware scans and findings",
+        "tags": [
+          "malware"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/malware/scan": {
+      "post": {
+        "operationId": "scanMalware",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Scan an account's home for malware now",
+        "tags": [
+          "malware"
         ]
       }
     },
@@ -9714,6 +9966,63 @@
         "summary": "Get a job's log lines",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/v1/malware/findings/{id}": {
+      "post": {
+        "operationId": "actOnMalwareFinding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalwareFindingBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Quarantine, delete or ignore a finding",
+        "tags": [
+          "malware"
         ]
       }
     },

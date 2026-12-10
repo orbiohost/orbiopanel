@@ -278,6 +278,32 @@ type LoginEvent struct {
 	CreatedAt      time.Time
 }
 
+type MalwareFinding struct {
+	ID             uuid.UUID
+	AccountID      uuid.UUID
+	ScanID         uuid.UUID
+	Path           string
+	Signature      string
+	Status         string
+	QuarantinePath *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type MalwareScan struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	JobID         *uuid.UUID
+	Trigger       string
+	Status        string
+	ScannedFiles  int64
+	InfectedFiles int32
+	Engine        string
+	Error         *string
+	StartedAt     time.Time
+	FinishedAt    *time.Time
+}
+
 type MetricCounter struct {
 	Key        string
 	ReadAt     time.Time

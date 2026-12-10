@@ -122,6 +122,7 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerDNS()
 	s.registerBackups()
 	s.registerSecurity()
+	s.registerMalware()
 	// Raw handlers: streamed downloads and upload chunks are not JSON.
 	r.Get("/api/v1/accounts/{id}/files/download", s.filesDownload)
 	r.Put("/api/v1/accounts/{id}/files/uploads/{upload_id}", s.filesUploadChunk)

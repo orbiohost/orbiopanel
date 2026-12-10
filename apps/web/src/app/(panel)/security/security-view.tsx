@@ -45,6 +45,7 @@ import { ReauthCancelled, useReauth } from "@/components/reauth"
 import { useErrorMessage } from "@/hooks/use-error-message"
 import { api } from "@/lib/api/client"
 import { call } from "@/lib/api/errors"
+import { MalwareCard } from "./malware-card"
 import { keys, useMeData, type FirewallBlock, type SecurityCheck, type SignIn } from "@/lib/queries"
 
 export function SecurityView() {
@@ -58,12 +59,16 @@ export function SecurityView() {
     <>
       <PageHeader title={tn("security")} description={td("security")} />
       {me.role !== "admin" ? (
-        <Alert>
-          <AlertDescription>{t("admins_only")}</AlertDescription>
-        </Alert>
+        <div className="space-y-4">
+          <MalwareCard />
+          <Alert>
+            <AlertDescription>{t("admins_only")}</AlertDescription>
+          </Alert>
+        </div>
       ) : (
         <div className="space-y-4">
           <Checklist />
+          <MalwareCard />
           <Firewall adding={adding} setAdding={setAdding} />
           <SignIns onBlock={setAdding} />
         </div>

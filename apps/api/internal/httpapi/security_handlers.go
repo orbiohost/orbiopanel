@@ -30,7 +30,7 @@ import (
 const MaxFirewallBlocks = 10_000
 
 type securityCheck struct {
-	ID     string   `json:"id" enum:"admins_mfa,firewall,ssh_root_login,ssh_password_auth,updates,reboot,certificates,backups"`
+	ID     string   `json:"id" enum:"admins_mfa,firewall,ssh_root_login,ssh_password_auth,updates,reboot,certificates,backups,malware"`
 	Status string   `json:"status" enum:"pass,warn,fail,unknown"`
 	Count  int64    `json:"count" doc:"How many things need attention (admins, updates, certificates, accounts)"`
 	Value  string   `json:"value,omitempty" doc:"The setting found, e.g. sshd's PermitRootLogin"`
@@ -286,6 +286,19 @@ func (s *Server) securityOverview(ctx context.Context) (*securityOverview, error
 			c.Status, c.Count = "fail", bp.Failing
 		} else if c.Count > 0 {
 			c.Status = "warn"
+		}
+	}
+	add(c)
+
+	c = securityCheck{ID: "malware", Status: "unknown"}
+	if s.malwareAvailable(ctx) {
+		m, err := s.Q.OpenMalwareFindings(ctx)
+		if err != nil {
+			return nil, errInternal()
+		}
+		c.Status, c.Count = "pass", m.Accounts
+		if m.Findings > 0 {
+			c.Status = "fail"
 		}
 	}
 	add(c)

@@ -82,6 +82,8 @@ const (
 	AgentService_FirewallApply_FullMethodName        = "/orbiopanel.agent.v1.AgentService/FirewallApply"
 	AgentService_FirewallStatus_FullMethodName       = "/orbiopanel.agent.v1.AgentService/FirewallStatus"
 	AgentService_SecurityChecks_FullMethodName       = "/orbiopanel.agent.v1.AgentService/SecurityChecks"
+	AgentService_MalwareScan_FullMethodName          = "/orbiopanel.agent.v1.AgentService/MalwareScan"
+	AgentService_MalwareAct_FullMethodName           = "/orbiopanel.agent.v1.AgentService/MalwareAct"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -289,6 +291,13 @@ type AgentServiceClient interface {
 	// SecurityChecks reads host settings for the checklist: sshd's root and
 	// password logins, pending updates, whether a reboot is needed.
 	SecurityChecks(ctx context.Context, in *SecurityChecksRequest, opts ...grpc.CallOption) (*SecurityChecksResponse, error)
+	// Malware scanning (PLAN P3-D6): ClamAV in a one-shot container as the
+	// account's user, with the home read-only and no network. Findings are
+	// paths relative to the home.
+	MalwareScan(ctx context.Context, in *MalwareScanRequest, opts ...grpc.CallOption) (*MalwareScanResponse, error)
+	// MalwareAct quarantines (moves into ~/.quarantine with mode 000) or
+	// deletes one file the scan reported.
+	MalwareAct(ctx context.Context, in *MalwareActRequest, opts ...grpc.CallOption) (*MalwareActResponse, error)
 }
 
 type agentServiceClient struct {
@@ -919,6 +928,26 @@ func (c *agentServiceClient) SecurityChecks(ctx context.Context, in *SecurityChe
 	return out, nil
 }
 
+func (c *agentServiceClient) MalwareScan(ctx context.Context, in *MalwareScanRequest, opts ...grpc.CallOption) (*MalwareScanResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MalwareScanResponse)
+	err := c.cc.Invoke(ctx, AgentService_MalwareScan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MalwareAct(ctx context.Context, in *MalwareActRequest, opts ...grpc.CallOption) (*MalwareActResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MalwareActResponse)
+	err := c.cc.Invoke(ctx, AgentService_MalwareAct_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -1124,6 +1153,13 @@ type AgentServiceServer interface {
 	// SecurityChecks reads host settings for the checklist: sshd's root and
 	// password logins, pending updates, whether a reboot is needed.
 	SecurityChecks(context.Context, *SecurityChecksRequest) (*SecurityChecksResponse, error)
+	// Malware scanning (PLAN P3-D6): ClamAV in a one-shot container as the
+	// account's user, with the home read-only and no network. Findings are
+	// paths relative to the home.
+	MalwareScan(context.Context, *MalwareScanRequest) (*MalwareScanResponse, error)
+	// MalwareAct quarantines (moves into ~/.quarantine with mode 000) or
+	// deletes one file the scan reported.
+	MalwareAct(context.Context, *MalwareActRequest) (*MalwareActResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -1310,6 +1346,12 @@ func (UnimplementedAgentServiceServer) FirewallStatus(context.Context, *Firewall
 }
 func (UnimplementedAgentServiceServer) SecurityChecks(context.Context, *SecurityChecksRequest) (*SecurityChecksResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SecurityChecks not implemented")
+}
+func (UnimplementedAgentServiceServer) MalwareScan(context.Context, *MalwareScanRequest) (*MalwareScanResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MalwareScan not implemented")
+}
+func (UnimplementedAgentServiceServer) MalwareAct(context.Context, *MalwareActRequest) (*MalwareActResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MalwareAct not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -2362,6 +2404,42 @@ func _AgentService_SecurityChecks_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_MalwareScan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MalwareScanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MalwareScan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MalwareScan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MalwareScan(ctx, req.(*MalwareScanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MalwareAct_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MalwareActRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MalwareAct(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MalwareAct_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MalwareAct(ctx, req.(*MalwareActRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2588,6 +2666,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SecurityChecks",
 			Handler:    _AgentService_SecurityChecks_Handler,
+		},
+		{
+			MethodName: "MalwareScan",
+			Handler:    _AgentService_MalwareScan_Handler,
+		},
+		{
+			MethodName: "MalwareAct",
+			Handler:    _AgentService_MalwareAct_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

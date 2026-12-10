@@ -74,7 +74,7 @@ var (
 
 // Folders of the home a backup leaves out: caches and the agent's own
 // scratch space and trash.
-var backupExcludes = []string{".cache", ".npm", tmpTop, trashTop}
+var backupExcludes = []string{".cache", ".npm", tmpTop, trashTop, QuarantineDir}
 
 // backupLocks: one backup, restore or prune per account at a time.
 var backupLocks sync.Map

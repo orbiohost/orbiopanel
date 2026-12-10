@@ -70,6 +70,9 @@ const (
 	// The security centre: checklist, firewall, sign-in activity (admins).
 	SecurityRead  Action = "security.read"
 	SecurityWrite Action = "security.write"
+	// Malware scans of a hosting account and acting on what they found.
+	MalwareRead  Action = "malware.read"
+	MalwareWrite Action = "malware.write"
 
 	// Stats: an account's or a site's usage; on the system resource, the
 	// host's (admin only).
@@ -141,6 +144,8 @@ var policy = map[Action]rule{
 	BackupWrite:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	SecurityRead:  {roles: roles(RoleAdmin)},
 	SecurityWrite: {roles: roles(RoleAdmin)},
+	MalwareRead:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	MalwareWrite:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	StatsRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	AppRead:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	AppWrite:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},

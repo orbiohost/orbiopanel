@@ -79,7 +79,8 @@ else
     --mariadb-socket /srv/orbiopanel-dev/mariadb/mysqld.sock \
     --backup-image "${ORBIO_BACKUP_IMAGE:-restic/restic:0.19.1@sha256:136600b6ff6843d61d355f7f71f460a166429f35de6fd11b568fece3c9a4d510}" \
     --backup-root /srv/orbiopanel-dev/backups \
-    --firewall "${ORBIO_FIREWALL:-container:orbiopanel-dev-fw-1}"
+    --firewall "${ORBIO_FIREWALL:-container:orbiopanel-dev-fw-1}" \
+    --malware-image "${ORBIO_MALWARE_IMAGE:-clamav/clamav:stable@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56}"
   for _ in $(seq 1 50); do [ -r /srv/orbiopanel-dev/edge/caddy.json ] && break; sleep 0.1; done
   # Caddy keeps its certificates and ACME account under deploy/dev/run/caddy.
   start caddy env XDG_DATA_HOME="$ORBIO_RUN_DIR/caddy/data" XDG_CONFIG_HOME="$ORBIO_RUN_DIR/caddy/config" \

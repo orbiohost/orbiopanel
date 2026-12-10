@@ -139,6 +139,13 @@ func readable(c string) error {
 
 // inHome runs fn inside the account's home as the account's Linux user.
 func (s *Service) inHome(ctx context.Context, ref *agentv1.AccountRef, fn func(r *os.Root) error) error {
+	return s.inHomeAs(ctx, ref, false, fn)
+}
+
+// inHomeAs is inHome; asRoot keeps root's rights, for the few steps that
+// must make files the account cannot touch (malware quarantine). os.Root
+// still keeps every path inside the home.
+func (s *Service) inHomeAs(ctx context.Context, ref *agentv1.AccountRef, asRoot bool, fn func(r *os.Root) error) error {
 	name, uid, err := s.checkRef(ref)
 	if err != nil {
 		return err
@@ -165,14 +172,18 @@ func (s *Service) inHome(ctx context.Context, ref *agentv1.AccountRef, fn func(r
 			return status.FromContextError(ctx.Err()).Err()
 		}
 	}
-	return s.host.asUser(uid, e.GID, func() error {
+	run := func() error {
 		r, err := s.host.openHome(s.home(name), uid)
 		if err != nil {
 			return err
 		}
 		defer r.Close()
 		return fsError(fn(r))
-	})
+	}
+	if asRoot {
+		return run()
+	}
+	return s.host.asUser(uid, e.GID, run)
 }
 
 // fsError turns file system errors into stable codes.

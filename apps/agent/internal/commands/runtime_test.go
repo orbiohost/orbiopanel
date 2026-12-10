@@ -25,6 +25,8 @@ type fakeDocker struct {
 	// execFn answers exec; nil fails every exec.
 	execFn func(name string, spec execSpec) (execResult, error)
 	execs  []execSpec
+	// created records every spec passed to create.
+	created []ctrSpec
 	// ttyFn answers tty; nil fails every tty.
 	ttyFn func(name string, spec ttySpec) (ttyConn, error)
 }
@@ -92,6 +94,7 @@ func (d *fakeDocker) inspect(_ context.Context, name string) (ctrState, error) {
 func (d *fakeDocker) create(_ context.Context, s ctrSpec) error {
 	d.calls = append(d.calls, "create "+s.Name)
 	d.containers[s.Name] = &fakeCtr{spec: s, state: "created"}
+	d.created = append(d.created, s)
 	return nil
 }
 

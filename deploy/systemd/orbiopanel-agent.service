@@ -30,6 +30,11 @@ Group=orbio-agent
 # drop-in deploy/systemd/firewall/orbiopanel-firewall.conf. Empty: off.
 # ORBIO_BACKUP_IMAGE: the restic image, pinned by digest
 # (restic/restic:0.19.1@sha256:...). Empty or unset turns backups off.
+# ORBIO_MALWARE_IMAGE: the ClamAV image, pinned by digest
+# (clamav/clamav:stable@sha256:...). Empty or unset turns malware scans off.
+# ORBIO_MALWARE_DB: a folder freshclam keeps up to date (e.g. /var/lib/clamav
+# from the clamav-freshclam package). Empty: the image's own signatures,
+# which are only as new as the image.
 # ORBIO_PANEL_DOMAIN: the panel's host name (e.g. panel.example.com); must
 # match ORBIO_PUBLIC_URL in api.env. ORBIO_ACME_EMAIL: the contact address
 # for Let's Encrypt and ZeroSSL (it also turns on the ZeroSSL fallback).
@@ -41,7 +46,7 @@ ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/runtim
 ExecStartPre=+/usr/bin/install -d -m 0700 -o root -g root /var/lib/orbiopanel/backups
 # The edge: the agent writes Caddy's config to /etc/caddy/orbiopanel (see
 # caddy.service.d/orbiopanel.conf) and loads it through Caddy's admin socket.
-ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --node-image "${ORBIO_NODE_IMAGE}" --python-image "${ORBIO_PYTHON_IMAGE}" --ruby-image "${ORBIO_RUBY_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy --max-upload-mb 2048 --mariadb-socket /run/mysqld/mysqld.sock --backup-image "${ORBIO_BACKUP_IMAGE}" --backup-root /var/lib/orbiopanel/backups --firewall "${ORBIO_FIREWALL}"
+ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --node-image "${ORBIO_NODE_IMAGE}" --python-image "${ORBIO_PYTHON_IMAGE}" --ruby-image "${ORBIO_RUBY_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy --max-upload-mb 2048 --mariadb-socket /run/mysqld/mysqld.sock --backup-image "${ORBIO_BACKUP_IMAGE}" --backup-root /var/lib/orbiopanel/backups --firewall "${ORBIO_FIREWALL}" --malware-image "${ORBIO_MALWARE_IMAGE}" --malware-db "${ORBIO_MALWARE_DB}"
 Restart=on-failure
 RestartSec=2s
 

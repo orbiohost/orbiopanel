@@ -39,6 +39,8 @@ type Service struct {
 	Backups BackupConfig
 	// Firewall manages the nftables table (Phase 3); a nil Nft turns it off.
 	Firewall FirewallConfig
+	// Malware configures ClamAV scans (Phase 3); an empty Image turns them off.
+	Malware MalwareConfig
 
 	host   hostOps
 	docker dockerOps // nil when no runtime image is configured
@@ -124,6 +126,7 @@ func (s *Service) SystemInfo(_ context.Context, _ *agentv1.SystemInfoRequest) (*
 		RubyVersions:         s.appVersions("ruby"),
 		Backups:              s.docker != nil && s.Backups.Image != "" && s.Backups.Root != "",
 		Firewall:             s.Firewall.Nft != nil,
+		Malware:              s.docker != nil && s.Malware.Image != "",
 	}, nil
 }
 

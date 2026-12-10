@@ -94,6 +94,7 @@ and are not linked into or distributed with the panel:
 | ------------------------------- | --------------------------- | ------------ |
 | restic 0.19.1 (`restic/restic`) | account backups             | BSD-2-Clause |
 | PowerDNS Authoritative 5.1.7    | DNS hosting (dev container) | GPL-2.0      |
+| ClamAV 1.5.5 (`clamav/clamav`)  | malware scans               | GPL-2.0      |
 
 The usage charts use Recharts 3 (MIT) and its d3 modules (ISC, BSD-3-Clause),
 installed from npm with their own licence files.

@@ -59,6 +59,8 @@ func run() error {
 	acmeCARoot := flag.String("acme-ca-root", "", "PEM file Caddy trusts for --acme-ca's HTTPS")
 	edgeLogDir := flag.String("edge-log-dir", "", "directory for the panel's access log (e.g. /var/log/caddy)")
 	backupImage := flag.String("backup-image", "", "restic image for backups (pin by digest in production); empty turns backups off")
+	malwareImage := flag.String("malware-image", "", "ClamAV image for malware scans (pin by digest in production); empty turns scans off")
+	malwareDB := flag.String("malware-db", "", "host folder freshclam keeps signatures in, mounted over the image's own; empty uses the image's")
 	firewall := flag.String("firewall", "", `nftables firewall: "host" manages the host's table "inet orbiopanel"; "container:<name>" uses that container's network namespace (development); empty turns it off`)
 	sshPort := flag.Uint("ssh-port", 22, "SSH port the firewall always keeps open")
 	backupRoot := flag.String("backup-root", "/var/lib/orbiopanel/backups", "directory that holds each account's backup repository")
@@ -161,6 +163,12 @@ func run() error {
 		svc.Backups = commands.BackupConfig{Image: *backupImage, Root: root}
 	} else {
 		log.Warn("agent.backups_off", "reason", "no --backup-image")
+	}
+	if *malwareImage != "" {
+		if *malwareDB != "" && !filepath.IsAbs(*malwareDB) {
+			return fmt.Errorf("--malware-db %q must be an absolute path", *malwareDB)
+		}
+		svc.Malware = commands.MalwareConfig{Image: *malwareImage, DBDir: *malwareDB}
 	}
 	if *sshPort == 0 || *sshPort > 65535 {
 		return fmt.Errorf("--ssh-port %d is not a port", *sshPort)

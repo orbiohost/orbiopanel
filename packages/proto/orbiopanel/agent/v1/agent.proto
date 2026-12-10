@@ -269,6 +269,14 @@ service AgentService {
   // SecurityChecks reads host settings for the checklist: sshd's root and
   // password logins, pending updates, whether a reboot is needed.
   rpc SecurityChecks(SecurityChecksRequest) returns (SecurityChecksResponse);
+
+  // Malware scanning (PLAN P3-D6): ClamAV in a one-shot container as the
+  // account's user, with the home read-only and no network. Findings are
+  // paths relative to the home.
+  rpc MalwareScan(MalwareScanRequest) returns (MalwareScanResponse);
+  // MalwareAct quarantines (moves into ~/.quarantine with mode 000) or
+  // deletes one file the scan reported.
+  rpc MalwareAct(MalwareActRequest) returns (MalwareActResponse);
 }
 
 enum FileKind {
@@ -697,6 +705,8 @@ message SystemInfoResponse {
   bool backups = 18;
   // Whether the agent manages the firewall (--firewall).
   bool firewall = 19;
+  // Whether malware scanning is configured (--malware-image).
+  bool malware = 20;
 }
 
 // A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.
@@ -1396,4 +1406,45 @@ message SecurityChecksResponse {
   int32 pending_security_updates = 4;
   // /var/run/reboot-required exists.
   bool reboot_required = 5;
+}
+
+message MalwareScanRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message MalwareFinding {
+  // Relative to the home.
+  string path = 1;
+  // ClamAV's signature name, e.g. "Php.Webshell.Generic-123".
+  string signature = 2;
+}
+
+message MalwareScanResponse {
+  uint64 scanned_files = 1;
+  // At most 1,000 findings; truncated says there were more.
+  repeated MalwareFinding findings = 2;
+  bool truncated = 3;
+  // The signature database's version line, e.g. "ClamAV 1.4.3/27850".
+  string engine = 4;
+}
+
+enum MalwareAction {
+  MALWARE_ACTION_UNSPECIFIED = 0;
+  MALWARE_ACTION_QUARANTINE = 1;
+  MALWARE_ACTION_DELETE = 2;
+}
+
+message MalwareActRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // A file relative to the home (not a folder, not a link, not inside
+  // .quarantine).
+  string path = 3;
+  MalwareAction action = 4;
+}
+
+message MalwareActResponse {
+  // Where a quarantined file went, relative to the home; empty for delete.
+  string quarantine_path = 1;
 }

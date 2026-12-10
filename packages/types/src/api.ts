@@ -389,6 +389,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/malware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An account's malware scans and findings */
+        get: operations["getMalware"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/malware/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan an account's home for malware now */
+        post: operations["scanMalware"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/resume": {
         parameters: {
             query?: never;
@@ -1302,6 +1336,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/malware/findings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quarantine, delete or ignore a finding */
+        post: operations["actOnMalwareFinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -2024,6 +2075,13 @@ export interface components {
             net_tx_bps?: number;
             /** Format: date-time */
             t: string;
+        };
+        ActInBody: {
+            /**
+             * @description quarantine moves the file into ~/.quarantine where nothing can read it; ignore keeps it (a false alarm)
+             * @enum {string}
+             */
+            action: "quarantine" | "delete" | "ignore";
         };
         ActivityItem: {
             action: string;
@@ -2972,6 +3030,37 @@ export interface components {
         LogsOutBody: {
             items: components["schemas"]["LogLine"][] | null;
         };
+        MalwareFindingBody: {
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            /** @description Relative to the home */
+            path: string;
+            quarantine_path?: string;
+            signature: string;
+            /** @enum {string} */
+            status: "open" | "quarantined" | "deleted" | "ignored" | "gone";
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MalwareScanBody: {
+            /** @description ClamAV and signature versions */
+            engine?: string;
+            error?: string;
+            /** Format: date-time */
+            finished_at?: string;
+            id: string;
+            /** Format: int32 */
+            infected_files: number;
+            /** Format: int64 */
+            scanned_files: number;
+            /** Format: date-time */
+            started_at: string;
+            /** @enum {string} */
+            status: "running" | "clean" | "infected" | "failed";
+            /** @enum {string} */
+            trigger: "manual" | "schedule";
+        };
         MeBody: {
             email: string;
             has_password: boolean;
@@ -3209,7 +3298,7 @@ export interface components {
              */
             count: number;
             /** @enum {string} */
-            id: "admins_mfa" | "firewall" | "ssh_root_login" | "ssh_password_auth" | "updates" | "reboot" | "certificates" | "backups";
+            id: "admins_mfa" | "firewall" | "ssh_root_login" | "ssh_password_auth" | "updates" | "reboot" | "certificates" | "backups" | "malware";
             /** @description What needs attention, e.g. admin emails */
             items?: string[] | null;
             /** @enum {string} */
@@ -3354,6 +3443,15 @@ export interface components {
             requests: number;
             /** Format: date-time */
             t: string;
+        };
+        StateOutBody: {
+            /** @description False when the server has no scanner */
+            available: boolean;
+            /** @description Open and quarantined findings, and others from the last 30 days */
+            findings: components["schemas"]["MalwareFindingBody"][] | null;
+            running: boolean;
+            /** @description The last 10, newest first */
+            scans: components["schemas"]["MalwareScanBody"][] | null;
         };
         TrashEntryBody: {
             /** Format: date-time */
@@ -3516,6 +3614,7 @@ export type AccountDisk = components['schemas']['AccountDisk'];
 export type AccountOutBody = components['schemas']['AccountOutBody'];
 export type AccountOwner = components['schemas']['AccountOwner'];
 export type AccountPoint = components['schemas']['AccountPoint'];
+export type ActInBody = components['schemas']['ActInBody'];
 export type ActivityItem = components['schemas']['ActivityItem'];
 export type ActivityOutBody = components['schemas']['ActivityOutBody'];
 export type AddDomainInBody = components['schemas']['AddDomainInBody'];
@@ -3605,6 +3704,8 @@ export type LoginInputBody = components['schemas']['LoginInputBody'];
 export type LoginItem = components['schemas']['LoginItem'];
 export type LoginsOutBody = components['schemas']['LoginsOutBody'];
 export type LogsOutBody = components['schemas']['LogsOutBody'];
+export type MalwareFindingBody = components['schemas']['MalwareFindingBody'];
+export type MalwareScanBody = components['schemas']['MalwareScanBody'];
 export type MeBody = components['schemas']['MeBody'];
 export type MeBodyMfaStruct = components['schemas']['MeBodyMFAStruct'];
 export type MfaOutBody = components['schemas']['MfaOutBody'];
@@ -3656,6 +3757,7 @@ export type SiteChangeBody = components['schemas']['SiteChangeBody'];
 export type SiteDetail = components['schemas']['SiteDetail'];
 export type SiteOutBody = components['schemas']['SiteOutBody'];
 export type SitePoint = components['schemas']['SitePoint'];
+export type StateOutBody = components['schemas']['StateOutBody'];
 export type TrashEntryBody = components['schemas']['TrashEntryBody'];
 export type TrashListOutBody = components['schemas']['TrashListOutBody'];
 export type TrashOutBody = components['schemas']['TrashOutBody'];
@@ -4755,6 +4857,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileEntryOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getMalware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    scanMalware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
                 };
             };
             /** @description Error */
@@ -6823,6 +6987,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    actOnMalwareFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareFindingBody"];
                 };
             };
             /** @description Error */
