@@ -72,6 +72,8 @@ type jobPayload struct {
 	Path       string    `json:"path,omitempty"`
 	// Wp: a WordPress job's inputs (SiteID names the site).
 	Wp *wpPayload `json:"wp,omitempty"`
+	// App: an app job's inputs.
+	App *appPayload `json:"app,omitempty"`
 }
 
 // enqueue creates a job row owned by owner and queues its task. A job that

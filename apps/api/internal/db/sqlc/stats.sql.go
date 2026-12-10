@@ -374,7 +374,7 @@ func (q *Queries) StatsAccounts(ctx context.Context) ([]StatsAccountsRow, error)
 }
 
 const statsDomains = `-- name: StatsDomains :many
-SELECT d.name, d.site_id FROM domains d JOIN sites s ON s.id = d.site_id
+SELECT d.name, s.id AS site_id FROM domains d JOIN sites s ON s.id = d.site_id
 `
 
 type StatsDomainsRow struct {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"path"
 	"regexp"
 	"slices"
@@ -93,6 +94,20 @@ type dockerOps interface {
 	tty(ctx context.Context, name string, spec ttySpec) (ttyConn, error)
 	// usage returns one-shot stats of every running managed container.
 	usage(ctx context.Context) ([]ctrUsage, error)
+	// execStream runs a command in a running container, copying its output
+	// to stdout and stderr as it comes, and returns its exit code.
+	execStream(ctx context.Context, name string, spec execSpec, stdout, stderr io.Writer) (int, error)
+	// logTail returns the last lines of a container's output.
+	logTail(ctx context.Context, name string, lines int) ([]byte, error)
+	// listLabeled lists every container (running or not) with label key=value.
+	listLabeled(ctx context.Context, key, value string) ([]ctrInfo, error)
+}
+
+// ctrInfo is one container found by listLabeled.
+type ctrInfo struct {
+	Name   string
+	State  string
+	Labels map[string]string
 }
 
 // execSpec is one command run inside an account container.
@@ -144,6 +159,14 @@ type ctrSpec struct {
 	CapDrop     []string          `json:"cap_drop"`
 	SecurityOpt []string          `json:"security_opt"`
 	ConfigHash  string            `json:"config_hash"`
+	// App and build containers only (empty for the site container, so its
+	// spec hash is unchanged): the image's entry point and command
+	// replaced, environment, working directory, and no restart policy.
+	Entrypoint []string `json:"entrypoint,omitempty"`
+	Cmd        []string `json:"cmd,omitempty"`
+	Env        []string `json:"env,omitempty"`
+	WorkDir    string   `json:"work_dir,omitempty"`
+	NoRestart  bool     `json:"no_restart,omitempty"`
 	// Labels are set on the container but not hashed (they carry the hash).
 	Labels map[string]string `json:"-"`
 }
@@ -633,6 +656,12 @@ func (s *Service) EnsureAccountRuntime(ctx context.Context, req *agentv1.EnsureA
 			return nil, dockerFailure(err, "start container")
 		}
 	}
+	// App containers follow the account: stopped while it is suspended.
+	if s.Runtime.NodeImage != "" {
+		if err := s.setAppsRunning(ctx, name, !req.GetSuspended()); err != nil {
+			return nil, err
+		}
+	}
 	after, err := s.docker.inspect(ctx, spec.Name)
 	if err != nil {
 		return nil, dockerFailure(err, "inspect container")
@@ -656,6 +685,12 @@ func (s *Service) RemoveAccountRuntime(ctx context.Context, req *agentv1.RemoveA
 	if err != nil {
 		return nil, dockerFailure(err, "remove container")
 	}
+	// App and build containers use the account's network: they go first.
+	ac, err := s.removeAccountApps(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	c = c || ac
 	n, err := s.docker.removeNetwork(ctx, networkName(name))
 	if err != nil {
 		return nil, dockerFailure(err, "remove network")

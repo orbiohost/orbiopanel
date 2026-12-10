@@ -37,6 +37,8 @@ type App struct {
 	CurrentReleaseID *uuid.UUID
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
+	PortA            int32
+	PortB            int32
 }
 
 type AppEnv struct {
@@ -56,6 +58,9 @@ type AppRelease struct {
 	JobID         *uuid.UUID
 	CreatedAt     time.Time
 	StartedAt     *time.Time
+	Port          *int32
+	Error         *string
+	FinishedAt    *time.Time
 }
 
 type AuditLog struct {
@@ -144,13 +149,14 @@ type CustomerDbUser struct {
 
 type Domain struct {
 	ID                uuid.UUID
-	SiteID            uuid.UUID
+	SiteID            *uuid.UUID
 	Name              string
 	IsPrimary         bool
 	DnsCheck          []byte
 	DnsCheckedAt      *time.Time
 	CreatedAt         time.Time
 	RedirectToPrimary bool
+	AppID             *uuid.UUID
 }
 
 type HostingAccount struct {

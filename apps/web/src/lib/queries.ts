@@ -31,6 +31,7 @@ export type CronJob = components["schemas"]["CronJobBody"]
 export type CronRun = components["schemas"]["CronRunBody"]
 export type App = components["schemas"]["AppBody"]
 export type AppPreset = components["schemas"]["AppPreset"]
+export type AppRelease = components["schemas"]["ReleaseBody"]
 export type HostPoint = components["schemas"]["HostPoint"]
 export type AccountPoint = components["schemas"]["AccountPoint"]
 export type AccountDisk = components["schemas"]["AccountDisk"]
@@ -63,6 +64,9 @@ export const keys = {
   cronPreview: (schedule: string) => ["cron", "preview", schedule] as const,
   apps: (accountId: string) => ["apps", accountId] as const,
   appPresets: ["apps", "presets"] as const,
+  app: (id: string) => ["app", id] as const,
+  appReleases: (id: string) => ["app", id, "releases"] as const,
+  appDomains: (id: string) => ["app", id, "domains"] as const,
   hostStats: (range: string) => ["stats", "host", range] as const,
   accountStats: (id: string, range: string) => ["stats", "account", id, range] as const,
   siteStats: (id: string, range: string) => ["stats", "site", id, range] as const,

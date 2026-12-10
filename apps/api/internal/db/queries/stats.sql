@@ -74,7 +74,7 @@ DELETE FROM metric_counters WHERE read_at < now() - interval '1 day';
 SELECT id, name, linux_uid, owner_id, limits, status FROM hosting_accounts WHERE status <> 'deleting';
 
 -- name: StatsDomains :many
-SELECT d.name, d.site_id FROM domains d JOIN sites s ON s.id = d.site_id;
+SELECT d.name, s.id AS site_id FROM domains d JOIN sites s ON s.id = d.site_id;
 
 -- name: GetAccountDiskUsage :one
 SELECT * FROM account_disk_usage WHERE account_id = @account_id;

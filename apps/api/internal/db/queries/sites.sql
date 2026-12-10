@@ -58,22 +58,22 @@ DELETE FROM sites WHERE account_id = $1 AND status = 'deleting';
 UPDATE sites SET status = 'error', updated_at = now() WHERE account_id = $1 AND status = 'provisioning';
 
 -- name: CreateDomain :one
-INSERT INTO domains (site_id, name, is_primary, redirect_to_primary) VALUES ($1, $2, $3, $4) RETURNING *;
+INSERT INTO domains (site_id, name, is_primary, redirect_to_primary) VALUES (sqlc.arg(site_id)::uuid, $1, $2, $3) RETURNING *;
 
 -- name: GetDomain :one
 SELECT * FROM domains WHERE id = $1;
 
 -- name: ListDomainsForSite :many
-SELECT * FROM domains WHERE site_id = $1 ORDER BY is_primary DESC, name;
+SELECT * FROM domains WHERE site_id = sqlc.arg(site_id)::uuid ORDER BY is_primary DESC, name;
 
 -- name: CountDomainsForSite :one
-SELECT count(*)::int FROM domains WHERE site_id = $1;
+SELECT count(*)::int FROM domains WHERE site_id = sqlc.arg(site_id)::uuid;
 
 -- name: DeleteDomain :exec
 DELETE FROM domains WHERE id = $1;
 
 -- name: ClearPrimaryDomain :exec
-UPDATE domains SET is_primary = false WHERE site_id = $1 AND is_primary;
+UPDATE domains SET is_primary = false WHERE site_id = sqlc.arg(site_id)::uuid AND is_primary;
 
 -- name: SetPrimaryDomain :exec
 -- The primary is where redirects go, so it never redirects itself.

@@ -182,7 +182,10 @@ func (s *Server) loadDomainFor(ctx context.Context, id uuid.UUID) (sqlc.Domain, 
 	} else if err != nil {
 		return d, sqlc.Site{}, sqlc.HostingAccount{}, errInternal()
 	}
-	site, a, err := s.loadSiteFor(ctx, d.SiteID, authz.DomainWrite)
+	if d.SiteID == nil {
+		return d, sqlc.Site{}, sqlc.HostingAccount{}, errNotFound() // an app's domain
+	}
+	site, a, err := s.loadSiteFor(ctx, *d.SiteID, authz.DomainWrite)
 	return d, site, a, err
 }
 

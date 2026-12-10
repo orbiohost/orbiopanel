@@ -76,8 +76,9 @@ func UnaryInterceptor(log *slog.Logger) grpc.UnaryServerInterceptor {
 // streamMethods are the only streaming RPCs served, and whether the client
 // streams too; any other stream is refused before its handler runs.
 var streamMethods = map[string]struct{ clientStreams bool }{
-	agentv1.AgentService_ReadFile_FullMethodName:  {clientStreams: false},
-	agentv1.AgentService_OpenShell_FullMethodName: {clientStreams: true},
+	agentv1.AgentService_ReadFile_FullMethodName:     {clientStreams: false},
+	agentv1.AgentService_OpenShell_FullMethodName:    {clientStreams: true},
+	agentv1.AgentService_BuildRelease_FullMethodName: {clientStreams: false},
 }
 
 // StreamInterceptor serves only allow-listed streams, enforces the peercred

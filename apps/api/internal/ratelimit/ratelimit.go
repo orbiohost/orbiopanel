@@ -50,6 +50,8 @@ var (
 	CronPerUser = Rule{"cron_user", 60, time.Minute}
 	// AppPerUser bounds app creates, changes and deletes.
 	AppPerUser = Rule{"app_user", 60, time.Minute}
+	// DeployPerUser bounds deploys; each one runs a build of up to 15 minutes.
+	DeployPerUser = Rule{"deploy_user", 10, time.Minute}
 )
 
 // Limiter checks rules against Redis.

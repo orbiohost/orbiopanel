@@ -180,6 +180,7 @@ describe("translations", () => {
       "apps_unavailable",
       "runtime_version_unavailable",
       "app_busy",
+      "invalid_commit",
     ]
     const missing = codes.filter((c) => !enFlat.has(`errors.${c}`))
     expect(missing).toEqual([])

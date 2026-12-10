@@ -30,6 +30,7 @@ import {
 } from "@orbiopanel/ui/components/select"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AppWindow, Info, MoreHorizontal, Plus } from "lucide-react"
+import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useId, useMemo, useState } from "react"
@@ -146,7 +147,11 @@ function AccountApps({ account }: { account: HostingAccount }) {
     return h.columns([
       h.accessor("name", {
         header: () => t("col_name"),
-        cell: (c) => <span className="font-medium">{c.getValue()}</span>,
+        cell: (c) => (
+          <Link href={`/apps/${c.row.original.id}`} className="font-medium hover:underline">
+            {c.getValue()}
+          </Link>
+        ),
       }),
       h.accessor((r) => `${r.runtime} ${r.runtime_version}`, {
         id: "runtime",
@@ -254,7 +259,6 @@ function AccountApps({ account }: { account: HostingAccount }) {
             getRowId={(r) => r.id}
             empty={{ title: t("empty"), description: t("empty_hint") }}
           />
-          <p className="text-muted-foreground mt-3 text-xs">{t("deploy_note")}</p>
         </CardContent>
       </Card>
 
@@ -282,7 +286,7 @@ function AccountApps({ account }: { account: HostingAccount }) {
   )
 }
 
-function AppStatus({ status }: { status: App["status"] }) {
+export function AppStatus({ status }: { status: App["status"] }) {
   const t = useTranslations("apps")
   switch (status) {
     case "running":

@@ -229,7 +229,13 @@ func (w *Worker) saveCertState(ctx context.Context, rec *Recorder, r sqlc.ListCe
 		s := st.status
 		p.Notified = &s
 		notify = true
-		link := "/sites/" + r.SiteID.String()
+		link := "/apps"
+		switch {
+		case r.SiteID != nil:
+			link = "/sites/" + r.SiteID.String()
+		case r.AppID != nil:
+			link = "/apps/" + r.AppID.String()
+		}
 		_ = w.Q.CreateNotification(context.WithoutCancel(ctx), sqlc.CreateNotificationParams{
 			UserID: r.OwnerID, Kind: "certificate", Title: title, Body: body, Link: &link,
 		})

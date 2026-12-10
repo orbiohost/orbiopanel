@@ -68,6 +68,10 @@ const (
 	AgentService_AccountMetrics_FullMethodName       = "/orbiopanel.agent.v1.AgentService/AccountMetrics"
 	AgentService_DiskUsage_FullMethodName            = "/orbiopanel.agent.v1.AgentService/DiskUsage"
 	AgentService_EdgeTraffic_FullMethodName          = "/orbiopanel.agent.v1.AgentService/EdgeTraffic"
+	AgentService_BuildRelease_FullMethodName         = "/orbiopanel.agent.v1.AgentService/BuildRelease"
+	AgentService_StartAppRelease_FullMethodName      = "/orbiopanel.agent.v1.AgentService/StartAppRelease"
+	AgentService_StopApp_FullMethodName              = "/orbiopanel.agent.v1.AgentService/StopApp"
+	AgentService_RemoveApp_FullMethodName            = "/orbiopanel.agent.v1.AgentService/RemoveApp"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -214,6 +218,26 @@ type AgentServiceClient interface {
 	// Requests and response bytes per site host since Caddy started, from
 	// Caddy's own per-host metrics (no access log is written for sites).
 	EdgeTraffic(ctx context.Context, in *EdgeTrafficRequest, opts ...grpc.CallOption) (*EdgeTrafficResponse, error)
+	// Clones one commit of a public HTTPS repository into a new release
+	// folder and runs the build command and then the release command in a
+	// short-lived build container (network on, 2 GB, 2 CPUs, 15 minutes). The
+	// Git URL and branch are passed to Git as separate arguments, never
+	// through a shell. Streams the output, then one result. One build per
+	// account at a time ("build_busy"). On failure the release folder is
+	// removed and the call ends with "clone_failed", "build_failed",
+	// "release_command_failed" or "build_timeout".
+	BuildRelease(ctx context.Context, in *BuildReleaseRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[BuildReleaseResponse], error)
+	// Starts a built release in a new container published on host_port
+	// (127.0.0.1 only) and requests health_path until it answers 2xx or 3xx
+	// (60 s). An unhealthy container is removed and its last log lines
+	// returned; other containers of the app are not touched.
+	StartAppRelease(ctx context.Context, in *StartAppReleaseRequest, opts ...grpc.CallOption) (*StartAppReleaseResponse, error)
+	// Removes the app's containers, except the one running keep_release_id
+	// if set. Succeeds if there are none.
+	StopApp(ctx context.Context, in *StopAppRequest, opts ...grpc.CallOption) (*StopAppResponse, error)
+	// Removes every container of the app and its folder in the home (as the
+	// account's user). Succeeds if they are already gone.
+	RemoveApp(ctx context.Context, in *RemoveAppRequest, opts ...grpc.CallOption) (*RemoveAppResponse, error)
 }
 
 type agentServiceClient struct {
@@ -686,6 +710,55 @@ func (c *agentServiceClient) EdgeTraffic(ctx context.Context, in *EdgeTrafficReq
 	return out, nil
 }
 
+func (c *agentServiceClient) BuildRelease(ctx context.Context, in *BuildReleaseRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[BuildReleaseResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[2], AgentService_BuildRelease_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[BuildReleaseRequest, BuildReleaseResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_BuildReleaseClient = grpc.ServerStreamingClient[BuildReleaseResponse]
+
+func (c *agentServiceClient) StartAppRelease(ctx context.Context, in *StartAppReleaseRequest, opts ...grpc.CallOption) (*StartAppReleaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartAppReleaseResponse)
+	err := c.cc.Invoke(ctx, AgentService_StartAppRelease_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) StopApp(ctx context.Context, in *StopAppRequest, opts ...grpc.CallOption) (*StopAppResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StopAppResponse)
+	err := c.cc.Invoke(ctx, AgentService_StopApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RemoveApp(ctx context.Context, in *RemoveAppRequest, opts ...grpc.CallOption) (*RemoveAppResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveAppResponse)
+	err := c.cc.Invoke(ctx, AgentService_RemoveApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -830,6 +903,26 @@ type AgentServiceServer interface {
 	// Requests and response bytes per site host since Caddy started, from
 	// Caddy's own per-host metrics (no access log is written for sites).
 	EdgeTraffic(context.Context, *EdgeTrafficRequest) (*EdgeTrafficResponse, error)
+	// Clones one commit of a public HTTPS repository into a new release
+	// folder and runs the build command and then the release command in a
+	// short-lived build container (network on, 2 GB, 2 CPUs, 15 minutes). The
+	// Git URL and branch are passed to Git as separate arguments, never
+	// through a shell. Streams the output, then one result. One build per
+	// account at a time ("build_busy"). On failure the release folder is
+	// removed and the call ends with "clone_failed", "build_failed",
+	// "release_command_failed" or "build_timeout".
+	BuildRelease(*BuildReleaseRequest, grpc.ServerStreamingServer[BuildReleaseResponse]) error
+	// Starts a built release in a new container published on host_port
+	// (127.0.0.1 only) and requests health_path until it answers 2xx or 3xx
+	// (60 s). An unhealthy container is removed and its last log lines
+	// returned; other containers of the app are not touched.
+	StartAppRelease(context.Context, *StartAppReleaseRequest) (*StartAppReleaseResponse, error)
+	// Removes the app's containers, except the one running keep_release_id
+	// if set. Succeeds if there are none.
+	StopApp(context.Context, *StopAppRequest) (*StopAppResponse, error)
+	// Removes every container of the app and its folder in the home (as the
+	// account's user). Succeeds if they are already gone.
+	RemoveApp(context.Context, *RemoveAppRequest) (*RemoveAppResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -974,6 +1067,18 @@ func (UnimplementedAgentServiceServer) DiskUsage(context.Context, *DiskUsageRequ
 }
 func (UnimplementedAgentServiceServer) EdgeTraffic(context.Context, *EdgeTrafficRequest) (*EdgeTrafficResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method EdgeTraffic not implemented")
+}
+func (UnimplementedAgentServiceServer) BuildRelease(*BuildReleaseRequest, grpc.ServerStreamingServer[BuildReleaseResponse]) error {
+	return status.Error(codes.Unimplemented, "method BuildRelease not implemented")
+}
+func (UnimplementedAgentServiceServer) StartAppRelease(context.Context, *StartAppReleaseRequest) (*StartAppReleaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartAppRelease not implemented")
+}
+func (UnimplementedAgentServiceServer) StopApp(context.Context, *StopAppRequest) (*StopAppResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StopApp not implemented")
+}
+func (UnimplementedAgentServiceServer) RemoveApp(context.Context, *RemoveAppRequest) (*RemoveAppResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveApp not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -1788,6 +1893,71 @@ func _AgentService_EdgeTraffic_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_BuildRelease_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(BuildReleaseRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(AgentServiceServer).BuildRelease(m, &grpc.GenericServerStream[BuildReleaseRequest, BuildReleaseResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_BuildReleaseServer = grpc.ServerStreamingServer[BuildReleaseResponse]
+
+func _AgentService_StartAppRelease_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartAppReleaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).StartAppRelease(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_StartAppRelease_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).StartAppRelease(ctx, req.(*StartAppReleaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_StopApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StopAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).StopApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_StopApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).StopApp(ctx, req.(*StopAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RemoveApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RemoveApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RemoveApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RemoveApp(ctx, req.(*RemoveAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1967,6 +2137,18 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "EdgeTraffic",
 			Handler:    _AgentService_EdgeTraffic_Handler,
 		},
+		{
+			MethodName: "StartAppRelease",
+			Handler:    _AgentService_StartAppRelease_Handler,
+		},
+		{
+			MethodName: "StopApp",
+			Handler:    _AgentService_StopApp_Handler,
+		},
+		{
+			MethodName: "RemoveApp",
+			Handler:    _AgentService_RemoveApp_Handler,
+		},
 	},
 	Streams: []grpc.StreamDesc{
 		{
@@ -1979,6 +2161,11 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 			Handler:       _AgentService_OpenShell_Handler,
 			ServerStreams: true,
 			ClientStreams: true,
+		},
+		{
+			StreamName:    "BuildRelease",
+			Handler:       _AgentService_BuildRelease_Handler,
+			ServerStreams: true,
 		},
 	},
 	Metadata: "orbiopanel/agent/v1/agent.proto",

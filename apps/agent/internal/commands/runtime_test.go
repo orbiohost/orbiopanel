@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -34,6 +35,35 @@ type fakeCtr struct {
 
 func newFakeDocker() *fakeDocker {
 	return &fakeDocker{image: "sha256:img1", containers: map[string]*fakeCtr{}, networks: map[string]map[string]string{}}
+}
+
+func (d *fakeDocker) execStream(_ context.Context, name string, spec execSpec, stdout, stderr io.Writer) (int, error) {
+	d.execs = append(d.execs, spec)
+	if d.execFn == nil {
+		return 0, errors.New("exec not expected")
+	}
+	r, err := d.execFn(name, spec)
+	if err != nil {
+		return 0, err
+	}
+	_, _ = stdout.Write(r.Stdout)
+	_, _ = stderr.Write(r.Stderr)
+	return r.ExitCode, nil
+}
+
+func (d *fakeDocker) logTail(context.Context, string, int) ([]byte, error) {
+	return []byte("listening\nboom: \x1b[31mcrash\x1b[0m\n"), nil
+}
+
+func (d *fakeDocker) listLabeled(_ context.Context, key, value string) ([]ctrInfo, error) {
+	var out []ctrInfo
+	for name, c := range d.containers {
+		if c.spec.Labels[key] == value {
+			out = append(out, ctrInfo{Name: name, State: c.state, Labels: c.spec.Labels})
+		}
+	}
+	slices.SortFunc(out, func(a, b ctrInfo) int { return strings.Compare(a.Name, b.Name) })
+	return out, nil
 }
 
 func (d *fakeDocker) imageID(context.Context, string) (string, error) {

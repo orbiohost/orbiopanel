@@ -126,6 +126,8 @@ func TestPolicyMatrix(t *testing.T) {
 		{"other user cannot read apps", other, AppRead, userJob, false},
 		{"other user cannot change apps", other, AppWrite, userJob, false},
 		{"reseller changes apps in child's account", reseller, AppWrite, userJob, true},
+		{"owner deploys apps in own account", user, AppDeploy, userJob, true},
+		{"other user cannot deploy apps", other, AppDeploy, userJob, false},
 		{"reseller cannot change apps in non-child's account", reseller, AppWrite, orphanJob, false},
 		{"admin changes apps in any account", admin, AppWrite, orphanJob, true},
 		{"apps need an account", user, AppWrite, system, false},

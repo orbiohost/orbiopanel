@@ -11,6 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const countAppDomains = `-- name: CountAppDomains :one
+SELECT count(*)::int FROM domains WHERE app_id = $1
+`
+
+func (q *Queries) CountAppDomains(ctx context.Context, appID *uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countAppDomains, appID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countApps = `-- name: CountApps :one
 SELECT count(*) FROM apps WHERE account_id = $1
 `
@@ -27,7 +38,7 @@ INSERT INTO apps (account_id, name, runtime, runtime_version, preset, git_url, g
   build_cmd, release_cmd, start_cmd, health_path)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
   $8, $9, $10, $11)
-RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at
+RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b
 `
 
 type CreateAppParams struct {
@@ -77,6 +88,67 @@ func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, erro
 		&i.CurrentReleaseID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PortA,
+		&i.PortB,
+	)
+	return i, err
+}
+
+const createAppDomain = `-- name: CreateAppDomain :one
+INSERT INTO domains (app_id, name) VALUES ($1, $2) RETURNING id, site_id, name, is_primary, dns_check, dns_checked_at, created_at, redirect_to_primary, app_id
+`
+
+type CreateAppDomainParams struct {
+	AppID *uuid.UUID
+	Name  string
+}
+
+func (q *Queries) CreateAppDomain(ctx context.Context, arg CreateAppDomainParams) (Domain, error) {
+	row := q.db.QueryRow(ctx, createAppDomain, arg.AppID, arg.Name)
+	var i Domain
+	err := row.Scan(
+		&i.ID,
+		&i.SiteID,
+		&i.Name,
+		&i.IsPrimary,
+		&i.DnsCheck,
+		&i.DnsCheckedAt,
+		&i.CreatedAt,
+		&i.RedirectToPrimary,
+		&i.AppID,
+	)
+	return i, err
+}
+
+const createAppRelease = `-- name: CreateAppRelease :one
+INSERT INTO app_releases (app_id, number, job_id)
+SELECT $1, COALESCE(max(number), 0) + 1, $2 FROM app_releases WHERE app_id = $1
+RETURNING id, app_id, number, commit_sha, commit_message, status, job_id, created_at, started_at, port, error, finished_at
+`
+
+type CreateAppReleaseParams struct {
+	AppID uuid.UUID
+	JobID *uuid.UUID
+}
+
+// Numbers count up per app; the app's deploying status keeps two deploys
+// from racing for one.
+func (q *Queries) CreateAppRelease(ctx context.Context, arg CreateAppReleaseParams) (AppRelease, error) {
+	row := q.db.QueryRow(ctx, createAppRelease, arg.AppID, arg.JobID)
+	var i AppRelease
+	err := row.Scan(
+		&i.ID,
+		&i.AppID,
+		&i.Number,
+		&i.CommitSha,
+		&i.CommitMessage,
+		&i.Status,
+		&i.JobID,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.Port,
+		&i.Error,
+		&i.FinishedAt,
 	)
 	return i, err
 }
@@ -90,8 +162,22 @@ func (q *Queries) DeleteApp(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const failRelease = `-- name: FailRelease :exec
+UPDATE app_releases SET status = 'failed', error = $1, finished_at = now() WHERE id = $2
+`
+
+type FailReleaseParams struct {
+	Error *string
+	ID    uuid.UUID
+}
+
+func (q *Queries) FailRelease(ctx context.Context, arg FailReleaseParams) error {
+	_, err := q.db.Exec(ctx, failRelease, arg.Error, arg.ID)
+	return err
+}
+
 const getApp = `-- name: GetApp :one
-SELECT id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at FROM apps WHERE id = $1
+SELECT id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b FROM apps WHERE id = $1
 `
 
 func (q *Queries) GetApp(ctx context.Context, id uuid.UUID) (App, error) {
@@ -115,12 +201,109 @@ func (q *Queries) GetApp(ctx context.Context, id uuid.UUID) (App, error) {
 		&i.CurrentReleaseID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PortA,
+		&i.PortB,
 	)
 	return i, err
 }
 
+const getAppRelease = `-- name: GetAppRelease :one
+SELECT id, app_id, number, commit_sha, commit_message, status, job_id, created_at, started_at, port, error, finished_at FROM app_releases WHERE id = $1
+`
+
+func (q *Queries) GetAppRelease(ctx context.Context, id uuid.UUID) (AppRelease, error) {
+	row := q.db.QueryRow(ctx, getAppRelease, id)
+	var i AppRelease
+	err := row.Scan(
+		&i.ID,
+		&i.AppID,
+		&i.Number,
+		&i.CommitSha,
+		&i.CommitMessage,
+		&i.Status,
+		&i.JobID,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.Port,
+		&i.Error,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const listAppDomains = `-- name: ListAppDomains :many
+SELECT id, site_id, name, is_primary, dns_check, dns_checked_at, created_at, redirect_to_primary, app_id FROM domains WHERE app_id = $1 ORDER BY name
+`
+
+func (q *Queries) ListAppDomains(ctx context.Context, appID *uuid.UUID) ([]Domain, error) {
+	rows, err := q.db.Query(ctx, listAppDomains, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Domain
+	for rows.Next() {
+		var i Domain
+		if err := rows.Scan(
+			&i.ID,
+			&i.SiteID,
+			&i.Name,
+			&i.IsPrimary,
+			&i.DnsCheck,
+			&i.DnsCheckedAt,
+			&i.CreatedAt,
+			&i.RedirectToPrimary,
+			&i.AppID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAppReleases = `-- name: ListAppReleases :many
+SELECT id, app_id, number, commit_sha, commit_message, status, job_id, created_at, started_at, port, error, finished_at FROM app_releases WHERE app_id = $1 ORDER BY number DESC LIMIT 50
+`
+
+func (q *Queries) ListAppReleases(ctx context.Context, appID uuid.UUID) ([]AppRelease, error) {
+	rows, err := q.db.Query(ctx, listAppReleases, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AppRelease
+	for rows.Next() {
+		var i AppRelease
+		if err := rows.Scan(
+			&i.ID,
+			&i.AppID,
+			&i.Number,
+			&i.CommitSha,
+			&i.CommitMessage,
+			&i.Status,
+			&i.JobID,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.Port,
+			&i.Error,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listApps = `-- name: ListApps :many
-SELECT id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at FROM apps WHERE account_id = $1 ORDER BY name
+SELECT id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b FROM apps WHERE account_id = $1 ORDER BY name
 `
 
 func (q *Queries) ListApps(ctx context.Context, accountID uuid.UUID) ([]App, error) {
@@ -150,6 +333,8 @@ func (q *Queries) ListApps(ctx context.Context, accountID uuid.UUID) ([]App, err
 			&i.CurrentReleaseID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PortA,
+			&i.PortB,
 		); err != nil {
 			return nil, err
 		}
@@ -161,12 +346,161 @@ func (q *Queries) ListApps(ctx context.Context, accountID uuid.UUID) ([]App, err
 	return items, nil
 }
 
+const listUncheckedAppDomains = `-- name: ListUncheckedAppDomains :many
+SELECT id, site_id, name, is_primary, dns_check, dns_checked_at, created_at, redirect_to_primary, app_id FROM domains WHERE app_id = $1 AND dns_checked_at IS NULL ORDER BY name LIMIT 100
+`
+
+func (q *Queries) ListUncheckedAppDomains(ctx context.Context, appID *uuid.UUID) ([]Domain, error) {
+	rows, err := q.db.Query(ctx, listUncheckedAppDomains, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Domain
+	for rows.Next() {
+		var i Domain
+		if err := rows.Scan(
+			&i.ID,
+			&i.SiteID,
+			&i.Name,
+			&i.IsPrimary,
+			&i.DnsCheck,
+			&i.DnsCheckedAt,
+			&i.CreatedAt,
+			&i.RedirectToPrimary,
+			&i.AppID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const liveReleasePort = `-- name: LiveReleasePort :one
+SELECT COALESCE((SELECT r.port FROM apps p JOIN app_releases r ON r.id = p.current_release_id
+  WHERE p.id = $1 AND r.status = 'live'), 0)::integer AS port
+`
+
+// The port of the app's live release (0 if none).
+func (q *Queries) LiveReleasePort(ctx context.Context, appID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, liveReleasePort, appID)
+	var port int32
+	err := row.Scan(&port)
+	return port, err
+}
+
+const makeReleaseLive = `-- name: MakeReleaseLive :exec
+UPDATE app_releases SET status = 'live', port = $1, started_at = now(), finished_at = now() WHERE id = $2
+`
+
+type MakeReleaseLiveParams struct {
+	Port *int32
+	ID   uuid.UUID
+}
+
+func (q *Queries) MakeReleaseLive(ctx context.Context, arg MakeReleaseLiveParams) error {
+	_, err := q.db.Exec(ctx, makeReleaseLive, arg.Port, arg.ID)
+	return err
+}
+
+const retireLiveReleases = `-- name: RetireLiveReleases :exec
+UPDATE app_releases SET status = 'retired' WHERE app_id = $1 AND status = 'live'
+`
+
+func (q *Queries) RetireLiveReleases(ctx context.Context, appID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, retireLiveReleases, appID)
+	return err
+}
+
+const setAppLive = `-- name: SetAppLive :exec
+UPDATE apps SET status = 'running', current_release_id = $1, updated_at = now() WHERE id = $2
+`
+
+type SetAppLiveParams struct {
+	ReleaseID *uuid.UUID
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetAppLive(ctx context.Context, arg SetAppLiveParams) error {
+	_, err := q.db.Exec(ctx, setAppLive, arg.ReleaseID, arg.ID)
+	return err
+}
+
+const setAppStatus = `-- name: SetAppStatus :exec
+UPDATE apps SET status = $1, updated_at = now() WHERE id = $2
+`
+
+type SetAppStatusParams struct {
+	Status string
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetAppStatus(ctx context.Context, arg SetAppStatusParams) error {
+	_, err := q.db.Exec(ctx, setAppStatus, arg.Status, arg.ID)
+	return err
+}
+
+const setReleaseBuilt = `-- name: SetReleaseBuilt :exec
+UPDATE app_releases SET status = 'ready', commit_sha = $1, commit_message = $2
+WHERE id = $3
+`
+
+type SetReleaseBuiltParams struct {
+	CommitSha     *string
+	CommitMessage string
+	ID            uuid.UUID
+}
+
+func (q *Queries) SetReleaseBuilt(ctx context.Context, arg SetReleaseBuiltParams) error {
+	_, err := q.db.Exec(ctx, setReleaseBuilt, arg.CommitSha, arg.CommitMessage, arg.ID)
+	return err
+}
+
+const startAppDeploy = `-- name: StartAppDeploy :one
+UPDATE apps SET status = 'deploying', updated_at = now()
+WHERE id = $1 AND (status <> 'deploying' OR updated_at < now() - interval '1 hour')
+RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b
+`
+
+// One deploy per app at a time; a deploy that has not finished within an
+// hour (its worker died) no longer blocks the next.
+func (q *Queries) StartAppDeploy(ctx context.Context, id uuid.UUID) (App, error) {
+	row := q.db.QueryRow(ctx, startAppDeploy, id)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Runtime,
+		&i.RuntimeVersion,
+		&i.Preset,
+		&i.GitUrl,
+		&i.GitBranch,
+		&i.BuildCmd,
+		&i.ReleaseCmd,
+		&i.StartCmd,
+		&i.HealthPath,
+		&i.Limits,
+		&i.Status,
+		&i.CurrentReleaseID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PortA,
+		&i.PortB,
+	)
+	return i, err
+}
+
 const updateApp = `-- name: UpdateApp :one
 UPDATE apps SET runtime_version = $1, preset = $2, git_url = $3,
   git_branch = $4, build_cmd = $5, release_cmd = $6,
   start_cmd = $7, health_path = $8, updated_at = now()
 WHERE id = $9
-RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at
+RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b
 `
 
 type UpdateAppParams struct {
@@ -212,6 +546,8 @@ func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, erro
 		&i.CurrentReleaseID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PortA,
+		&i.PortB,
 	)
 	return i, err
 }

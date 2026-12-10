@@ -23,3 +23,59 @@ RETURNING *;
 
 -- name: DeleteApp :exec
 DELETE FROM apps WHERE id = @id;
+
+-- name: StartAppDeploy :one
+-- One deploy per app at a time; a deploy that has not finished within an
+-- hour (its worker died) no longer blocks the next.
+UPDATE apps SET status = 'deploying', updated_at = now()
+WHERE id = @id AND (status <> 'deploying' OR updated_at < now() - interval '1 hour')
+RETURNING *;
+
+-- name: SetAppStatus :exec
+UPDATE apps SET status = @status, updated_at = now() WHERE id = @id;
+
+-- name: CreateAppRelease :one
+-- Numbers count up per app; the app's deploying status keeps two deploys
+-- from racing for one.
+INSERT INTO app_releases (app_id, number, job_id)
+SELECT @app_id, COALESCE(max(number), 0) + 1, @job_id FROM app_releases WHERE app_id = @app_id
+RETURNING *;
+
+-- name: GetAppRelease :one
+SELECT * FROM app_releases WHERE id = @id;
+
+-- name: ListAppReleases :many
+SELECT * FROM app_releases WHERE app_id = @app_id ORDER BY number DESC LIMIT 50;
+
+-- name: SetReleaseBuilt :exec
+UPDATE app_releases SET status = 'ready', commit_sha = @commit_sha, commit_message = @commit_message
+WHERE id = @id;
+
+-- name: FailRelease :exec
+UPDATE app_releases SET status = 'failed', error = @error, finished_at = now() WHERE id = @id;
+
+-- name: RetireLiveReleases :exec
+UPDATE app_releases SET status = 'retired' WHERE app_id = @app_id AND status = 'live';
+
+-- name: MakeReleaseLive :exec
+UPDATE app_releases SET status = 'live', port = @port, started_at = now(), finished_at = now() WHERE id = @id;
+
+-- name: SetAppLive :exec
+UPDATE apps SET status = 'running', current_release_id = @release_id, updated_at = now() WHERE id = @id;
+
+-- name: LiveReleasePort :one
+-- The port of the app's live release (0 if none).
+SELECT COALESCE((SELECT r.port FROM apps p JOIN app_releases r ON r.id = p.current_release_id
+  WHERE p.id = @app_id AND r.status = 'live'), 0)::integer AS port;
+
+-- name: ListAppDomains :many
+SELECT * FROM domains WHERE app_id = @app_id ORDER BY name;
+
+-- name: CountAppDomains :one
+SELECT count(*)::int FROM domains WHERE app_id = @app_id;
+
+-- name: CreateAppDomain :one
+INSERT INTO domains (app_id, name) VALUES (@app_id, @name) RETURNING *;
+
+-- name: ListUncheckedAppDomains :many
+SELECT * FROM domains WHERE app_id = @app_id AND dns_checked_at IS NULL ORDER BY name LIMIT 100;

@@ -47,7 +47,7 @@ func (q *Queries) GetCertificate(ctx context.Context, domainID uuid.UUID) (Certi
 }
 
 const listCertificatesForSite = `-- name: ListCertificatesForSite :many
-SELECT c.domain_id, c.source, c.status, c.requested_at, c.checked_at, c.not_before, c.not_after, c.issuer, c.last_error, c.notified, c.cert_pem, c.key_enc, c.updated_at FROM certificates c JOIN domains d ON d.id = c.domain_id WHERE d.site_id = $1
+SELECT c.domain_id, c.source, c.status, c.requested_at, c.checked_at, c.not_before, c.not_after, c.issuer, c.last_error, c.notified, c.cert_pem, c.key_enc, c.updated_at FROM certificates c JOIN domains d ON d.id = c.domain_id WHERE d.site_id = $1::uuid
 `
 
 func (q *Queries) ListCertificatesForSite(ctx context.Context, siteID uuid.UUID) ([]Certificate, error) {
@@ -85,13 +85,14 @@ func (q *Queries) ListCertificatesForSite(ctx context.Context, siteID uuid.UUID)
 }
 
 const listCertificatesToCheck = `-- name: ListCertificatesToCheck :many
-SELECT c.domain_id, c.source, c.status, c.requested_at, c.checked_at, c.not_before, c.not_after, c.issuer, c.last_error, c.notified, c.cert_pem, c.key_enc, c.updated_at, d.name, d.site_id, a.owner_id, a.name AS account_name
+SELECT c.domain_id, c.source, c.status, c.requested_at, c.checked_at, c.not_before, c.not_after, c.issuer, c.last_error, c.notified, c.cert_pem, c.key_enc, c.updated_at, d.name, d.site_id, d.app_id, a.owner_id, a.name AS account_name
 FROM certificates c
 JOIN domains d ON d.id = c.domain_id
-JOIN sites s ON s.id = d.site_id
-JOIN hosting_accounts a ON a.id = s.account_id
-WHERE ($1::uuid IS NULL OR s.account_id = $1)
-  AND s.status <> 'deleting' AND a.desired_status <> 'deleted'
+LEFT JOIN sites s ON s.id = d.site_id
+LEFT JOIN apps ap ON ap.id = d.app_id
+JOIN hosting_accounts a ON a.id = COALESCE(s.account_id, ap.account_id)
+WHERE ($1::uuid IS NULL OR a.id = $1)
+  AND (s.id IS NULL OR s.status <> 'deleting') AND a.desired_status <> 'deleted'
 ORDER BY c.checked_at NULLS FIRST, d.name
 LIMIT 1000
 `
@@ -99,7 +100,8 @@ LIMIT 1000
 type ListCertificatesToCheckRow struct {
 	Certificate Certificate
 	Name        string
-	SiteID      uuid.UUID
+	SiteID      *uuid.UUID
+	AppID       *uuid.UUID
 	OwnerID     uuid.UUID
 	AccountName string
 }
@@ -131,6 +133,7 @@ func (q *Queries) ListCertificatesToCheck(ctx context.Context, accountID *uuid.U
 			&i.Certificate.UpdatedAt,
 			&i.Name,
 			&i.SiteID,
+			&i.AppID,
 			&i.OwnerID,
 			&i.AccountName,
 		); err != nil {
@@ -147,13 +150,16 @@ func (q *Queries) ListCertificatesToCheck(ctx context.Context, accountID *uuid.U
 const listEdgeHosts = `-- name: ListEdgeHosts :many
 SELECT d.id AS domain_id, d.name, d.redirect_to_primary,
   COALESCE((SELECT p.name FROM domains p WHERE p.site_id = s.id AND p.is_primary), '')::text AS primary_name,
-  a.container_port, (a.desired_status = 'suspended')::boolean AS suspended,
+  COALESCE(r.port, ap.port_a, a.container_port)::integer AS container_port,
+  (a.desired_status = 'suspended' OR (ap.id IS NOT NULL AND r.port IS NULL))::boolean AS suspended,
   c.source AS cert_source, c.cert_pem, c.key_enc
 FROM domains d
-JOIN sites s ON s.id = d.site_id
-JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN sites s ON s.id = d.site_id
+LEFT JOIN apps ap ON ap.id = d.app_id
+LEFT JOIN app_releases r ON r.id = ap.current_release_id AND r.status = 'live'
+JOIN hosting_accounts a ON a.id = COALESCE(s.account_id, ap.account_id)
 LEFT JOIN certificates c ON c.domain_id = d.id
-WHERE s.status <> 'deleting' AND a.desired_status <> 'deleted'
+WHERE (s.id IS NULL OR s.status <> 'deleting') AND a.desired_status <> 'deleted'
 ORDER BY d.name
 `
 
@@ -170,8 +176,9 @@ type ListEdgeHostsRow struct {
 }
 
 // Every host name the edge proxy should serve, across all accounts: the
-// domains of sites that are not being deleted, in accounts that are not
-// being deleted.
+// domains of sites that are not being deleted and of apps, in accounts that
+// are not being deleted. An app domain goes to its live release's port; an
+// app with no live release answers 503 (suspended).
 func (q *Queries) ListEdgeHosts(ctx context.Context) ([]ListEdgeHostsRow, error) {
 	rows, err := q.db.Query(ctx, listEdgeHosts)
 	if err != nil {
@@ -246,16 +253,18 @@ func (q *Queries) RequestACMECertificate(ctx context.Context, domainID uuid.UUID
 
 const requestACMECertificates = `-- name: RequestACMECertificates :many
 INSERT INTO certificates (domain_id, source)
-SELECT d.id, 'acme' FROM domains d JOIN sites s ON s.id = d.site_id
-WHERE s.account_id = $1 AND s.status <> 'deleting'
+SELECT d.id, 'acme' FROM domains d
+LEFT JOIN sites s ON s.id = d.site_id
+LEFT JOIN apps ap ON ap.id = d.app_id
+WHERE COALESCE(s.account_id, ap.account_id) = $1 AND (s.id IS NULL OR s.status <> 'deleting')
   AND d.dns_check ->> 'status' IN ('ok', 'unconfigured')
   AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.domain_id = d.id)
 RETURNING domain_id
 `
 
-// Domains of the account's live sites whose DNS points here (or cannot be
-// compared because the server's addresses are not configured) get an ACME
-// certificate request, unless they already have a certificate row.
+// Domains of the account's live sites and apps whose DNS points here (or
+// cannot be compared because the server's addresses are not configured) get
+// an ACME certificate request, unless they already have a certificate row.
 func (q *Queries) RequestACMECertificates(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, requestACMECertificates, accountID)
 	if err != nil {

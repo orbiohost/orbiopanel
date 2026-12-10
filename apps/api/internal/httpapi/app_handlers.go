@@ -52,28 +52,29 @@ func presetKnown(runtime, key string) bool {
 }
 
 type appBody struct {
-	ID             uuid.UUID `json:"id"`
-	AccountID      uuid.UUID `json:"account_id"`
-	Name           string    `json:"name" example:"shop-api"`
-	Runtime        string    `json:"runtime" enum:"node"`
-	RuntimeVersion string    `json:"runtime_version" example:"24"`
-	Preset         string    `json:"preset"`
-	GitURL         string    `json:"git_url" example:"https://github.com/acme/shop-api.git"`
-	GitBranch      string    `json:"git_branch" example:"main"`
-	BuildCmd       string    `json:"build_cmd"`
-	ReleaseCmd     string    `json:"release_cmd"`
-	StartCmd       string    `json:"start_cmd"`
-	HealthPath     string    `json:"health_path"`
-	Status         string    `json:"status" enum:"new,deploying,running,failed,stopped" doc:"new: never deployed"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID             uuid.UUID  `json:"id"`
+	AccountID      uuid.UUID  `json:"account_id"`
+	Name           string     `json:"name" example:"shop-api"`
+	Runtime        string     `json:"runtime" enum:"node"`
+	RuntimeVersion string     `json:"runtime_version" example:"24"`
+	Preset         string     `json:"preset"`
+	GitURL         string     `json:"git_url" example:"https://github.com/acme/shop-api.git"`
+	GitBranch      string     `json:"git_branch" example:"main"`
+	BuildCmd       string     `json:"build_cmd"`
+	ReleaseCmd     string     `json:"release_cmd"`
+	StartCmd       string     `json:"start_cmd"`
+	HealthPath     string     `json:"health_path"`
+	Status         string     `json:"status" enum:"new,deploying,running,failed,stopped" doc:"new: never deployed; failed: the last deploy failed (an earlier release may still serve)"`
+	CurrentRelease *uuid.UUID `json:"current_release_id" doc:"The live release; null before the first successful deploy"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 }
 
 func toApp(a sqlc.App) appBody {
 	return appBody{
 		ID: a.ID, AccountID: a.AccountID, Name: a.Name, Runtime: a.Runtime, RuntimeVersion: a.RuntimeVersion, Preset: a.Preset,
 		GitURL: a.GitUrl, GitBranch: a.GitBranch, BuildCmd: a.BuildCmd, ReleaseCmd: a.ReleaseCmd, StartCmd: a.StartCmd,
-		HealthPath: a.HealthPath, Status: a.Status, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+		HealthPath: a.HealthPath, Status: a.Status, CurrentRelease: a.CurrentReleaseID, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
 	}
 }
 
@@ -147,14 +148,21 @@ func appLimit(limits []byte) int64 {
 
 // appAccount loads the account for an app call, as cronAccount does.
 func (s *Server) appAccount(ctx context.Context, id uuid.UUID, write bool) (sqlc.HostingAccount, error) {
-	p, err := s.active(ctx)
-	if err != nil {
-		return sqlc.HostingAccount{}, err
-	}
 	action := authz.AppRead
 	if write {
 		action = authz.AppWrite
 	}
+	return s.appAccountAs(ctx, id, action, ratelimit.AppPerUser)
+}
+
+// appAccountAs loads the account for action; anything but reading is
+// refused while the account is suspended and counts against rule.
+func (s *Server) appAccountAs(ctx context.Context, id uuid.UUID, action authz.Action, rule ratelimit.Rule) (sqlc.HostingAccount, error) {
+	p, err := s.active(ctx)
+	if err != nil {
+		return sqlc.HostingAccount{}, err
+	}
+	write := action != authz.AppRead
 	a, _, err := s.loadAccountFor(ctx, id, action)
 	if err != nil {
 		return a, err
@@ -166,7 +174,7 @@ func (s *Server) appAccount(ctx context.Context, id uuid.UUID, write bool) (sqlc
 		if a.Status == jobs.AccountSuspended || a.DesiredStatus == jobs.DesireSuspended {
 			return a, apiErr(http.StatusConflict, "account_suspended")
 		}
-		if err := s.limit(ctx, ratelimit.AppPerUser, p.UserID.String()); err != nil {
+		if err := s.limit(ctx, rule, p.UserID.String()); err != nil {
 			return a, err
 		}
 	}
@@ -176,6 +184,15 @@ func (s *Server) appAccount(ctx context.Context, id uuid.UUID, write bool) (sqlc
 // loadAppFor loads an app and checks access through its account. A user
 // without access gets 404, as for every other resource.
 func (s *Server) loadAppFor(ctx context.Context, id uuid.UUID, write bool) (sqlc.App, sqlc.HostingAccount, error) {
+	action := authz.AppRead
+	if write {
+		action = authz.AppWrite
+	}
+	return s.loadAppAs(ctx, id, action, ratelimit.AppPerUser)
+}
+
+// loadAppAs loads an app for action (see appAccountAs).
+func (s *Server) loadAppAs(ctx context.Context, id uuid.UUID, action authz.Action, rule ratelimit.Rule) (sqlc.App, sqlc.HostingAccount, error) {
 	if _, err := s.active(ctx); err != nil {
 		return sqlc.App{}, sqlc.HostingAccount{}, err
 	}
@@ -185,7 +202,7 @@ func (s *Server) loadAppFor(ctx context.Context, id uuid.UUID, write bool) (sqlc
 	} else if err != nil {
 		return app, sqlc.HostingAccount{}, err
 	}
-	a, err := s.appAccount(ctx, app.AccountID, write)
+	a, err := s.appAccountAs(ctx, app.AccountID, action, rule)
 	return app, a, err
 }
 
@@ -402,11 +419,22 @@ func (s *Server) registerApps() {
 		if err != nil {
 			return nil, err
 		}
-		if app.Status == "deploying" {
+		if app.Status == jobs.AppDeploying {
 			return nil, apiErr(http.StatusConflict, "app_busy")
 		}
 		err = s.appChange(ctx, a, func(q *sqlc.Queries) error { return q.DeleteApp(ctx, app.ID) })
 		s.auditApp(ctx, a, "app.delete", app, err)
-		return nil, err
+		if err != nil {
+			return nil, err
+		}
+		// The containers and the folder go in the background; the edge
+		// drops the app's domains first.
+		p, _ := s.active(ctx)
+		if _, err := s.Jobs.EnqueueAppRemove(ctx, p.UserID, a.ID, app.ID, app.Name); err != nil {
+			s.Log.Error("app.remove.enqueue", "err", err)
+		}
+		return nil, nil
 	})
+
+	s.registerAppDeploys()
 }

@@ -77,6 +77,9 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	m.HandleFunc(TypeStatsHourly, w.statsHourly)
 	m.HandleFunc(TypeDbExport, w.dbJob)
 	m.HandleFunc(TypeDbImport, w.dbJob)
+	for _, t := range []string{TypeAppDeploy, TypeAppEdge, TypeAppRemove} {
+		m.HandleFunc(t, w.appJob)
+	}
 	for _, t := range []string{TypeWpInstall, TypeWpScan, TypeWpUpdate, TypeWpLsCache, TypeWpPurge} {
 		m.HandleFunc(t, w.wpJob)
 	}

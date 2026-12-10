@@ -66,10 +66,11 @@ const (
 	// host's (admin only).
 	StatsRead Action = "stats.read"
 
-	// Apps (Phase 2): read; create, change and delete. Deploys get their
-	// own action with step 2.
-	AppRead  Action = "app.read"
-	AppWrite Action = "app.write"
+	// Apps (Phase 2): read; create, change and delete (and their domains);
+	// deploy.
+	AppRead   Action = "app.read"
+	AppWrite  Action = "app.write"
+	AppDeploy Action = "app.deploy"
 )
 
 // Resource identifies what an action targets. OwnerID is nil for
@@ -128,6 +129,7 @@ var policy = map[Action]rule{
 	StatsRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	AppRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	AppWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	AppDeploy:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 }
 
 // Can reports whether p may perform action on res. Unknown actions, missing

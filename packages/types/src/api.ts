@@ -474,6 +474,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/{id}/deploy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build the app's branch and switch to it when healthy */
+        post: operations["deployApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app's domains */
+        get: operations["listAppDomains"];
+        put?: never;
+        /** Point a domain at an app */
+        post: operations["addAppDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/domains/{domain_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop pointing a domain at an app */
+        delete: operations["deleteAppDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app's releases */
+        get: operations["listAppReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -1629,11 +1698,19 @@ export interface components {
             /** @example shop.example.com */
             name: string;
         };
+        AddInBody: {
+            /** @description Also add www.<name> */
+            add_www?: boolean;
+            /** @example api.example.com */
+            name: string;
+        };
         AppBody: {
             account_id: string;
             build_cmd: string;
             /** Format: date-time */
             created_at: string;
+            /** @description The live release; null before the first successful deploy */
+            current_release_id: string | null;
             /** @example main */
             git_branch: string;
             /** @example https://github.com/acme/shop-api.git */
@@ -1650,7 +1727,7 @@ export interface components {
             runtime_version: string;
             start_cmd: string;
             /**
-             * @description new: never deployed
+             * @description new: never deployed; failed: the last deploy failed (an earlier release may still serve)
              * @enum {string}
              */
             status: "new" | "deploying" | "running" | "failed" | "stopped";
@@ -1683,6 +1760,10 @@ export interface components {
             runtime_version: string;
             /** @description Starts the app; it must listen on $PORT */
             start_cmd: string;
+        };
+        AppJobOutBody: {
+            app: components["schemas"]["AppBody"];
+            job: components["schemas"]["JobBody"];
         };
         AppPreset: {
             build_cmd: string;
@@ -1938,6 +2019,10 @@ export interface components {
              */
             confirm: string;
         };
+        DeployInBody: {
+            /** @description A full commit SHA on the app's branch; empty: the branch's newest commit */
+            commit?: string;
+        };
         DomainBody: {
             /** @description HTTPS certificate; absent until one is requested (after the DNS check passes) or uploaded */
             certificate?: components["schemas"]["CertBody"];
@@ -1962,6 +2047,9 @@ export interface components {
         DomainPatchInBody: {
             /** @description Send this domain's visitors to the site's primary domain (301) */
             redirect_to_primary: boolean;
+        };
+        DomainsOutBody: {
+            items: components["schemas"]["DomainBody"][] | null;
         };
         EmptyInBody: {
             /** @description Empty the whole trash (ids must be empty) */
@@ -2405,6 +2493,33 @@ export interface components {
             };
             name: string;
         };
+        ReleaseBody: {
+            commit_message: string;
+            /** @description Empty until the clone has finished */
+            commit_sha: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Why the release failed, readable */
+            error?: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            id: string;
+            /** @description The deploy job, with its build log */
+            job_id: string | null;
+            /** Format: int32 */
+            number: number;
+            /**
+             * Format: date-time
+             * @description When it went live
+             */
+            started_at: string | null;
+            /** @enum {string} */
+            status: "building" | "ready" | "failed" | "live" | "retired";
+        };
+        ReleasesOutBody: {
+            /** @description Newest first, at most 50 */
+            items: components["schemas"]["ReleaseBody"][] | null;
+        };
         RenameInBody: {
             name: string;
         };
@@ -2666,8 +2781,10 @@ export type AccountPoint = components['schemas']['AccountPoint'];
 export type ActivityItem = components['schemas']['ActivityItem'];
 export type ActivityOutBody = components['schemas']['ActivityOutBody'];
 export type AddDomainInBody = components['schemas']['AddDomainInBody'];
+export type AddInBody = components['schemas']['AddInBody'];
 export type AppBody = components['schemas']['AppBody'];
 export type AppFields = components['schemas']['AppFields'];
+export type AppJobOutBody = components['schemas']['AppJobOutBody'];
 export type AppPreset = components['schemas']['AppPreset'];
 export type ArchiveInBody = components['schemas']['ArchiveInBody'];
 export type ArchiveOutBody = components['schemas']['ArchiveOutBody'];
@@ -2692,8 +2809,10 @@ export type DbUserBody = components['schemas']['DbUserBody'];
 export type DbUserGrantBody = components['schemas']['DbUserGrantBody'];
 export type DeleteInBody = components['schemas']['DeleteInBody'];
 export type DeleteInBody1 = components['schemas']['DeleteInBody1'];
+export type DeployInBody = components['schemas']['DeployInBody'];
 export type DomainBody = components['schemas']['DomainBody'];
 export type DomainPatchInBody = components['schemas']['DomainPatchInBody'];
+export type DomainsOutBody = components['schemas']['DomainsOutBody'];
 export type EmptyInBody = components['schemas']['EmptyInBody'];
 export type EmptyOutBody = components['schemas']['EmptyOutBody'];
 export type ErrorDetail = components['schemas']['ErrorDetail'];
@@ -2751,6 +2870,8 @@ export type ReadInBody = components['schemas']['ReadInBody'];
 export type ReadyOutBody = components['schemas']['ReadyOutBody'];
 export type ReauthInputBody = components['schemas']['ReauthInputBody'];
 export type RegisterInBody = components['schemas']['RegisterInBody'];
+export type ReleaseBody = components['schemas']['ReleaseBody'];
+export type ReleasesOutBody = components['schemas']['ReleasesOutBody'];
 export type RenameInBody = components['schemas']['RenameInBody'];
 export type ResetInputBody = components['schemas']['ResetInputBody'];
 export type RestoreInBody = components['schemas']['RestoreInBody'];
@@ -4018,6 +4139,170 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deployApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeployInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listAppDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    addAppDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteAppDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listAppReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleasesOutBody"];
+                };
             };
             /** @description Error */
             default: {

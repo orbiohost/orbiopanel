@@ -1,16 +1,20 @@
 -- name: ListEdgeHosts :many
 -- Every host name the edge proxy should serve, across all accounts: the
--- domains of sites that are not being deleted, in accounts that are not
--- being deleted.
+-- domains of sites that are not being deleted and of apps, in accounts that
+-- are not being deleted. An app domain goes to its live release's port; an
+-- app with no live release answers 503 (suspended).
 SELECT d.id AS domain_id, d.name, d.redirect_to_primary,
   COALESCE((SELECT p.name FROM domains p WHERE p.site_id = s.id AND p.is_primary), '')::text AS primary_name,
-  a.container_port, (a.desired_status = 'suspended')::boolean AS suspended,
+  COALESCE(r.port, ap.port_a, a.container_port)::integer AS container_port,
+  (a.desired_status = 'suspended' OR (ap.id IS NOT NULL AND r.port IS NULL))::boolean AS suspended,
   c.source AS cert_source, c.cert_pem, c.key_enc
 FROM domains d
-JOIN sites s ON s.id = d.site_id
-JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN sites s ON s.id = d.site_id
+LEFT JOIN apps ap ON ap.id = d.app_id
+LEFT JOIN app_releases r ON r.id = ap.current_release_id AND r.status = 'live'
+JOIN hosting_accounts a ON a.id = COALESCE(s.account_id, ap.account_id)
 LEFT JOIN certificates c ON c.domain_id = d.id
-WHERE s.status <> 'deleting' AND a.desired_status <> 'deleted'
+WHERE (s.id IS NULL OR s.status <> 'deleting') AND a.desired_status <> 'deleted'
 ORDER BY d.name;
 
 -- name: LockEdge :exec
@@ -22,12 +26,14 @@ SELECT pg_advisory_lock(7955462914);
 SELECT pg_advisory_unlock(7955462914);
 
 -- name: RequestACMECertificates :many
--- Domains of the account's live sites whose DNS points here (or cannot be
--- compared because the server's addresses are not configured) get an ACME
--- certificate request, unless they already have a certificate row.
+-- Domains of the account's live sites and apps whose DNS points here (or
+-- cannot be compared because the server's addresses are not configured) get
+-- an ACME certificate request, unless they already have a certificate row.
 INSERT INTO certificates (domain_id, source)
-SELECT d.id, 'acme' FROM domains d JOIN sites s ON s.id = d.site_id
-WHERE s.account_id = $1 AND s.status <> 'deleting'
+SELECT d.id, 'acme' FROM domains d
+LEFT JOIN sites s ON s.id = d.site_id
+LEFT JOIN apps ap ON ap.id = d.app_id
+WHERE COALESCE(s.account_id, ap.account_id) = $1 AND (s.id IS NULL OR s.status <> 'deleting')
   AND d.dns_check ->> 'status' IN ('ok', 'unconfigured')
   AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.domain_id = d.id)
 RETURNING domain_id;
@@ -57,18 +63,19 @@ DELETE FROM certificates WHERE domain_id = $1;
 SELECT * FROM certificates WHERE domain_id = $1;
 
 -- name: ListCertificatesForSite :many
-SELECT c.* FROM certificates c JOIN domains d ON d.id = c.domain_id WHERE d.site_id = $1;
+SELECT c.* FROM certificates c JOIN domains d ON d.id = c.domain_id WHERE d.site_id = sqlc.arg(site_id)::uuid;
 
 -- name: ListCertificatesToCheck :many
 -- Certificates to compare with what the edge serves: one account's
 -- (account_id set) or every account's, least recently checked first.
-SELECT sqlc.embed(c), d.name, d.site_id, a.owner_id, a.name AS account_name
+SELECT sqlc.embed(c), d.name, d.site_id, d.app_id, a.owner_id, a.name AS account_name
 FROM certificates c
 JOIN domains d ON d.id = c.domain_id
-JOIN sites s ON s.id = d.site_id
-JOIN hosting_accounts a ON a.id = s.account_id
-WHERE (sqlc.narg(account_id)::uuid IS NULL OR s.account_id = sqlc.narg(account_id))
-  AND s.status <> 'deleting' AND a.desired_status <> 'deleted'
+LEFT JOIN sites s ON s.id = d.site_id
+LEFT JOIN apps ap ON ap.id = d.app_id
+JOIN hosting_accounts a ON a.id = COALESCE(s.account_id, ap.account_id)
+WHERE (sqlc.narg(account_id)::uuid IS NULL OR a.id = sqlc.narg(account_id))
+  AND (s.id IS NULL OR s.status <> 'deleting') AND a.desired_status <> 'deleted'
 ORDER BY c.checked_at NULLS FIRST, d.name
 LIMIT 1000;
 

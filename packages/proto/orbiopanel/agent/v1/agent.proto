@@ -199,6 +199,33 @@ service AgentService {
   // Requests and response bytes per site host since Caddy started, from
   // Caddy's own per-host metrics (no access log is written for sites).
   rpc EdgeTraffic(EdgeTrafficRequest) returns (EdgeTrafficResponse);
+
+  // Apps (Phase 2). Builds and app processes run only in containers from
+  // the app image (--node-image), as the account's uid, with the site
+  // container's hardening; never on the host. Releases live in the home at
+  // apps/<app name>/releases/<release id>/. "apps_unavailable" if the agent
+  // has no app image.
+
+  // Clones one commit of a public HTTPS repository into a new release
+  // folder and runs the build command and then the release command in a
+  // short-lived build container (network on, 2 GB, 2 CPUs, 15 minutes). The
+  // Git URL and branch are passed to Git as separate arguments, never
+  // through a shell. Streams the output, then one result. One build per
+  // account at a time ("build_busy"). On failure the release folder is
+  // removed and the call ends with "clone_failed", "build_failed",
+  // "release_command_failed" or "build_timeout".
+  rpc BuildRelease(BuildReleaseRequest) returns (stream BuildReleaseResponse);
+  // Starts a built release in a new container published on host_port
+  // (127.0.0.1 only) and requests health_path until it answers 2xx or 3xx
+  // (60 s). An unhealthy container is removed and its last log lines
+  // returned; other containers of the app are not touched.
+  rpc StartAppRelease(StartAppReleaseRequest) returns (StartAppReleaseResponse);
+  // Removes the app's containers, except the one running keep_release_id
+  // if set. Succeeds if there are none.
+  rpc StopApp(StopAppRequest) returns (StopAppResponse);
+  // Removes every container of the app and its folder in the home (as the
+  // account's user). Succeeds if they are already gone.
+  rpc RemoveApp(RemoveAppRequest) returns (RemoveAppResponse);
 }
 
 enum FileKind {
@@ -1016,4 +1043,108 @@ message HostTraffic {
 message EdgeTrafficResponse {
   int64 read_unix_nano = 1;
   repeated HostTraffic hosts = 2;
+}
+
+// One app of an account.
+message AppRef {
+  AccountRef account = 1;
+  // The panel's app id (UUID); labels the app's containers.
+  string id = 2;
+  // The app's name (a-z, 0-9 and -, 2..32, starting with a letter): its
+  // folder, apps/<name>/, in the home.
+  string name = 3;
+}
+
+message BuildReleaseRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+  // New release id (UUID): the folder apps/<name>/releases/<id>/.
+  string release_id = 3;
+  // "node" (Phase 2a) and a version the agent offers (SystemInfo).
+  string runtime = 4;
+  string runtime_version = 5;
+  // https:// only, no credentials, no local or private hosts.
+  string git_url = 6;
+  string git_branch = 7;
+  // Optional full commit SHA on the branch (40 or 64 hex); empty: the
+  // branch's newest commit.
+  string commit = 8;
+  // The customer's commands: one line each, at most 4096 bytes, no control
+  // characters. Run by bash inside the container; empty skips the step.
+  string build_cmd = 9;
+  string release_cmd = 10;
+}
+
+enum BuildStep {
+  BUILD_STEP_UNSPECIFIED = 0;
+  BUILD_STEP_CLONE = 1;
+  BUILD_STEP_BUILD = 2;
+  BUILD_STEP_RELEASE = 3;
+}
+
+// One line of build output (at most 4 KiB, valid UTF-8, no control
+// characters). At most 10000 lines are sent per build.
+message BuildLine {
+  BuildStep step = 1;
+  bool stderr = 2;
+  string text = 3;
+}
+
+message BuildResult {
+  // The commit that was built (40 or 64 hex) and its subject line (at
+  // most 200 characters).
+  string commit_sha = 1;
+  string commit_message = 2;
+}
+
+message BuildReleaseResponse {
+  oneof item {
+    BuildLine line = 1;
+    // Sent once, last, when the build succeeded.
+    BuildResult result = 2;
+  }
+}
+
+message StartAppReleaseRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+  // A release built by BuildRelease.
+  string release_id = 3;
+  string runtime = 4;
+  string runtime_version = 5;
+  // Starts the app; it must listen on $PORT (8080 in the container).
+  string start_cmd = 6;
+  // Absolute path requested for the health check ("/" if empty).
+  string health_path = 7;
+  // Loopback port to publish the app on (1024..65535).
+  uint32 host_port = 8;
+  RuntimeLimits limits = 9;
+}
+
+message StartAppReleaseResponse {
+  bool healthy = 1;
+  // Why it is not healthy: "exited", "timeout" or "status <code>".
+  string reason = 2;
+  // Up to 100 last log lines of an unhealthy container (sanitised).
+  repeated string log_tail = 3;
+}
+
+message StopAppRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+  // Release whose container keeps running; empty removes them all.
+  string keep_release_id = 3;
+}
+
+message StopAppResponse {
+  uint32 removed = 1;
+}
+
+message RemoveAppRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+}
+
+message RemoveAppResponse {
+  bool removed = 1;
 }

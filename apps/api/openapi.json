@@ -299,6 +299,27 @@
         ],
         "type": "object"
       },
+      "AddInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "add_www": {
+            "description": "Also add www.\u003cname\u003e",
+            "type": "boolean"
+          },
+          "name": {
+            "examples": [
+              "api.example.com"
+            ],
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "AppBody": {
         "additionalProperties": false,
         "properties": {
@@ -311,6 +332,13 @@
           "created_at": {
             "format": "date-time",
             "type": "string"
+          },
+          "current_release_id": {
+            "description": "The live release; null before the first successful deploy",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "git_branch": {
             "examples": [
@@ -358,7 +386,7 @@
             "type": "string"
           },
           "status": {
-            "description": "new: never deployed",
+            "description": "new: never deployed; failed: the last deploy failed (an earlier release may still serve)",
             "enum": [
               "new",
               "deploying",
@@ -387,6 +415,7 @@
           "start_cmd",
           "health_path",
           "status",
+          "current_release_id",
           "created_at",
           "updated_at"
         ],
@@ -463,6 +492,22 @@
           "release_cmd",
           "start_cmd",
           "health_path"
+        ],
+        "type": "object"
+      },
+      "AppJobOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/AppBody"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobBody"
+          }
+        },
+        "required": [
+          "app",
+          "job"
         ],
         "type": "object"
       },
@@ -1204,6 +1249,17 @@
         ],
         "type": "object"
       },
+      "DeployInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "commit": {
+            "description": "A full commit SHA on the app's branch; empty: the branch's newest commit",
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "DomainBody": {
         "additionalProperties": false,
         "properties": {
@@ -1267,6 +1323,24 @@
         },
         "required": [
           "redirect_to_primary"
+        ],
+        "type": "object"
+      },
+      "DomainsOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DomainBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -2696,6 +2770,96 @@
         "required": [
           "name",
           "credential"
+        ],
+        "type": "object"
+      },
+      "ReleaseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "commit_message": {
+            "type": "string"
+          },
+          "commit_sha": {
+            "description": "Empty until the clone has finished",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "description": "Why the release failed, readable",
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "job_id": {
+            "description": "The deploy job, with its build log",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "started_at": {
+            "description": "When it went live",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "building",
+              "ready",
+              "failed",
+              "live",
+              "retired"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "commit_sha",
+          "commit_message",
+          "status",
+          "job_id",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "ReleasesOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Newest first, at most 50",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -5499,6 +5663,265 @@
           }
         ],
         "summary": "Change an app's settings (takes effect on the next deploy)",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/deploy": {
+      "post": {
+        "operationId": "deployApp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeployInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppJobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Build the app's branch and switch to it when healthy",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/domains": {
+      "get": {
+        "operationId": "listAppDomains",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainsOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "An app's domains",
+        "tags": [
+          "apps"
+        ]
+      },
+      "post": {
+        "operationId": "addAppDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppJobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Point a domain at an app",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/domains/{domain_id}": {
+      "delete": {
+        "operationId": "deleteAppDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppJobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Stop pointing a domain at an app",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/releases": {
+      "get": {
+        "operationId": "listAppReleases",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleasesOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "An app's releases",
         "tags": [
           "apps"
         ]

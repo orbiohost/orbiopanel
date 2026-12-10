@@ -88,23 +88,37 @@ func (d *Docker) create(ctx context.Context, s ctrSpec) error {
 	pids := s.Pids
 	stopTimeout := 20
 	initProc := true
+	cfg := &container.Config{
+		Image:       s.ImageID,
+		User:        s.User,
+		Hostname:    s.Name,
+		Labels:      s.Labels,
+		StopTimeout: &stopTimeout,
+		Entrypoint:  s.Entrypoint,
+		Cmd:         s.Cmd,
+		Env:         s.Env,
+		WorkingDir:  s.WorkDir,
+	}
+	var ports network.PortMap
+	// Port 0: nothing published (build containers).
+	if s.HostPort != 0 {
+		cfg.ExposedPorts = network.PortSet{ctrPort: {}}
+		ports = network.PortMap{ctrPort: {{
+			HostIP:   netip.MustParseAddr("127.0.0.1"),
+			HostPort: strconv.FormatUint(uint64(s.HostPort), 10),
+		}}}
+	}
+	restart := container.RestartPolicy{Name: container.RestartPolicyUnlessStopped}
+	if s.NoRestart {
+		restart = container.RestartPolicy{Name: container.RestartPolicyDisabled}
+	}
 	_, err := d.c.ContainerCreate(ctx, client.ContainerCreateOptions{
-		Name: s.Name,
-		Config: &container.Config{
-			Image:        s.ImageID,
-			User:         s.User,
-			Hostname:     s.Name,
-			Labels:       s.Labels,
-			ExposedPorts: network.PortSet{ctrPort: {}},
-			StopTimeout:  &stopTimeout,
-		},
+		Name:   s.Name,
+		Config: cfg,
 		HostConfig: &container.HostConfig{
-			NetworkMode: container.NetworkMode(s.Network),
-			PortBindings: network.PortMap{ctrPort: {{
-				HostIP:   netip.MustParseAddr("127.0.0.1"),
-				HostPort: strconv.FormatUint(uint64(s.HostPort), 10),
-			}}},
-			RestartPolicy:  container.RestartPolicy{Name: container.RestartPolicyUnlessStopped},
+			NetworkMode:    container.NetworkMode(s.Network),
+			PortBindings:   ports,
+			RestartPolicy:  restart,
 			LogConfig:      container.LogConfig{Type: "json-file", Config: map[string]string{"max-size": "10m", "max-file": "3"}},
 			Mounts:         mounts,
 			Tmpfs:          s.Tmpfs,
@@ -333,6 +347,82 @@ func (t *dockerTTY) ExitCode(ctx context.Context) (int, error) {
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
+}
+
+func (d *Docker) execStream(ctx context.Context, name string, s execSpec, stdout, stderr io.Writer) (int, error) {
+	if s.User == "" || len(s.Cmd) == 0 {
+		return 0, errors.New("exec: user and command are required")
+	}
+	created, err := d.c.ExecCreate(ctx, name, client.ExecCreateOptions{
+		User: s.User, Cmd: s.Cmd, Env: s.Env, WorkingDir: s.WorkDir, AttachStdout: true, AttachStderr: true,
+	})
+	if err != nil {
+		return 0, err
+	}
+	att, err := d.c.ExecAttach(ctx, created.ID, client.ExecAttachOptions{})
+	if err != nil {
+		return 0, err
+	}
+	defer att.Close()
+	stop := context.AfterFunc(ctx, att.Close)
+	defer stop()
+	if _, err := stdcopy.StdCopy(stdout, stderr, att.Reader); err != nil && !errors.Is(err, io.EOF) {
+		if ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
+		return 0, err
+	}
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	// The output closes as the process ends; its exit code follows shortly.
+	for range 50 {
+		ins, err := d.c.ExecInspect(ctx, created.ID, client.ExecInspectOptions{})
+		if err != nil {
+			return 0, err
+		}
+		if !ins.Running {
+			return ins.ExitCode, nil
+		}
+		select {
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	return 0, errors.New("exec: still running after its output closed")
+}
+
+func (d *Docker) logTail(ctx context.Context, name string, lines int) ([]byte, error) {
+	r, err := d.c.ContainerLogs(ctx, name, client.ContainerLogsOptions{
+		ShowStdout: true, ShowStderr: true, Tail: strconv.Itoa(lines),
+	})
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	out := &capWriter{max: 256 << 10}
+	if _, err := stdcopy.StdCopy(out, out, r); err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	return out.buf.Bytes(), nil
+}
+
+func (d *Docker) listLabeled(ctx context.Context, key, value string) ([]ctrInfo, error) {
+	r, err := d.c.ContainerList(ctx, client.ContainerListOptions{
+		All: true, Filters: make(client.Filters).Add("label", key+"="+value),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ctrInfo, 0, len(r.Items))
+	for _, c := range r.Items {
+		if len(c.Names) == 0 || c.Labels[key] != value {
+			continue
+		}
+		out = append(out, ctrInfo{Name: strings.TrimPrefix(c.Names[0], "/"), State: string(c.State), Labels: c.Labels})
+	}
+	return out, nil
 }
 
 var _ dockerOps = (*Docker)(nil)
