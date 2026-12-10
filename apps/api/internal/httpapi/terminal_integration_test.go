@@ -33,7 +33,7 @@ type fakeShell struct {
 	fail    error
 }
 
-func (f *fakeShell) OpenShell(st grpc.BidiStreamingServer[agentv1.ShellInput, agentv1.ShellOutput]) error {
+func (f *fakeShell) OpenShell(st grpc.BidiStreamingServer[agentv1.OpenShellRequest, agentv1.OpenShellResponse]) error {
 	first, err := st.Recv()
 	if err != nil {
 		return err
@@ -45,7 +45,7 @@ func (f *fakeShell) OpenShell(st grpc.BidiStreamingServer[agentv1.ShellInput, ag
 	if fail != nil {
 		return fail
 	}
-	if err := st.Send(&agentv1.ShellOutput{Msg: &agentv1.ShellOutput_Started{Started: true}}); err != nil {
+	if err := st.Send(&agentv1.OpenShellResponse{Msg: &agentv1.OpenShellResponse_Started{Started: true}}); err != nil {
 		return err
 	}
 	for {
@@ -54,14 +54,14 @@ func (f *fakeShell) OpenShell(st grpc.BidiStreamingServer[agentv1.ShellInput, ag
 			return nil //nolint:nilerr // the client closing ends the shell
 		}
 		switch x := m.GetMsg().(type) {
-		case *agentv1.ShellInput_Data:
+		case *agentv1.OpenShellRequest_Data:
 			if string(x.Data) == "exit\n" {
-				return st.Send(&agentv1.ShellOutput{Msg: &agentv1.ShellOutput_Exit{Exit: &agentv1.ShellExit{Code: 0}}})
+				return st.Send(&agentv1.OpenShellResponse{Msg: &agentv1.OpenShellResponse_Exit{Exit: &agentv1.ShellExit{Code: 0}}})
 			}
-			if err := st.Send(&agentv1.ShellOutput{Msg: &agentv1.ShellOutput_Data{Data: append([]byte("echo:"), x.Data...)}}); err != nil {
+			if err := st.Send(&agentv1.OpenShellResponse{Msg: &agentv1.OpenShellResponse_Data{Data: append([]byte("echo:"), x.Data...)}}); err != nil {
 				return err
 			}
-		case *agentv1.ShellInput_Resize:
+		case *agentv1.OpenShellRequest_Resize:
 			f.mu.Lock()
 			f.resizes = append(f.resizes, [2]uint32{x.Resize.GetCols(), x.Resize.GetRows()})
 			f.mu.Unlock()

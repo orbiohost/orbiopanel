@@ -115,7 +115,7 @@ kill -KILL "$p" 2>/dev/null; exit 0`
 }
 
 // OpenShell runs an interactive shell in the account's container.
-func (s *Service) OpenShell(stream grpc.BidiStreamingServer[agentv1.ShellInput, agentv1.ShellOutput]) error {
+func (s *Service) OpenShell(stream grpc.BidiStreamingServer[agentv1.OpenShellRequest, agentv1.OpenShellResponse]) error {
 	ctx, cancel := context.WithTimeout(stream.Context(), shellMaxDuration)
 	defer cancel()
 	first, err := stream.Recv()
@@ -162,7 +162,7 @@ func (s *Service) OpenShell(stream grpc.BidiStreamingServer[agentv1.ShellInput, 
 		_, _ = s.docker.exec(cctx, ctr, execSpec{User: user, Cmd: shellCleanupCmd(pidFile, !ended), MaxStdout: 1024, MaxStderr: 1024})
 	}()
 
-	if err := stream.Send(&agentv1.ShellOutput{Msg: &agentv1.ShellOutput_Started{Started: true}}); err != nil {
+	if err := stream.Send(&agentv1.OpenShellResponse{Msg: &agentv1.OpenShellResponse_Started{Started: true}}); err != nil {
 		return err
 	}
 
@@ -200,9 +200,9 @@ func (s *Service) OpenShell(stream grpc.BidiStreamingServer[agentv1.ShellInput, 
 				if err != nil {
 					code = -1
 				}
-				return stream.Send(&agentv1.ShellOutput{Msg: &agentv1.ShellOutput_Exit{Exit: &agentv1.ShellExit{Code: int32(code)}}}) //nolint:gosec,forbidigo // a protobuf field, not os.Exit; exit codes are small
+				return stream.Send(&agentv1.OpenShellResponse{Msg: &agentv1.OpenShellResponse_Exit{Exit: &agentv1.ShellExit{Code: int32(code)}}}) //nolint:gosec,forbidigo // a protobuf field, not os.Exit; exit codes are small
 			}
-			if err := stream.Send(&agentv1.ShellOutput{Msg: &agentv1.ShellOutput_Data{Data: b}}); err != nil {
+			if err := stream.Send(&agentv1.OpenShellResponse{Msg: &agentv1.OpenShellResponse_Data{Data: b}}); err != nil {
 				return err
 			}
 		case err := <-in:
@@ -217,21 +217,21 @@ func (s *Service) OpenShell(stream grpc.BidiStreamingServer[agentv1.ShellInput, 
 }
 
 // shellInput forwards keystrokes and size changes until the stream ends.
-func shellInput(ctx context.Context, stream grpc.BidiStreamingServer[agentv1.ShellInput, agentv1.ShellOutput], tty ttyConn) error {
+func shellInput(ctx context.Context, stream grpc.BidiStreamingServer[agentv1.OpenShellRequest, agentv1.OpenShellResponse], tty ttyConn) error {
 	for {
 		m, err := stream.Recv()
 		if err != nil {
 			return err
 		}
 		switch msg := m.GetMsg().(type) {
-		case *agentv1.ShellInput_Data:
+		case *agentv1.OpenShellRequest_Data:
 			if len(msg.Data) > shellMaxInput {
 				return errShellRequest
 			}
 			if _, err := tty.Write(msg.Data); err != nil {
 				return io.EOF // the shell is gone; its output side reports the exit
 			}
-		case *agentv1.ShellInput_Resize:
+		case *agentv1.OpenShellRequest_Resize:
 			cols, rows, ok := termSize(msg.Resize.GetCols(), msg.Resize.GetRows())
 			if !ok {
 				return errShellRequest

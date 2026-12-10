@@ -26,11 +26,11 @@ func (c *Client) OpenShell(ctx context.Context, a Account, cols, rows uint32) (*
 		cancel()
 		return nil, err
 	}
-	err = st.Send(&agentv1.ShellInput{Meta: Meta(ctx), Msg: &agentv1.ShellInput_Open{Open: &agentv1.ShellOpen{
+	err = st.Send(&agentv1.OpenShellRequest{Meta: Meta(ctx), Msg: &agentv1.OpenShellRequest_Open{Open: &agentv1.ShellOpen{
 		Account: a.ref(), Cols: cols, Rows: rows,
 	}}})
 	if err == nil {
-		var first *agentv1.ShellOutput
+		var first *agentv1.OpenShellResponse
 		if first, err = st.Recv(); err == nil && !first.GetStarted() {
 			err = errors.New("agent: shell did not start")
 		}
@@ -42,7 +42,7 @@ func (c *Client) OpenShell(ctx context.Context, a Account, cols, rows uint32) (*
 	return &Shell{st: st, cancel: cancel}, nil
 }
 
-func (s *Shell) send(m *agentv1.ShellInput) error {
+func (s *Shell) send(m *agentv1.OpenShellRequest) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -53,16 +53,16 @@ func (s *Shell) send(m *agentv1.ShellInput) error {
 
 // Write sends keystrokes.
 func (s *Shell) Write(p []byte) error {
-	return s.send(&agentv1.ShellInput{Msg: &agentv1.ShellInput_Data{Data: p}})
+	return s.send(&agentv1.OpenShellRequest{Msg: &agentv1.OpenShellRequest_Data{Data: p}})
 }
 
 // Resize changes the terminal's size.
 func (s *Shell) Resize(cols, rows uint32) error {
-	return s.send(&agentv1.ShellInput{Msg: &agentv1.ShellInput_Resize{Resize: &agentv1.ShellResize{Cols: cols, Rows: rows}}})
+	return s.send(&agentv1.OpenShellRequest{Msg: &agentv1.OpenShellRequest_Resize{Resize: &agentv1.ShellResize{Cols: cols, Rows: rows}}})
 }
 
 // Recv returns the next output: data, or the exit at the end.
-func (s *Shell) Recv() (*agentv1.ShellOutput, error) { return s.st.Recv() }
+func (s *Shell) Recv() (*agentv1.OpenShellResponse, error) { return s.st.Recv() }
 
 // Close ends the shell: the agent hangs it up and kills what is left.
 func (s *Shell) Close() {

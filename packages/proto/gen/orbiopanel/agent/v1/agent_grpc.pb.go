@@ -189,7 +189,7 @@ type AgentServiceClient interface {
 	// messages carry keystrokes or a new size. The agent sends output, then
 	// one `exit` when the shell ends. When the stream ends from either side,
 	// the shell and the jobs it started are hung up, then killed.
-	OpenShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ShellInput, ShellOutput], error)
+	OpenShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[OpenShellRequest, OpenShellResponse], error)
 	// Cron (PLAN P1-D11). Jobs run inside the account's container, as its
 	// uid, by supercronic. WriteCrontab replaces the account's whole job list
 	// (only enabled jobs are sent) in the read-only config the container
@@ -613,18 +613,18 @@ func (c *agentServiceClient) WpLsCache(ctx context.Context, in *WpLsCacheRequest
 	return out, nil
 }
 
-func (c *agentServiceClient) OpenShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ShellInput, ShellOutput], error) {
+func (c *agentServiceClient) OpenShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[OpenShellRequest, OpenShellResponse], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[1], AgentService_OpenShell_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
-	x := &grpc.GenericClientStream[ShellInput, ShellOutput]{ClientStream: stream}
+	x := &grpc.GenericClientStream[OpenShellRequest, OpenShellResponse]{ClientStream: stream}
 	return x, nil
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type AgentService_OpenShellClient = grpc.BidiStreamingClient[ShellInput, ShellOutput]
+type AgentService_OpenShellClient = grpc.BidiStreamingClient[OpenShellRequest, OpenShellResponse]
 
 func (c *agentServiceClient) WriteCrontab(ctx context.Context, in *WriteCrontabRequest, opts ...grpc.CallOption) (*WriteCrontabResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
@@ -805,7 +805,7 @@ type AgentServiceServer interface {
 	// messages carry keystrokes or a new size. The agent sends output, then
 	// one `exit` when the shell ends. When the stream ends from either side,
 	// the shell and the jobs it started are hung up, then killed.
-	OpenShell(grpc.BidiStreamingServer[ShellInput, ShellOutput]) error
+	OpenShell(grpc.BidiStreamingServer[OpenShellRequest, OpenShellResponse]) error
 	// Cron (PLAN P1-D11). Jobs run inside the account's container, as its
 	// uid, by supercronic. WriteCrontab replaces the account's whole job list
 	// (only enabled jobs are sent) in the read-only config the container
@@ -954,7 +954,7 @@ func (UnimplementedAgentServiceServer) WpUpdate(context.Context, *WpUpdateReques
 func (UnimplementedAgentServiceServer) WpLsCache(context.Context, *WpLsCacheRequest) (*WpLsCacheResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WpLsCache not implemented")
 }
-func (UnimplementedAgentServiceServer) OpenShell(grpc.BidiStreamingServer[ShellInput, ShellOutput]) error {
+func (UnimplementedAgentServiceServer) OpenShell(grpc.BidiStreamingServer[OpenShellRequest, OpenShellResponse]) error {
 	return status.Error(codes.Unimplemented, "method OpenShell not implemented")
 }
 func (UnimplementedAgentServiceServer) WriteCrontab(context.Context, *WriteCrontabRequest) (*WriteCrontabResponse, error) {
@@ -1674,11 +1674,11 @@ func _AgentService_WpLsCache_Handler(srv interface{}, ctx context.Context, dec f
 }
 
 func _AgentService_OpenShell_Handler(srv interface{}, stream grpc.ServerStream) error {
-	return srv.(AgentServiceServer).OpenShell(&grpc.GenericServerStream[ShellInput, ShellOutput]{ServerStream: stream})
+	return srv.(AgentServiceServer).OpenShell(&grpc.GenericServerStream[OpenShellRequest, OpenShellResponse]{ServerStream: stream})
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type AgentService_OpenShellServer = grpc.BidiStreamingServer[ShellInput, ShellOutput]
+type AgentService_OpenShellServer = grpc.BidiStreamingServer[OpenShellRequest, OpenShellResponse]
 
 func _AgentService_WriteCrontab_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(WriteCrontabRequest)

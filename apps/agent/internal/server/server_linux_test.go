@@ -159,7 +159,7 @@ func TestShellStreamValidatesFirstMeta(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		err = st.Send(&agentv1.ShellInput{Meta: m, Msg: &agentv1.ShellInput_Open{Open: &agentv1.ShellOpen{
+		err = st.Send(&agentv1.OpenShellRequest{Meta: m, Msg: &agentv1.OpenShellRequest_Open{Open: &agentv1.ShellOpen{
 			Account: &agentv1.AccountRef{Name: "site", Uid: 20010}, Cols: 80, Rows: 24,
 		}}})
 		if err != nil {

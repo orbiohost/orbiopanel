@@ -5737,34 +5737,34 @@ func (x *ShellResize) GetRows() uint32 {
 	return 0
 }
 
-type ShellInput struct {
+type OpenShellRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Required on the first message only.
 	Meta *RequestMeta `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
 	// Types that are valid to be assigned to Msg:
 	//
-	//	*ShellInput_Open
-	//	*ShellInput_Data
-	//	*ShellInput_Resize
-	Msg           isShellInput_Msg `protobuf_oneof:"msg"`
+	//	*OpenShellRequest_Open
+	//	*OpenShellRequest_Data
+	//	*OpenShellRequest_Resize
+	Msg           isOpenShellRequest_Msg `protobuf_oneof:"msg"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ShellInput) Reset() {
-	*x = ShellInput{}
+func (x *OpenShellRequest) Reset() {
+	*x = OpenShellRequest{}
 	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ShellInput) String() string {
+func (x *OpenShellRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ShellInput) ProtoMessage() {}
+func (*OpenShellRequest) ProtoMessage() {}
 
-func (x *ShellInput) ProtoReflect() protoreflect.Message {
+func (x *OpenShellRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -5776,74 +5776,74 @@ func (x *ShellInput) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ShellInput.ProtoReflect.Descriptor instead.
-func (*ShellInput) Descriptor() ([]byte, []int) {
+// Deprecated: Use OpenShellRequest.ProtoReflect.Descriptor instead.
+func (*OpenShellRequest) Descriptor() ([]byte, []int) {
 	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{90}
 }
 
-func (x *ShellInput) GetMeta() *RequestMeta {
+func (x *OpenShellRequest) GetMeta() *RequestMeta {
 	if x != nil {
 		return x.Meta
 	}
 	return nil
 }
 
-func (x *ShellInput) GetMsg() isShellInput_Msg {
+func (x *OpenShellRequest) GetMsg() isOpenShellRequest_Msg {
 	if x != nil {
 		return x.Msg
 	}
 	return nil
 }
 
-func (x *ShellInput) GetOpen() *ShellOpen {
+func (x *OpenShellRequest) GetOpen() *ShellOpen {
 	if x != nil {
-		if x, ok := x.Msg.(*ShellInput_Open); ok {
+		if x, ok := x.Msg.(*OpenShellRequest_Open); ok {
 			return x.Open
 		}
 	}
 	return nil
 }
 
-func (x *ShellInput) GetData() []byte {
+func (x *OpenShellRequest) GetData() []byte {
 	if x != nil {
-		if x, ok := x.Msg.(*ShellInput_Data); ok {
+		if x, ok := x.Msg.(*OpenShellRequest_Data); ok {
 			return x.Data
 		}
 	}
 	return nil
 }
 
-func (x *ShellInput) GetResize() *ShellResize {
+func (x *OpenShellRequest) GetResize() *ShellResize {
 	if x != nil {
-		if x, ok := x.Msg.(*ShellInput_Resize); ok {
+		if x, ok := x.Msg.(*OpenShellRequest_Resize); ok {
 			return x.Resize
 		}
 	}
 	return nil
 }
 
-type isShellInput_Msg interface {
-	isShellInput_Msg()
+type isOpenShellRequest_Msg interface {
+	isOpenShellRequest_Msg()
 }
 
-type ShellInput_Open struct {
+type OpenShellRequest_Open struct {
 	Open *ShellOpen `protobuf:"bytes,2,opt,name=open,proto3,oneof"`
 }
 
-type ShellInput_Data struct {
+type OpenShellRequest_Data struct {
 	// Keystrokes, at most 64 KiB per message.
 	Data []byte `protobuf:"bytes,3,opt,name=data,proto3,oneof"`
 }
 
-type ShellInput_Resize struct {
+type OpenShellRequest_Resize struct {
 	Resize *ShellResize `protobuf:"bytes,4,opt,name=resize,proto3,oneof"`
 }
 
-func (*ShellInput_Open) isShellInput_Msg() {}
+func (*OpenShellRequest_Open) isOpenShellRequest_Msg() {}
 
-func (*ShellInput_Data) isShellInput_Msg() {}
+func (*OpenShellRequest_Data) isOpenShellRequest_Msg() {}
 
-func (*ShellInput_Resize) isShellInput_Msg() {}
+func (*OpenShellRequest_Resize) isOpenShellRequest_Msg() {}
 
 type ShellExit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -5890,32 +5890,32 @@ func (x *ShellExit) GetCode() int32 {
 	return 0
 }
 
-type ShellOutput struct {
+type OpenShellResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Msg:
 	//
-	//	*ShellOutput_Started
-	//	*ShellOutput_Data
-	//	*ShellOutput_Exit
-	Msg           isShellOutput_Msg `protobuf_oneof:"msg"`
+	//	*OpenShellResponse_Started
+	//	*OpenShellResponse_Data
+	//	*OpenShellResponse_Exit
+	Msg           isOpenShellResponse_Msg `protobuf_oneof:"msg"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ShellOutput) Reset() {
-	*x = ShellOutput{}
+func (x *OpenShellResponse) Reset() {
+	*x = OpenShellResponse{}
 	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ShellOutput) String() string {
+func (x *OpenShellResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ShellOutput) ProtoMessage() {}
+func (*OpenShellResponse) ProtoMessage() {}
 
-func (x *ShellOutput) ProtoReflect() protoreflect.Message {
+func (x *OpenShellResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -5927,67 +5927,67 @@ func (x *ShellOutput) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ShellOutput.ProtoReflect.Descriptor instead.
-func (*ShellOutput) Descriptor() ([]byte, []int) {
+// Deprecated: Use OpenShellResponse.ProtoReflect.Descriptor instead.
+func (*OpenShellResponse) Descriptor() ([]byte, []int) {
 	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{92}
 }
 
-func (x *ShellOutput) GetMsg() isShellOutput_Msg {
+func (x *OpenShellResponse) GetMsg() isOpenShellResponse_Msg {
 	if x != nil {
 		return x.Msg
 	}
 	return nil
 }
 
-func (x *ShellOutput) GetStarted() bool {
+func (x *OpenShellResponse) GetStarted() bool {
 	if x != nil {
-		if x, ok := x.Msg.(*ShellOutput_Started); ok {
+		if x, ok := x.Msg.(*OpenShellResponse_Started); ok {
 			return x.Started
 		}
 	}
 	return false
 }
 
-func (x *ShellOutput) GetData() []byte {
+func (x *OpenShellResponse) GetData() []byte {
 	if x != nil {
-		if x, ok := x.Msg.(*ShellOutput_Data); ok {
+		if x, ok := x.Msg.(*OpenShellResponse_Data); ok {
 			return x.Data
 		}
 	}
 	return nil
 }
 
-func (x *ShellOutput) GetExit() *ShellExit {
+func (x *OpenShellResponse) GetExit() *ShellExit {
 	if x != nil {
-		if x, ok := x.Msg.(*ShellOutput_Exit); ok {
+		if x, ok := x.Msg.(*OpenShellResponse_Exit); ok {
 			return x.Exit
 		}
 	}
 	return nil
 }
 
-type isShellOutput_Msg interface {
-	isShellOutput_Msg()
+type isOpenShellResponse_Msg interface {
+	isOpenShellResponse_Msg()
 }
 
-type ShellOutput_Started struct {
+type OpenShellResponse_Started struct {
 	// Sent once, after the shell has started.
 	Started bool `protobuf:"varint,1,opt,name=started,proto3,oneof"`
 }
 
-type ShellOutput_Data struct {
+type OpenShellResponse_Data struct {
 	Data []byte `protobuf:"bytes,2,opt,name=data,proto3,oneof"`
 }
 
-type ShellOutput_Exit struct {
+type OpenShellResponse_Exit struct {
 	Exit *ShellExit `protobuf:"bytes,3,opt,name=exit,proto3,oneof"`
 }
 
-func (*ShellOutput_Started) isShellOutput_Msg() {}
+func (*OpenShellResponse_Started) isOpenShellResponse_Msg() {}
 
-func (*ShellOutput_Data) isShellOutput_Msg() {}
+func (*OpenShellResponse_Data) isOpenShellResponse_Msg() {}
 
-func (*ShellOutput_Exit) isShellOutput_Msg() {}
+func (*OpenShellResponse_Exit) isOpenShellResponse_Msg() {}
 
 type CronJob struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -7370,17 +7370,16 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x04rows\x18\x03 \x01(\rR\x04rows\"5\n" +
 	"\vShellResize\x12\x12\n" +
 	"\x04cols\x18\x01 \x01(\rR\x04cols\x12\x12\n" +
-	"\x04rows\x18\x02 \x01(\rR\x04rows\"\xd1\x01\n" +
-	"\n" +
-	"ShellInput\x124\n" +
+	"\x04rows\x18\x02 \x01(\rR\x04rows\"\xd7\x01\n" +
+	"\x10OpenShellRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x124\n" +
 	"\x04open\x18\x02 \x01(\v2\x1e.orbiopanel.agent.v1.ShellOpenH\x00R\x04open\x12\x14\n" +
 	"\x04data\x18\x03 \x01(\fH\x00R\x04data\x12:\n" +
 	"\x06resize\x18\x04 \x01(\v2 .orbiopanel.agent.v1.ShellResizeH\x00R\x06resizeB\x05\n" +
 	"\x03msg\"\x1f\n" +
 	"\tShellExit\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\"|\n" +
-	"\vShellOutput\x12\x1a\n" +
+	"\x04code\x18\x01 \x01(\x05R\x04code\"\x82\x01\n" +
+	"\x11OpenShellResponse\x12\x1a\n" +
 	"\astarted\x18\x01 \x01(\bH\x00R\astarted\x12\x14\n" +
 	"\x04data\x18\x02 \x01(\fH\x00R\x04data\x124\n" +
 	"\x04exit\x18\x03 \x01(\v2\x1e.orbiopanel.agent.v1.ShellExitH\x00R\x04exitB\x05\n" +
@@ -7478,7 +7477,7 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x1bWP_CACHE_ACTION_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16WP_CACHE_ACTION_ENABLE\x10\x01\x12\x1b\n" +
 	"\x17WP_CACHE_ACTION_DISABLE\x10\x02\x12\x19\n" +
-	"\x15WP_CACHE_ACTION_PURGE\x10\x032\x90#\n" +
+	"\x15WP_CACHE_ACTION_PURGE\x10\x032\x9c#\n" +
 	"\fAgentService\x12]\n" +
 	"\n" +
 	"SystemInfo\x12&.orbiopanel.agent.v1.SystemInfoRequest\x1a'.orbiopanel.agent.v1.SystemInfoResponse\x12f\n" +
@@ -7521,8 +7520,8 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\tWpInstall\x12%.orbiopanel.agent.v1.WpInstallRequest\x1a&.orbiopanel.agent.v1.WpInstallResponse\x12Q\n" +
 	"\x06WpList\x12\".orbiopanel.agent.v1.WpListRequest\x1a#.orbiopanel.agent.v1.WpListResponse\x12W\n" +
 	"\bWpUpdate\x12$.orbiopanel.agent.v1.WpUpdateRequest\x1a%.orbiopanel.agent.v1.WpUpdateResponse\x12Z\n" +
-	"\tWpLsCache\x12%.orbiopanel.agent.v1.WpLsCacheRequest\x1a&.orbiopanel.agent.v1.WpLsCacheResponse\x12R\n" +
-	"\tOpenShell\x12\x1f.orbiopanel.agent.v1.ShellInput\x1a .orbiopanel.agent.v1.ShellOutput(\x010\x01\x12c\n" +
+	"\tWpLsCache\x12%.orbiopanel.agent.v1.WpLsCacheRequest\x1a&.orbiopanel.agent.v1.WpLsCacheResponse\x12^\n" +
+	"\tOpenShell\x12%.orbiopanel.agent.v1.OpenShellRequest\x1a&.orbiopanel.agent.v1.OpenShellResponse(\x010\x01\x12c\n" +
 	"\fWriteCrontab\x12(.orbiopanel.agent.v1.WriteCrontabRequest\x1a).orbiopanel.agent.v1.WriteCrontabResponse\x12i\n" +
 	"\x0eCronRunResults\x12*.orbiopanel.agent.v1.CronRunResultsRequest\x1a+.orbiopanel.agent.v1.CronRunResultsResponse\x12`\n" +
 	"\vHostMetrics\x12'.orbiopanel.agent.v1.HostMetricsRequest\x1a(.orbiopanel.agent.v1.HostMetricsResponse\x12i\n" +
@@ -7639,9 +7638,9 @@ var file_orbiopanel_agent_v1_agent_proto_goTypes = []any{
 	(*WpLsCacheResponse)(nil),            // 91: orbiopanel.agent.v1.WpLsCacheResponse
 	(*ShellOpen)(nil),                    // 92: orbiopanel.agent.v1.ShellOpen
 	(*ShellResize)(nil),                  // 93: orbiopanel.agent.v1.ShellResize
-	(*ShellInput)(nil),                   // 94: orbiopanel.agent.v1.ShellInput
+	(*OpenShellRequest)(nil),             // 94: orbiopanel.agent.v1.OpenShellRequest
 	(*ShellExit)(nil),                    // 95: orbiopanel.agent.v1.ShellExit
-	(*ShellOutput)(nil),                  // 96: orbiopanel.agent.v1.ShellOutput
+	(*OpenShellResponse)(nil),            // 96: orbiopanel.agent.v1.OpenShellResponse
 	(*CronJob)(nil),                      // 97: orbiopanel.agent.v1.CronJob
 	(*WriteCrontabRequest)(nil),          // 98: orbiopanel.agent.v1.WriteCrontabRequest
 	(*WriteCrontabResponse)(nil),         // 99: orbiopanel.agent.v1.WriteCrontabResponse
@@ -7762,10 +7761,10 @@ var file_orbiopanel_agent_v1_agent_proto_depIdxs = []int32{
 	81,  // 98: orbiopanel.agent.v1.WpLsCacheRequest.site:type_name -> orbiopanel.agent.v1.WpSite
 	3,   // 99: orbiopanel.agent.v1.WpLsCacheRequest.action:type_name -> orbiopanel.agent.v1.WpCacheAction
 	48,  // 100: orbiopanel.agent.v1.ShellOpen.account:type_name -> orbiopanel.agent.v1.AccountRef
-	4,   // 101: orbiopanel.agent.v1.ShellInput.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	92,  // 102: orbiopanel.agent.v1.ShellInput.open:type_name -> orbiopanel.agent.v1.ShellOpen
-	93,  // 103: orbiopanel.agent.v1.ShellInput.resize:type_name -> orbiopanel.agent.v1.ShellResize
-	95,  // 104: orbiopanel.agent.v1.ShellOutput.exit:type_name -> orbiopanel.agent.v1.ShellExit
+	4,   // 101: orbiopanel.agent.v1.OpenShellRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	92,  // 102: orbiopanel.agent.v1.OpenShellRequest.open:type_name -> orbiopanel.agent.v1.ShellOpen
+	93,  // 103: orbiopanel.agent.v1.OpenShellRequest.resize:type_name -> orbiopanel.agent.v1.ShellResize
+	95,  // 104: orbiopanel.agent.v1.OpenShellResponse.exit:type_name -> orbiopanel.agent.v1.ShellExit
 	4,   // 105: orbiopanel.agent.v1.WriteCrontabRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
 	48,  // 106: orbiopanel.agent.v1.WriteCrontabRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
 	97,  // 107: orbiopanel.agent.v1.WriteCrontabRequest.jobs:type_name -> orbiopanel.agent.v1.CronJob
@@ -7817,7 +7816,7 @@ var file_orbiopanel_agent_v1_agent_proto_depIdxs = []int32{
 	84,  // 153: orbiopanel.agent.v1.AgentService.WpList:input_type -> orbiopanel.agent.v1.WpListRequest
 	88,  // 154: orbiopanel.agent.v1.AgentService.WpUpdate:input_type -> orbiopanel.agent.v1.WpUpdateRequest
 	90,  // 155: orbiopanel.agent.v1.AgentService.WpLsCache:input_type -> orbiopanel.agent.v1.WpLsCacheRequest
-	94,  // 156: orbiopanel.agent.v1.AgentService.OpenShell:input_type -> orbiopanel.agent.v1.ShellInput
+	94,  // 156: orbiopanel.agent.v1.AgentService.OpenShell:input_type -> orbiopanel.agent.v1.OpenShellRequest
 	98,  // 157: orbiopanel.agent.v1.AgentService.WriteCrontab:input_type -> orbiopanel.agent.v1.WriteCrontabRequest
 	100, // 158: orbiopanel.agent.v1.AgentService.CronRunResults:input_type -> orbiopanel.agent.v1.CronRunResultsRequest
 	103, // 159: orbiopanel.agent.v1.AgentService.HostMetrics:input_type -> orbiopanel.agent.v1.HostMetricsRequest
@@ -7862,7 +7861,7 @@ var file_orbiopanel_agent_v1_agent_proto_depIdxs = []int32{
 	87,  // 198: orbiopanel.agent.v1.AgentService.WpList:output_type -> orbiopanel.agent.v1.WpListResponse
 	89,  // 199: orbiopanel.agent.v1.AgentService.WpUpdate:output_type -> orbiopanel.agent.v1.WpUpdateResponse
 	91,  // 200: orbiopanel.agent.v1.AgentService.WpLsCache:output_type -> orbiopanel.agent.v1.WpLsCacheResponse
-	96,  // 201: orbiopanel.agent.v1.AgentService.OpenShell:output_type -> orbiopanel.agent.v1.ShellOutput
+	96,  // 201: orbiopanel.agent.v1.AgentService.OpenShell:output_type -> orbiopanel.agent.v1.OpenShellResponse
 	99,  // 202: orbiopanel.agent.v1.AgentService.WriteCrontab:output_type -> orbiopanel.agent.v1.WriteCrontabResponse
 	102, // 203: orbiopanel.agent.v1.AgentService.CronRunResults:output_type -> orbiopanel.agent.v1.CronRunResultsResponse
 	104, // 204: orbiopanel.agent.v1.AgentService.HostMetrics:output_type -> orbiopanel.agent.v1.HostMetricsResponse
@@ -7882,14 +7881,14 @@ func file_orbiopanel_agent_v1_agent_proto_init() {
 		return
 	}
 	file_orbiopanel_agent_v1_agent_proto_msgTypes[90].OneofWrappers = []any{
-		(*ShellInput_Open)(nil),
-		(*ShellInput_Data)(nil),
-		(*ShellInput_Resize)(nil),
+		(*OpenShellRequest_Open)(nil),
+		(*OpenShellRequest_Data)(nil),
+		(*OpenShellRequest_Resize)(nil),
 	}
 	file_orbiopanel_agent_v1_agent_proto_msgTypes[92].OneofWrappers = []any{
-		(*ShellOutput_Started)(nil),
-		(*ShellOutput_Data)(nil),
-		(*ShellOutput_Exit)(nil),
+		(*OpenShellResponse_Started)(nil),
+		(*OpenShellResponse_Data)(nil),
+		(*OpenShellResponse_Exit)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

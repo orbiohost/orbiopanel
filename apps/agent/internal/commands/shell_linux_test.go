@@ -47,14 +47,14 @@ func TestLinuxShell(t *testing.T) {
 
 	open := func() (*fakeShellStream, chan error, context.CancelFunc) {
 		sctx, cancel := context.WithCancel(ctx)
-		st := &fakeShellStream{ctx: sctx, in: make(chan *agentv1.ShellInput, 8), out: make(chan *agentv1.ShellOutput, 256)}
+		st := &fakeShellStream{ctx: sctx, in: make(chan *agentv1.OpenShellRequest, 8), out: make(chan *agentv1.OpenShellResponse, 256)}
 		st.in <- openMsg(account, 100, 30)
 		done := make(chan error, 1)
 		go func() { done <- s.OpenShell(st) }()
 		return st, done, cancel
 	}
 	send := func(st *fakeShellStream, line string) {
-		st.in <- &agentv1.ShellInput{Msg: &agentv1.ShellInput_Data{Data: []byte(line)}}
+		st.in <- &agentv1.OpenShellRequest{Msg: &agentv1.OpenShellRequest_Data{Data: []byte(line)}}
 	}
 	// readUntil collects output until it contains want (or the shell exits).
 	readUntil := func(st *fakeShellStream, want string) (string, *agentv1.ShellExit) {

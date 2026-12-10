@@ -18,13 +18,13 @@ import (
 type fakeShellStream struct {
 	grpc.ServerStream
 	ctx context.Context
-	in  chan *agentv1.ShellInput
-	out chan *agentv1.ShellOutput
+	in  chan *agentv1.OpenShellRequest
+	out chan *agentv1.OpenShellResponse
 }
 
 func (f *fakeShellStream) Context() context.Context { return f.ctx }
 
-func (f *fakeShellStream) Recv() (*agentv1.ShellInput, error) {
+func (f *fakeShellStream) Recv() (*agentv1.OpenShellRequest, error) {
 	select {
 	case m, ok := <-f.in:
 		if !ok {
@@ -36,7 +36,7 @@ func (f *fakeShellStream) Recv() (*agentv1.ShellInput, error) {
 	}
 }
 
-func (f *fakeShellStream) Send(m *agentv1.ShellOutput) error {
+func (f *fakeShellStream) Send(m *agentv1.OpenShellResponse) error {
 	f.out <- m
 	return nil
 }
@@ -84,22 +84,22 @@ func newShellFixture(t *testing.T) *shellFixture {
 	return f
 }
 
-func (f *shellFixture) run(t *testing.T, first *agentv1.ShellInput) (*fakeShellStream, chan error) {
+func (f *shellFixture) run(t *testing.T, first *agentv1.OpenShellRequest) (*fakeShellStream, chan error) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	st := &fakeShellStream{ctx: ctx, in: make(chan *agentv1.ShellInput, 8), out: make(chan *agentv1.ShellOutput, 64)}
+	st := &fakeShellStream{ctx: ctx, in: make(chan *agentv1.OpenShellRequest, 8), out: make(chan *agentv1.OpenShellResponse, 64)}
 	st.in <- first
 	done := make(chan error, 1)
 	go func() { done <- f.s.OpenShell(st) }()
 	return st, done
 }
 
-func openMsg(account *agentv1.AccountRef, cols, rows uint32) *agentv1.ShellInput {
-	return &agentv1.ShellInput{Meta: meta(), Msg: &agentv1.ShellInput_Open{Open: &agentv1.ShellOpen{Account: account, Cols: cols, Rows: rows}}}
+func openMsg(account *agentv1.AccountRef, cols, rows uint32) *agentv1.OpenShellRequest {
+	return &agentv1.OpenShellRequest{Meta: meta(), Msg: &agentv1.OpenShellRequest_Open{Open: &agentv1.ShellOpen{Account: account, Cols: cols, Rows: rows}}}
 }
 
-func next(t *testing.T, st *fakeShellStream) *agentv1.ShellOutput {
+func next(t *testing.T, st *fakeShellStream) *agentv1.OpenShellResponse {
 	t.Helper()
 	select {
 	case m := <-st.out:
@@ -140,11 +140,11 @@ func TestOpenShellRunsAsAccountInItsContainer(t *testing.T) {
 		}
 	}
 
-	st.in <- &agentv1.ShellInput{Msg: &agentv1.ShellInput_Data{Data: []byte("id -u\n")}}
+	st.in <- &agentv1.OpenShellRequest{Msg: &agentv1.OpenShellRequest_Data{Data: []byte("id -u\n")}}
 	if got := <-f.tty.input; string(got) != "id -u\n" {
 		t.Fatalf("input = %q", got)
 	}
-	st.in <- &agentv1.ShellInput{Msg: &agentv1.ShellInput_Resize{Resize: &agentv1.ShellResize{Cols: 100, Rows: 30}}}
+	st.in <- &agentv1.OpenShellRequest{Msg: &agentv1.OpenShellRequest_Resize{Resize: &agentv1.ShellResize{Cols: 100, Rows: 30}}}
 	if got := <-f.tty.sizes; got != [2]uint{100, 30} {
 		t.Fatalf("resize = %v", got)
 	}
@@ -194,11 +194,11 @@ func TestOpenShellHangsUpWhenTheClientLeaves(t *testing.T) {
 
 func TestOpenShellRefuses(t *testing.T) {
 	cases := map[string]struct {
-		first *agentv1.ShellInput
+		first *agentv1.OpenShellRequest
 		edit  func(*shellFixture)
 		code  string
 	}{
-		"first message not open": {first: &agentv1.ShellInput{Meta: meta(), Msg: &agentv1.ShellInput_Data{Data: []byte("x")}}, code: "invalid_shell_request"},
+		"first message not open": {first: &agentv1.OpenShellRequest{Meta: meta(), Msg: &agentv1.OpenShellRequest_Data{Data: []byte("x")}}, code: "invalid_shell_request"},
 		"too wide":               {first: openMsg(ref("shop", 20010), 5000, 24), code: "invalid_shell_request"},
 		"uid mismatch":           {first: openMsg(ref("shop", 20011), 80, 24), code: "account_conflict"},
 		"bad account":            {first: openMsg(ref("../x", 20010), 80, 24), code: "invalid_account"},
@@ -236,7 +236,7 @@ func TestOpenShellRefusesOversizedInput(t *testing.T) {
 	f := newShellFixture(t)
 	st, done := f.run(t, openMsg(ref("shop", 20010), 80, 24))
 	next(t, st)
-	st.in <- &agentv1.ShellInput{Msg: &agentv1.ShellInput_Data{Data: make([]byte, shellMaxInput+1)}}
+	st.in <- &agentv1.OpenShellRequest{Msg: &agentv1.OpenShellRequest_Data{Data: make([]byte, shellMaxInput+1)}}
 	if err := wait(t, done); !isStatus(err, "invalid_shell_request") {
 		t.Fatalf("got %v", err)
 	}

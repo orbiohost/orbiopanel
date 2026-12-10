@@ -172,7 +172,7 @@ service AgentService {
   // messages carry keystrokes or a new size. The agent sends output, then
   // one `exit` when the shell ends. When the stream ends from either side,
   // the shell and the jobs it started are hung up, then killed.
-  rpc OpenShell(stream ShellInput) returns (stream ShellOutput);
+  rpc OpenShell(stream OpenShellRequest) returns (stream OpenShellResponse);
 
   // Cron (PLAN P1-D11). Jobs run inside the account's container, as its
   // uid, by supercronic. WriteCrontab replaces the account's whole job list
@@ -870,7 +870,7 @@ message ShellResize {
   uint32 rows = 2;
 }
 
-message ShellInput {
+message OpenShellRequest {
   // Required on the first message only.
   RequestMeta meta = 1;
   oneof msg {
@@ -886,7 +886,7 @@ message ShellExit {
   int32 code = 1;
 }
 
-message ShellOutput {
+message OpenShellResponse {
   oneof msg {
     // Sent once, after the shell has started.
     bool started = 1;
