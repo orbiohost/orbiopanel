@@ -54,7 +54,7 @@ You asked me to check with you before choosing anything the brief doesn't list. 
 | Infra | PostgreSQL / Redis / Mailpit (dev)                                     | 17.12 / 8.12.1 / 1.34.1                        |
 | Tools | golangci-lint / govulncheck / buf / protoc-gen-go / protoc-gen-go-grpc | 2.15.0 / 1.10.0 / 1.76.0 / 1.36.12 / 1.6.2     |
 | Tools | Semgrep / Trivy / Caddy (config validated with)                        | 1.188.0 / 0.77.0 / 2.11.9                      |
-| CI    | Node.js / GitHub Actions                                               | 24.23.0 / all pinned by commit SHA in `ci.yml` |
+| CI    | Node.js / GitHub Actions                                               | 24.24.0 / all pinned by commit SHA in `ci.yml` |
 
 TypeScript 7 is new (the native compiler). If any tool in the chain (Next, ESLint plugins) doesn't support it yet, I'll pin 6.x and tell you rather than work around it quietly.
 
@@ -699,7 +699,7 @@ Phase 1 hosts PHP sites, which OpenLiteSpeed runs per request. An app is differe
 
 ### 15.1 Decisions I need from you
 
-Same as §1: reply "approve all", or change any by number.
+**Approved 2026-12-10:** all as recommended (P2-D10: MariaDB only; P2-D12: 2a then 2b).
 
 | #      | Decision                              | Recommendation                                                                                                                                                                                                                                                                                                                                                                                                                   | Alternatives                                                                | Why                                                                                                                                                                                                          |
 | ------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -784,7 +784,7 @@ An **Apps** section (in the sidebar since Phase 0, now live): list with status a
 
 **Phase 2a**
 
-1. Node.js runtime image (+ CI build and scan); `apps`, `app_releases`, `app_env`; Apps list and create (no deploy yet).
+1. Node.js runtime image (+ CI build and scan); `apps`, `app_releases`, `app_env`; Apps list and create (no deploy yet). **Done 2026-12-10** (see §15.10, P2-C1 to P2-C5).
 2. `BuildRelease` and `StartAppRelease`: Git clone (public HTTPS), build, start, health check, Caddy route; deploy job with live log.
 3. Releases, zero-downtime switch, rollback, pruning; environment variables.
 4. Live logs; app stats on the existing charts.
@@ -801,3 +801,13 @@ An **Apps** section (in the sidebar since Phase 0, now live): list with status a
 
 - Build the runtime images locally (`make images`), as for the site image.
 - Nothing else new: builds and apps use the Docker Engine, MariaDB and Caddy already set up for Phase 1.
+
+### 15.10 Phase 2 as built: changes from this plan
+
+| #     | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2-C1 | **The Node.js image offers 22, 24 and 26** (each with security support on 2026-12-10), downloaded from nodejs.org and checked against the release's SHA-256 sums, with Corepack 0.37.0 (checksum-pinned) for pnpm and Yarn. It has Git and a compiler toolchain for native modules, so it is about 1.5 GB; builds and apps share it. The agent's `--node-image` flag turns apps on (empty: off, and the API answers `apps_unavailable`); `--node-versions` must match the image's `org.orbiopanel.node-versions` label. |
+| P2-C2 | **Changing an app is `PUT /apps/{id}`** (every setting sent together), not `PATCH`; the name and runtime cannot change. Settings take effect on the next deploy.                                                                                                                                                                                                                                                                                                                                                        |
+| P2-C3 | **Presets in 2a:** `node-npm`, `node-pnpm`, `node-yarn` and `custom`, chosen by hand (no lockfile detection yet).                                                                                                                                                                                                                                                                                                                                                                                                       |
+| P2-C4 | **Git URLs in 2a are `https://` only,** with a DNS name or a public IP, a plain path, no user name or password, and no `#`, `?`, `@`, backslashes, quotes, backticks, braces, `<`, `>`, pipes, `^`, spaces, control or non-ASCII characters anywhere (the fuzzer found that Go's URL parser reports an empty `#` as no fragment). Branch names follow `git check-ref-format` and cannot start with `-`.                                                                                                                 |
+| P2-C5 | **App changes are audited** (`app.create`, `app.update`, `app.delete`) with the runtime, version, Git URL and branch, and a SHA-256 prefix of the three commands, not the commands. At most 10 apps per account (`limits.apps`), `app_user` 60 changes a minute.                                                                                                                                                                                                                                                        |
