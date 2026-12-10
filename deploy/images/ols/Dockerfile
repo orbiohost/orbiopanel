@@ -70,7 +70,9 @@ RUN chmod 0644 /usr/local/lib/orbio/wp-cli.phar
 COPY admin_config.conf /usr/local/lsws/conf.dist/admin_config.conf
 COPY php-orbio.ini /etc/orbio/php.d/zz-orbio.ini
 COPY orbio-ols.sh /usr/local/bin/orbio-ols
-RUN chmod 0755 /usr/local/bin/orbio-ols && chmod 0644 /etc/orbio/php.d/zz-orbio.ini
+COPY shellrc /usr/local/lib/orbio/shellrc
+RUN chmod 0755 /usr/local/bin/orbio-ols \
+ && chmod 0644 /etc/orbio/php.d/zz-orbio.ini /usr/local/lib/orbio/shellrc
 
 LABEL org.opencontainers.image.title="orbiopanel-ols" \
       org.opencontainers.image.description="Orbiopanel per-account OpenLiteSpeed + PHP runtime" \

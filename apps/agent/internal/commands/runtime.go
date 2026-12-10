@@ -84,6 +84,9 @@ type dockerOps interface {
 	// exec runs a command in a running container and waits for it. Output
 	// past the spec's caps is dropped (Truncated is set).
 	exec(ctx context.Context, name string, spec execSpec) (execResult, error)
+	// tty starts an interactive command with a terminal in a running
+	// container. The caller must Close it.
+	tty(ctx context.Context, name string, spec ttySpec) (ttyConn, error)
 }
 
 // execSpec is one command run inside an account container.

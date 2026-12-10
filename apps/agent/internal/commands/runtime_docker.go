@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/moby/moby/api/pkg/stdcopy"
@@ -271,6 +273,65 @@ func (d *Docker) exec(ctx context.Context, name string, s execSpec) (execResult,
 		ExitCode: ins.ExitCode, Stdout: out.buf.Bytes(), Stderr: errw.buf.Bytes(),
 		Truncated: out.truncated || errw.truncated,
 	}, nil
+}
+
+func (d *Docker) tty(ctx context.Context, name string, s ttySpec) (ttyConn, error) {
+	if s.User == "" || len(s.Cmd) == 0 {
+		return nil, errors.New("tty: user and command are required")
+	}
+	size := client.ConsoleSize{Height: s.Rows, Width: s.Cols}
+	created, err := d.c.ExecCreate(ctx, name, client.ExecCreateOptions{
+		User: s.User, Cmd: s.Cmd, Env: s.Env, WorkingDir: s.WorkDir, TTY: true, ConsoleSize: size,
+		AttachStdin: true, AttachStdout: true, AttachStderr: true,
+	})
+	if err != nil {
+		return nil, err
+	}
+	att, err := d.c.ExecAttach(ctx, created.ID, client.ExecAttachOptions{TTY: true, ConsoleSize: size})
+	if err != nil {
+		return nil, err
+	}
+	return &dockerTTY{d: d, id: created.ID, att: att}, nil
+}
+
+// dockerTTY is an exec with a terminal: one raw stream each way (no
+// stdout/stderr framing).
+type dockerTTY struct {
+	d    *Docker
+	id   string
+	att  client.ExecAttachResult
+	once sync.Once
+}
+
+func (t *dockerTTY) Read(p []byte) (int, error)  { return t.att.Reader.Read(p) }
+func (t *dockerTTY) Write(p []byte) (int, error) { return t.att.Conn.Write(p) }
+func (t *dockerTTY) Close() error {
+	t.once.Do(t.att.Close)
+	return nil
+}
+
+func (t *dockerTTY) Resize(ctx context.Context, cols, rows uint) error {
+	_, err := t.d.c.ExecResize(ctx, t.id, client.ExecResizeOptions{Height: rows, Width: cols})
+	return err
+}
+
+func (t *dockerTTY) ExitCode(ctx context.Context) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	for {
+		ins, err := t.d.c.ExecInspect(ctx, t.id, client.ExecInspectOptions{})
+		if err != nil {
+			return 0, err
+		}
+		if !ins.Running {
+			return ins.ExitCode, nil
+		}
+		select {
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
 }
 
 var _ dockerOps = (*Docker)(nil)

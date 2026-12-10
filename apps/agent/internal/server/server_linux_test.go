@@ -150,3 +150,29 @@ func TestStreamValidatesMeta(t *testing.T) {
 		t.Fatalf("valid meta: %v", err)
 	}
 }
+
+func TestShellStreamValidatesFirstMeta(t *testing.T) {
+	sock := startAgent(t, uint32(os.Getuid())) //nolint:gosec
+	c := agentv1.NewAgentServiceClient(dial(t, sock))
+	open := func(m *agentv1.RequestMeta) error {
+		st, err := c.OpenShell(context.Background())
+		if err != nil {
+			return err
+		}
+		err = st.Send(&agentv1.ShellInput{Meta: m, Msg: &agentv1.ShellInput_Open{Open: &agentv1.ShellOpen{
+			Account: &agentv1.AccountRef{Name: "site", Uid: 20010}, Cols: 80, Rows: 24,
+		}}})
+		if err != nil {
+			return err
+		}
+		_, err = st.Recv()
+		return err
+	}
+	if err := open(nil); status.Code(err) != codes.InvalidArgument || !strings.HasPrefix(status.Convert(err).Message(), "meta") {
+		t.Errorf("no meta: got %v, want a meta error", err)
+	}
+	// A valid first message reaches the command (which then refuses for its own reasons).
+	if err := open(validMeta()); err == nil || strings.HasPrefix(status.Convert(err).Message(), "meta") {
+		t.Fatalf("valid meta: %v", err)
+	}
+}

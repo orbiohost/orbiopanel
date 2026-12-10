@@ -165,6 +165,14 @@ service AgentService {
   rpc WpUpdate(WpUpdateRequest) returns (WpUpdateResponse);
   // Turns LiteSpeed Cache on or off, or purges the site's cache.
   rpc WpLsCache(WpLsCacheRequest) returns (WpLsCacheResponse);
+
+  // Web terminal (PLAN P1-D10). An interactive shell with a terminal,
+  // inside the account's running container, as the account's uid; never on
+  // the host. The first message must be `open` and carry the meta; later
+  // messages carry keystrokes or a new size. The agent sends output, then
+  // one `exit` when the shell ends. When the stream ends from either side,
+  // the shell and the jobs it started are hung up, then killed.
+  rpc OpenShell(stream ShellInput) returns (stream ShellOutput);
 }
 
 enum FileKind {
@@ -823,4 +831,40 @@ message WpLsCacheResponse {
   bool ok = 1;
   string error = 2;
   bool lscache_enabled = 3;
+}
+
+message ShellOpen {
+  AccountRef account = 1;
+  uint32 cols = 2;
+  uint32 rows = 3;
+}
+
+message ShellResize {
+  uint32 cols = 1;
+  uint32 rows = 2;
+}
+
+message ShellInput {
+  // Required on the first message only.
+  RequestMeta meta = 1;
+  oneof msg {
+    ShellOpen open = 2;
+    // Keystrokes, at most 64 KiB per message.
+    bytes data = 3;
+    ShellResize resize = 4;
+  }
+}
+
+message ShellExit {
+  // The shell's exit code; -1 if it was ended by the agent.
+  int32 code = 1;
+}
+
+message ShellOutput {
+  oneof msg {
+    // Sent once, after the shell has started.
+    bool started = 1;
+    bytes data = 2;
+    ShellExit exit = 3;
+  }
 }

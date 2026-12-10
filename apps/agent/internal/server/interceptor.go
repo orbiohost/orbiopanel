@@ -73,10 +73,11 @@ func UnaryInterceptor(log *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
-// streamMethods are the only streaming RPCs served; any other stream is
-// refused before its handler runs.
-var streamMethods = map[string]bool{
-	agentv1.AgentService_ReadFile_FullMethodName: true,
+// streamMethods are the only streaming RPCs served, and whether the client
+// streams too; any other stream is refused before its handler runs.
+var streamMethods = map[string]struct{ clientStreams bool }{
+	agentv1.AgentService_ReadFile_FullMethodName:  {clientStreams: false},
+	agentv1.AgentService_OpenShell_FullMethodName: {clientStreams: true},
 }
 
 // StreamInterceptor serves only allow-listed streams, enforces the peercred
@@ -93,11 +94,12 @@ func StreamInterceptor(log *slog.Logger) grpc.StreamServerInterceptor {
 		if !ok {
 			return status.Error(codes.PermissionDenied, "unauthenticated transport")
 		}
-		if !streamMethods[info.FullMethod] || info.IsClientStream {
+		kind, allowed := streamMethods[info.FullMethod]
+		if !allowed || info.IsClientStream != kind.clientStreams {
 			log.Warn("agent.call.rejected", "method", info.FullMethod, "peer_uid", pi.UID, "peer_pid", pi.PID, "reason", "stream not allowed")
 			return status.Error(codes.Unimplemented, "stream not allowed")
 		}
-		ms := &metaStream{ServerStream: ss}
+		ms := &metaStream{ServerStream: ss, more: kind.clientStreams}
 		err := handler(srv, ms)
 		if ms.meta == nil {
 			log.Warn("agent.call.rejected", "method", info.FullMethod, "peer_uid", pi.UID, "peer_pid", pi.PID, "reason", status.Convert(err).Message())
@@ -115,16 +117,21 @@ func StreamInterceptor(log *slog.Logger) grpc.StreamServerInterceptor {
 	}
 }
 
-// metaStream validates the RequestMeta of the (single) request message
-// before the handler sees it.
+// metaStream validates the RequestMeta of the first request message before
+// the handler sees it. Only a client-streaming method (more) may send more
+// messages after it.
 type metaStream struct {
 	grpc.ServerStream
 	meta *agentv1.RequestMeta
+	more bool
 }
 
 func (m *metaStream) RecvMsg(msg any) error {
 	if m.meta != nil {
-		return status.Error(codes.InvalidArgument, "one request message only")
+		if !m.more {
+			return status.Error(codes.InvalidArgument, "one request message only")
+		}
+		return m.ServerStream.RecvMsg(msg)
 	}
 	if err := m.ServerStream.RecvMsg(msg); err != nil {
 		return err

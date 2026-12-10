@@ -61,6 +61,7 @@ const (
 	AgentService_WpList_FullMethodName               = "/orbiopanel.agent.v1.AgentService/WpList"
 	AgentService_WpUpdate_FullMethodName             = "/orbiopanel.agent.v1.AgentService/WpUpdate"
 	AgentService_WpLsCache_FullMethodName            = "/orbiopanel.agent.v1.AgentService/WpLsCache"
+	AgentService_OpenShell_FullMethodName            = "/orbiopanel.agent.v1.AgentService/OpenShell"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -176,6 +177,13 @@ type AgentServiceClient interface {
 	WpUpdate(ctx context.Context, in *WpUpdateRequest, opts ...grpc.CallOption) (*WpUpdateResponse, error)
 	// Turns LiteSpeed Cache on or off, or purges the site's cache.
 	WpLsCache(ctx context.Context, in *WpLsCacheRequest, opts ...grpc.CallOption) (*WpLsCacheResponse, error)
+	// Web terminal (PLAN P1-D10). An interactive shell with a terminal,
+	// inside the account's running container, as the account's uid; never on
+	// the host. The first message must be `open` and carry the meta; later
+	// messages carry keystrokes or a new size. The agent sends output, then
+	// one `exit` when the shell ends. When the stream ends from either side,
+	// the shell and the jobs it started are hung up, then killed.
+	OpenShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ShellInput, ShellOutput], error)
 }
 
 type agentServiceClient struct {
@@ -575,6 +583,19 @@ func (c *agentServiceClient) WpLsCache(ctx context.Context, in *WpLsCacheRequest
 	return out, nil
 }
 
+func (c *agentServiceClient) OpenShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ShellInput, ShellOutput], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[1], AgentService_OpenShell_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[ShellInput, ShellOutput]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_OpenShellClient = grpc.BidiStreamingClient[ShellInput, ShellOutput]
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -688,6 +709,13 @@ type AgentServiceServer interface {
 	WpUpdate(context.Context, *WpUpdateRequest) (*WpUpdateResponse, error)
 	// Turns LiteSpeed Cache on or off, or purges the site's cache.
 	WpLsCache(context.Context, *WpLsCacheRequest) (*WpLsCacheResponse, error)
+	// Web terminal (PLAN P1-D10). An interactive shell with a terminal,
+	// inside the account's running container, as the account's uid; never on
+	// the host. The first message must be `open` and carry the meta; later
+	// messages carry keystrokes or a new size. The agent sends output, then
+	// one `exit` when the shell ends. When the stream ends from either side,
+	// the shell and the jobs it started are hung up, then killed.
+	OpenShell(grpc.BidiStreamingServer[ShellInput, ShellOutput]) error
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -811,6 +839,9 @@ func (UnimplementedAgentServiceServer) WpUpdate(context.Context, *WpUpdateReques
 }
 func (UnimplementedAgentServiceServer) WpLsCache(context.Context, *WpLsCacheRequest) (*WpLsCacheResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WpLsCache not implemented")
+}
+func (UnimplementedAgentServiceServer) OpenShell(grpc.BidiStreamingServer[ShellInput, ShellOutput]) error {
+	return status.Error(codes.Unimplemented, "method OpenShell not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -1510,6 +1541,13 @@ func _AgentService_WpLsCache_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_OpenShell_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(AgentServiceServer).OpenShell(&grpc.GenericServerStream[ShellInput, ShellOutput]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_OpenShellServer = grpc.BidiStreamingServer[ShellInput, ShellOutput]
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1671,6 +1709,12 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 			StreamName:    "ReadFile",
 			Handler:       _AgentService_ReadFile_Handler,
 			ServerStreams: true,
+		},
+		{
+			StreamName:    "OpenShell",
+			Handler:       _AgentService_OpenShell_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
 		},
 	},
 	Metadata: "orbiopanel/agent/v1/agent.proto",

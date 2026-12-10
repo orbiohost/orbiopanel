@@ -22,6 +22,8 @@ type fakeDocker struct {
 	// execFn answers exec; nil fails every exec.
 	execFn func(name string, spec execSpec) (execResult, error)
 	execs  []execSpec
+	// ttyFn answers tty; nil fails every tty.
+	ttyFn func(name string, spec ttySpec) (ttyConn, error)
 }
 
 type fakeCtr struct {
@@ -98,6 +100,14 @@ func (d *fakeDocker) exec(_ context.Context, name string, spec execSpec) (execRe
 		return execResult{}, errors.New("no exec in this test")
 	}
 	return d.execFn(name, spec)
+}
+
+func (d *fakeDocker) tty(_ context.Context, name string, spec ttySpec) (ttyConn, error) {
+	d.calls = append(d.calls, "tty "+name)
+	if d.ttyFn == nil {
+		return nil, errors.New("no tty in this test")
+	}
+	return d.ttyFn(name, spec)
 }
 
 const (

@@ -114,36 +114,16 @@ func (s *Service) wpTarget(ctx context.Context, ref *agentv1.AccountRef, site *a
 		!slices.Contains(s.Runtime.PHPVersions, site.GetPhpVersion()) {
 		return wpTarget{}, nil, errWpRequest
 	}
-	if s.docker == nil || s.Runtime.Image == "" {
-		return wpTarget{}, nil, errRuntimeUnavailable
-	}
-	if !s.host.isRoot() {
-		return wpTarget{}, nil, errNotRoot
-	}
-	idx, err := s.passwd()
+	acct, err := s.runningAccount(ctx, ref, errWpNotRunning)
 	if err != nil {
 		return wpTarget{}, nil, err
-	}
-	e, ok := idx.byName[LinuxUserPrefix+name]
-	if !ok {
-		return wpTarget{}, nil, errMissing
-	}
-	if e.UID != uid {
-		return wpTarget{}, nil, errConflict
-	}
-	st, err := s.docker.inspect(ctx, containerName(name))
-	if err != nil {
-		return wpTarget{}, nil, dockerFailure(err, "inspect")
-	}
-	if !st.Exists || st.State != "running" {
-		return wpTarget{}, nil, errWpNotRunning
 	}
 	unlock, err := lockWp(name + "\x00" + site.GetDocRoot())
 	if err != nil {
 		return wpTarget{}, nil, err
 	}
 	return wpTarget{
-		ref: ref, name: name, uid: uid, gid: e.GID, docRoot: site.GetDocRoot(),
+		ref: ref, name: name, uid: uid, gid: acct.gid, docRoot: site.GetDocRoot(),
 		php: phpTag(site.GetPhpVersion()), vhost: vhostName(site.GetSiteId()),
 	}, unlock, nil
 }
