@@ -609,7 +609,7 @@ Each step ships with its tests, as in Phase 0: authz table rows for every new ac
 9. Terminal. **Done 2026-12-10** (P1-D20; see §14.11, P1-C49 to P1-C54).
 10. Cron with supercronic and run history. **Done 2026-12-10** (see §14.11, P1-C55 to P1-C60).
 11. Stats collection, rollups and dashboard/site charts. **Done 2026-12-10** (see §14.11, P1-C61 to P1-C66).
-12. Tests completed, SECURITY.md, README and the security checklist. **Stop for your review.**
+12. Tests completed, SECURITY.md, README and the security checklist. **Stop for your review.** **Done 2026-12-10** (SECURITY.md "Phase 1b results"). Open before Phase 1 ships: P1-D19, outbound traffic from account containers, disk quotas (see SECURITY.md, known gaps).
 
 ### 14.10 Commands that will change this machine (each needs your go-ahead when we reach it)
 
