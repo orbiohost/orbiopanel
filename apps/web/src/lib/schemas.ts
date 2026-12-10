@@ -230,7 +230,16 @@ export const appSchema = z.object({
     .string()
     .trim()
     .max(512, "git_url")
-    .regex(/^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?(\/[A-Za-z0-9._~-]+)+\/?$/, "git_url"),
+    .refine(
+      (v) =>
+        /^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?(\/[A-Za-z0-9._~-]+)+\/?$/.test(v) ||
+        // SSH, cloned with the app's deploy key: ssh://git@host[:port]/path or git@host:path.
+        /^ssh:\/\/[a-z][a-z0-9_-]{0,31}@[A-Za-z0-9.-]+(:[0-9]{1,5})?(\/[A-Za-z0-9._~+-]+)+\/?$/.test(v) ||
+        /^[a-z][a-z0-9_-]{0,31}@[A-Za-z0-9.-]+:[A-Za-z0-9._~+][A-Za-z0-9._~+-]*(\/[A-Za-z0-9._~+-]+)*\/?$/.test(
+          v,
+        ),
+      "git_url",
+    ),
   git_branch: z
     .string()
     .trim()

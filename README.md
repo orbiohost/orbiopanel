@@ -3,10 +3,11 @@
 A secure, modern web hosting control panel: a simpler alternative to cPanel,
 built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
-> **Status: Phase 1 (core hosting) and Phase 2a (Node.js apps) complete; Phase
-> 2b (Python, Ruby, private repositories, webhooks) in progress.** Hosting accounts, sites and domains, automatic HTTPS, the file
-> manager, databases, WordPress, the terminal, cron, usage charts and Node.js
-> apps deployed from Git work end to end on a development server.
+> **Status: Phases 1 (core hosting) and 2 (apps) complete; Phase 3 (DNS,
+> security centre, backups) in progress.** Hosting accounts, sites and domains,
+> automatic HTTPS, the file manager, databases, WordPress, the terminal, cron,
+> usage charts and Node.js, Python and Ruby apps deployed from Git (public or
+> private, by hand or on push) work end to end on a development server.
 > It is not ready for production use: see the open items in
 > [SECURITY.md](SECURITY.md#known-gaps-and-later-phases). Sections that arrive
 > later say so in the panel ("Available in Phase N") and show no fake data.
@@ -16,11 +17,13 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 **Apps (Phase 2)**
 
 - **Node.js, Python and Ruby apps from Git:** add an app with a public HTTPS
-  repository, a branch, its runtime and version (Node.js 22, 24 or 26; Python
+  repository (or a private one over SSH, with a deploy key the panel makes), a branch, its runtime and version (Node.js 22, 24 or 26; Python
   3.11 to 3.15; Ruby 3.3, 3.4 or 4.0); presets fill in the install, build and
   start commands, for npm, pnpm, Yarn, gunicorn, uvicorn, Django, Rack and Rails
   (static files, assets and migrations included). Each app runs in its own container as the account's user,
   under the account's limits, on a port only Caddy can reach.
+- **Push to deploy:** turn on the app's webhook and give its URL and secret to
+  GitHub or GitLab; every signed push to the app's branch deploys that commit.
 - **Deploys:** press Deploy and watch the build log live: clone, install, build,
   start, health check. The new release takes over only once it is healthy, so
   visitors never see a half-started app; a failed deploy leaves the live one
@@ -81,7 +84,7 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 0     | Foundation: monorepo, auth with 2FA, design system, API and agent skeleton (**done**)                                                                  |
 | 1     | Core hosting: sites, domains, OpenLiteSpeed, SSL, WordPress + LiteSpeed Cache, PHP versions, databases, file manager, terminal, cron, stats (**done**) |
-| 2     | Apps: Node.js, Git deploy, logs, rollback (**2a done**); Python, Django, Ruby/Rails, deploy keys, webhooks (2b)                                        |
+| 2     | Apps: Node.js, Python, Django, Ruby/Rails, Git deploy with deploy keys and webhooks, logs, rollback (**done**)                                         |
 | 3     | DNS manager, security centre, backups and restore                                                                                                      |
 | 4     | Email hosting                                                                                                                                          |
 | 5     | Users, resellers, packages, billing, white-label, multi-server                                                                                         |

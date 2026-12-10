@@ -491,6 +491,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/{id}/deploy-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a new deploy key for the app (replaces the old one) */
+        post: operations["createAppDeployKey"];
+        /** Remove the app's deploy key */
+        delete: operations["deleteAppDeployKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/{id}/domains": {
         parameters: {
             query?: never;
@@ -544,6 +562,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/{id}/git-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app's deploy key, pinned host key and webhook */
+        get: operations["getAppGitAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/git-host-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget the Git server's pinned host key (the next deploy pins the key it sees) */
+        delete: operations["deleteAppGitHostKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/{id}/releases": {
         parameters: {
             query?: never;
@@ -590,6 +642,24 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn on push-to-deploy with a new secret (replaces the old one) */
+        post: operations["createAppWebhook"];
+        /** Turn off push-to-deploy */
+        delete: operations["deleteAppWebhook"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1792,7 +1862,7 @@ export interface components {
             /** @example main */
             git_branch: string;
             /**
-             * @description https only; public repositories (deploy keys arrive later)
+             * @description https (public repositories) or SSH: ssh://git@host/path or git@host:path, cloned with the app's deploy key
              * @example https://github.com/acme/shop-api.git
              */
             git_url: string;
@@ -1972,7 +2042,7 @@ export interface components {
             /** @example main */
             git_branch: string;
             /**
-             * @description https only; public repositories (deploy keys arrive later)
+             * @description https (public repositories) or SSH: ssh://git@host/path or git@host:path, cloned with the app's deploy key
              * @example https://github.com/acme/shop-api.git
              */
             git_url: string;
@@ -2118,6 +2188,14 @@ export interface components {
             /** @description A full commit SHA on the app's branch; empty: the branch's newest commit */
             commit?: string;
         };
+        DeployKeyBody: {
+            /** Format: date-time */
+            created_at: string;
+            /** @example SHA256:... */
+            fingerprint: string;
+            /** @description Add this to the repository as a read-only deploy key */
+            public_key: string;
+        };
         DomainBody: {
             /** @description HTTPS certificate; absent until one is requested (after the DNS check passes) or uploaded */
             certificate?: components["schemas"]["CertBody"];
@@ -2255,12 +2333,26 @@ export interface components {
             /** @description Absent when WordPress was never installed on the site */
             install?: components["schemas"]["WpBody"];
         };
+        GitAccessBody: {
+            deploy_key?: components["schemas"]["DeployKeyBody"];
+            /** @description Set once an SSH deploy has pinned it */
+            host_key?: components["schemas"]["HostKeyBody"];
+            /** @description The repository URL uses SSH and needs the deploy key */
+            ssh: boolean;
+            /** @description Set while deploy on push is on */
+            webhook?: components["schemas"]["WebhookBody"];
+        };
         GrantsInBody: {
             /** @description Every user that should have access; users left out get none */
             grants: components["schemas"]["Item"][] | null;
         };
         HealthOutBody: {
             status: string;
+        };
+        HostKeyBody: {
+            fingerprint: string;
+            /** @description The Git server's host key, pinned on the first SSH deploy */
+            key: string;
         };
         HostOutBody: {
             points: components["schemas"]["HostPoint"][] | null;
@@ -2858,6 +2950,23 @@ export interface components {
             /** @description Leave out to keep the saved value */
             value?: string;
         };
+        WebhookBody: {
+            /** Format: date-time */
+            created_at: string;
+            /** @description Payload URL to give GitHub or GitLab (content type application/json) */
+            url: string;
+        };
+        WebhookOutBody: {
+            deploy_key?: components["schemas"]["DeployKeyBody"];
+            /** @description Set once an SSH deploy has pinned it */
+            host_key?: components["schemas"]["HostKeyBody"];
+            /** @description Shown once: GitHub's webhook secret or GitLab's secret token */
+            secret: string;
+            /** @description The repository URL uses SSH and needs the deploy key */
+            ssh: boolean;
+            /** @description Set while deploy on push is on */
+            webhook?: components["schemas"]["WebhookBody"];
+        };
         WpBody: {
             admin_email: string;
             admin_user: string;
@@ -2937,6 +3046,7 @@ export type DbUserGrantBody = components['schemas']['DbUserGrantBody'];
 export type DeleteInBody = components['schemas']['DeleteInBody'];
 export type DeleteInBody1 = components['schemas']['DeleteInBody1'];
 export type DeployInBody = components['schemas']['DeployInBody'];
+export type DeployKeyBody = components['schemas']['DeployKeyBody'];
 export type DomainBody = components['schemas']['DomainBody'];
 export type DomainPatchInBody = components['schemas']['DomainPatchInBody'];
 export type DomainsOutBody = components['schemas']['DomainsOutBody'];
@@ -2952,8 +3062,10 @@ export type FileEntryBody = components['schemas']['FileEntryBody'];
 export type FileEntryOutBody = components['schemas']['FileEntryOutBody'];
 export type ForgotInputBody = components['schemas']['ForgotInputBody'];
 export type GetOutBody = components['schemas']['GetOutBody'];
+export type GitAccessBody = components['schemas']['GitAccessBody'];
 export type GrantsInBody = components['schemas']['GrantsInBody'];
 export type HealthOutBody = components['schemas']['HealthOutBody'];
+export type HostKeyBody = components['schemas']['HostKeyBody'];
 export type HostOutBody = components['schemas']['HostOutBody'];
 export type HostPoint = components['schemas']['HostPoint'];
 export type ImportInBody = components['schemas']['ImportInBody'];
@@ -3032,6 +3144,8 @@ export type UploadInBody1 = components['schemas']['UploadInBody1'];
 export type UploadOutBody = components['schemas']['UploadOutBody'];
 export type UploadStatusOutBody = components['schemas']['UploadStatusOutBody'];
 export type VarIn = components['schemas']['VarIn'];
+export type WebhookBody = components['schemas']['WebhookBody'];
+export type WebhookOutBody = components['schemas']['WebhookOutBody'];
 export type WpBody = components['schemas']['WpBody'];
 export type WpComponent = components['schemas']['WpComponent'];
 export type $defs = Record<string, never>;
@@ -4318,6 +4432,68 @@ export interface operations {
             };
         };
     };
+    createAppDeployKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitAccessBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteAppDeployKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitAccessBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     listAppDomains: {
         parameters: {
             query?: never;
@@ -4482,6 +4658,68 @@ export interface operations {
             };
         };
     };
+    getAppGitAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitAccessBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteAppGitHostKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitAccessBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     listAppReleases: {
         parameters: {
             query?: never;
@@ -4566,6 +4804,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createAppWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteAppWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitAccessBody"];
                 };
             };
             /** @description Error */

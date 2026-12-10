@@ -1111,6 +1111,13 @@ message BuildReleaseRequest {
   // The app's environment variables, also set for the build and release
   // commands.
   repeated EnvVar env = 11;
+  // The app's deploy key (an OpenSSH Ed25519 private key) for ssh:// and
+  // scp-style URLs: required for those, refused for https. Used for the
+  // clone only and never logged.
+  bytes deploy_key = 12;
+  // The Git server's pinned host key ("<type> <base64>") from an earlier
+  // build; empty: the first key seen is accepted and returned.
+  string git_host_key = 13;
 }
 
 // EnvVar is one of an app's environment variables. Names match
@@ -1141,6 +1148,8 @@ message BuildResult {
   // most 200 characters).
   string commit_sha = 1;
   string commit_message = 2;
+  // For an SSH clone: the host key the server presented ("<type> <base64>").
+  string git_host_key = 3;
 }
 
 message BuildReleaseResponse {

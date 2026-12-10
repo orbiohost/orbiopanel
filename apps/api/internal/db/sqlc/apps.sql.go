@@ -12,6 +12,119 @@ import (
 	"github.com/google/uuid"
 )
 
+const clearAppDeployKey = `-- name: ClearAppDeployKey :one
+UPDATE apps SET deploy_key_sealed = NULL, deploy_key_public = NULL, deploy_key_created_at = NULL, updated_at = now()
+WHERE id = $1 RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b, deploy_key_sealed, deploy_key_public, deploy_key_created_at, git_host_key, webhook_secret_sealed, webhook_created_at
+`
+
+func (q *Queries) ClearAppDeployKey(ctx context.Context, id uuid.UUID) (App, error) {
+	row := q.db.QueryRow(ctx, clearAppDeployKey, id)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Runtime,
+		&i.RuntimeVersion,
+		&i.Preset,
+		&i.GitUrl,
+		&i.GitBranch,
+		&i.BuildCmd,
+		&i.ReleaseCmd,
+		&i.StartCmd,
+		&i.HealthPath,
+		&i.Limits,
+		&i.Status,
+		&i.CurrentReleaseID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PortA,
+		&i.PortB,
+		&i.DeployKeySealed,
+		&i.DeployKeyPublic,
+		&i.DeployKeyCreatedAt,
+		&i.GitHostKey,
+		&i.WebhookSecretSealed,
+		&i.WebhookCreatedAt,
+	)
+	return i, err
+}
+
+const clearAppGitHostKey = `-- name: ClearAppGitHostKey :one
+UPDATE apps SET git_host_key = NULL, updated_at = now() WHERE id = $1 RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b, deploy_key_sealed, deploy_key_public, deploy_key_created_at, git_host_key, webhook_secret_sealed, webhook_created_at
+`
+
+func (q *Queries) ClearAppGitHostKey(ctx context.Context, id uuid.UUID) (App, error) {
+	row := q.db.QueryRow(ctx, clearAppGitHostKey, id)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Runtime,
+		&i.RuntimeVersion,
+		&i.Preset,
+		&i.GitUrl,
+		&i.GitBranch,
+		&i.BuildCmd,
+		&i.ReleaseCmd,
+		&i.StartCmd,
+		&i.HealthPath,
+		&i.Limits,
+		&i.Status,
+		&i.CurrentReleaseID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PortA,
+		&i.PortB,
+		&i.DeployKeySealed,
+		&i.DeployKeyPublic,
+		&i.DeployKeyCreatedAt,
+		&i.GitHostKey,
+		&i.WebhookSecretSealed,
+		&i.WebhookCreatedAt,
+	)
+	return i, err
+}
+
+const clearAppWebhook = `-- name: ClearAppWebhook :one
+UPDATE apps SET webhook_secret_sealed = NULL, webhook_created_at = NULL, updated_at = now()
+WHERE id = $1 RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b, deploy_key_sealed, deploy_key_public, deploy_key_created_at, git_host_key, webhook_secret_sealed, webhook_created_at
+`
+
+func (q *Queries) ClearAppWebhook(ctx context.Context, id uuid.UUID) (App, error) {
+	row := q.db.QueryRow(ctx, clearAppWebhook, id)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Runtime,
+		&i.RuntimeVersion,
+		&i.Preset,
+		&i.GitUrl,
+		&i.GitBranch,
+		&i.BuildCmd,
+		&i.ReleaseCmd,
+		&i.StartCmd,
+		&i.HealthPath,
+		&i.Limits,
+		&i.Status,
+		&i.CurrentReleaseID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PortA,
+		&i.PortB,
+		&i.DeployKeySealed,
+		&i.DeployKeyPublic,
+		&i.DeployKeyCreatedAt,
+		&i.GitHostKey,
+		&i.WebhookSecretSealed,
+		&i.WebhookCreatedAt,
+	)
+	return i, err
+}
+
 const countAppDomains = `-- name: CountAppDomains :one
 SELECT count(*)::int FROM domains WHERE app_id = $1
 `
@@ -39,7 +152,7 @@ INSERT INTO apps (account_id, name, runtime, runtime_version, preset, git_url, g
   build_cmd, release_cmd, start_cmd, health_path)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
   $8, $9, $10, $11)
-RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b
+RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b, deploy_key_sealed, deploy_key_public, deploy_key_created_at, git_host_key, webhook_secret_sealed, webhook_created_at
 `
 
 type CreateAppParams struct {
@@ -91,6 +204,12 @@ func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, erro
 		&i.UpdatedAt,
 		&i.PortA,
 		&i.PortB,
+		&i.DeployKeySealed,
+		&i.DeployKeyPublic,
+		&i.DeployKeyCreatedAt,
+		&i.GitHostKey,
+		&i.WebhookSecretSealed,
+		&i.WebhookCreatedAt,
 	)
 	return i, err
 }
@@ -207,7 +326,7 @@ func (q *Queries) FailRelease(ctx context.Context, arg FailReleaseParams) error 
 }
 
 const getApp = `-- name: GetApp :one
-SELECT id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b FROM apps WHERE id = $1
+SELECT id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b, deploy_key_sealed, deploy_key_public, deploy_key_created_at, git_host_key, webhook_secret_sealed, webhook_created_at FROM apps WHERE id = $1
 `
 
 func (q *Queries) GetApp(ctx context.Context, id uuid.UUID) (App, error) {
@@ -233,6 +352,12 @@ func (q *Queries) GetApp(ctx context.Context, id uuid.UUID) (App, error) {
 		&i.UpdatedAt,
 		&i.PortA,
 		&i.PortB,
+		&i.DeployKeySealed,
+		&i.DeployKeyPublic,
+		&i.DeployKeyCreatedAt,
+		&i.GitHostKey,
+		&i.WebhookSecretSealed,
+		&i.WebhookCreatedAt,
 	)
 	return i, err
 }
@@ -449,7 +574,7 @@ func (q *Queries) ListAppReleases(ctx context.Context, appID uuid.UUID) ([]AppRe
 }
 
 const listApps = `-- name: ListApps :many
-SELECT id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b FROM apps WHERE account_id = $1 ORDER BY name
+SELECT id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b, deploy_key_sealed, deploy_key_public, deploy_key_created_at, git_host_key, webhook_secret_sealed, webhook_created_at FROM apps WHERE account_id = $1 ORDER BY name
 `
 
 func (q *Queries) ListApps(ctx context.Context, accountID uuid.UUID) ([]App, error) {
@@ -481,6 +606,12 @@ func (q *Queries) ListApps(ctx context.Context, accountID uuid.UUID) ([]App, err
 			&i.UpdatedAt,
 			&i.PortA,
 			&i.PortB,
+			&i.DeployKeySealed,
+			&i.DeployKeyPublic,
+			&i.DeployKeyCreatedAt,
+			&i.GitHostKey,
+			&i.WebhookSecretSealed,
+			&i.WebhookCreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -568,6 +699,22 @@ func (q *Queries) MarkReleasesPruned(ctx context.Context, arg MarkReleasesPruned
 	return err
 }
 
+const pinAppGitHostKey = `-- name: PinAppGitHostKey :exec
+UPDATE apps SET git_host_key = $1 WHERE id = $2 AND git_host_key IS NULL AND git_url = $3
+`
+
+type PinAppGitHostKeyParams struct {
+	HostKey *string
+	ID      uuid.UUID
+	GitUrl  string
+}
+
+// Only the first key is pinned; a later one never replaces it here.
+func (q *Queries) PinAppGitHostKey(ctx context.Context, arg PinAppGitHostKeyParams) error {
+	_, err := q.db.Exec(ctx, pinAppGitHostKey, arg.HostKey, arg.ID, arg.GitUrl)
+	return err
+}
+
 const retireLiveReleases = `-- name: RetireLiveReleases :exec
 UPDATE app_releases SET status = 'retired' WHERE app_id = $1 AND status = 'live'
 `
@@ -575,6 +722,50 @@ UPDATE app_releases SET status = 'retired' WHERE app_id = $1 AND status = 'live'
 func (q *Queries) RetireLiveReleases(ctx context.Context, appID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, retireLiveReleases, appID)
 	return err
+}
+
+const setAppDeployKey = `-- name: SetAppDeployKey :one
+UPDATE apps SET deploy_key_sealed = $1, deploy_key_public = $2, deploy_key_created_at = now(), updated_at = now()
+WHERE id = $3 RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b, deploy_key_sealed, deploy_key_public, deploy_key_created_at, git_host_key, webhook_secret_sealed, webhook_created_at
+`
+
+type SetAppDeployKeyParams struct {
+	Sealed    []byte
+	PublicKey *string
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetAppDeployKey(ctx context.Context, arg SetAppDeployKeyParams) (App, error) {
+	row := q.db.QueryRow(ctx, setAppDeployKey, arg.Sealed, arg.PublicKey, arg.ID)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Runtime,
+		&i.RuntimeVersion,
+		&i.Preset,
+		&i.GitUrl,
+		&i.GitBranch,
+		&i.BuildCmd,
+		&i.ReleaseCmd,
+		&i.StartCmd,
+		&i.HealthPath,
+		&i.Limits,
+		&i.Status,
+		&i.CurrentReleaseID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PortA,
+		&i.PortB,
+		&i.DeployKeySealed,
+		&i.DeployKeyPublic,
+		&i.DeployKeyCreatedAt,
+		&i.GitHostKey,
+		&i.WebhookSecretSealed,
+		&i.WebhookCreatedAt,
+	)
+	return i, err
 }
 
 const setAppLive = `-- name: SetAppLive :exec
@@ -605,6 +796,49 @@ func (q *Queries) SetAppStatus(ctx context.Context, arg SetAppStatusParams) erro
 	return err
 }
 
+const setAppWebhook = `-- name: SetAppWebhook :one
+UPDATE apps SET webhook_secret_sealed = $1, webhook_created_at = now(), updated_at = now()
+WHERE id = $2 RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b, deploy_key_sealed, deploy_key_public, deploy_key_created_at, git_host_key, webhook_secret_sealed, webhook_created_at
+`
+
+type SetAppWebhookParams struct {
+	Sealed []byte
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetAppWebhook(ctx context.Context, arg SetAppWebhookParams) (App, error) {
+	row := q.db.QueryRow(ctx, setAppWebhook, arg.Sealed, arg.ID)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Runtime,
+		&i.RuntimeVersion,
+		&i.Preset,
+		&i.GitUrl,
+		&i.GitBranch,
+		&i.BuildCmd,
+		&i.ReleaseCmd,
+		&i.StartCmd,
+		&i.HealthPath,
+		&i.Limits,
+		&i.Status,
+		&i.CurrentReleaseID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PortA,
+		&i.PortB,
+		&i.DeployKeySealed,
+		&i.DeployKeyPublic,
+		&i.DeployKeyCreatedAt,
+		&i.GitHostKey,
+		&i.WebhookSecretSealed,
+		&i.WebhookCreatedAt,
+	)
+	return i, err
+}
+
 const setReleaseBuilt = `-- name: SetReleaseBuilt :exec
 UPDATE app_releases SET status = 'ready', commit_sha = $1, commit_message = $2
 WHERE id = $3
@@ -624,7 +858,7 @@ func (q *Queries) SetReleaseBuilt(ctx context.Context, arg SetReleaseBuiltParams
 const startAppDeploy = `-- name: StartAppDeploy :one
 UPDATE apps SET status = 'deploying', updated_at = now()
 WHERE id = $1 AND (status <> 'deploying' OR updated_at < now() - interval '1 hour')
-RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b
+RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b, deploy_key_sealed, deploy_key_public, deploy_key_created_at, git_host_key, webhook_secret_sealed, webhook_created_at
 `
 
 // One deploy per app at a time; a deploy that has not finished within an
@@ -652,22 +886,29 @@ func (q *Queries) StartAppDeploy(ctx context.Context, id uuid.UUID) (App, error)
 		&i.UpdatedAt,
 		&i.PortA,
 		&i.PortB,
+		&i.DeployKeySealed,
+		&i.DeployKeyPublic,
+		&i.DeployKeyCreatedAt,
+		&i.GitHostKey,
+		&i.WebhookSecretSealed,
+		&i.WebhookCreatedAt,
 	)
 	return i, err
 }
 
 const updateApp = `-- name: UpdateApp :one
-UPDATE apps SET runtime_version = $1, preset = $2, git_url = $3,
+UPDATE apps SET git_host_key = CASE WHEN git_url = $1 THEN git_host_key END,
+  runtime_version = $2, preset = $3, git_url = $1,
   git_branch = $4, build_cmd = $5, release_cmd = $6,
   start_cmd = $7, health_path = $8, updated_at = now()
 WHERE id = $9
-RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b
+RETURNING id, account_id, name, runtime, runtime_version, preset, git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path, limits, status, current_release_id, created_at, updated_at, port_a, port_b, deploy_key_sealed, deploy_key_public, deploy_key_created_at, git_host_key, webhook_secret_sealed, webhook_created_at
 `
 
 type UpdateAppParams struct {
+	GitUrl         string
 	RuntimeVersion string
 	Preset         string
-	GitUrl         string
 	GitBranch      string
 	BuildCmd       string
 	ReleaseCmd     string
@@ -676,11 +917,12 @@ type UpdateAppParams struct {
 	ID             uuid.UUID
 }
 
+// A new repository URL forgets the pinned host key of the old server.
 func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, error) {
 	row := q.db.QueryRow(ctx, updateApp,
+		arg.GitUrl,
 		arg.RuntimeVersion,
 		arg.Preset,
-		arg.GitUrl,
 		arg.GitBranch,
 		arg.BuildCmd,
 		arg.ReleaseCmd,
@@ -709,6 +951,12 @@ func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, erro
 		&i.UpdatedAt,
 		&i.PortA,
 		&i.PortB,
+		&i.DeployKeySealed,
+		&i.DeployKeyPublic,
+		&i.DeployKeyCreatedAt,
+		&i.GitHostKey,
+		&i.WebhookSecretSealed,
+		&i.WebhookCreatedAt,
 	)
 	return i, err
 }

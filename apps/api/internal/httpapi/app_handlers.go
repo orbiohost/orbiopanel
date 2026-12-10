@@ -342,7 +342,7 @@ func (s *Server) registerApps() {
 	type AppFields struct {
 		RuntimeVersion string `json:"runtime_version" minLength:"1" maxLength:"5" example:"24" doc:"A version of the app's runtime from /apps/presets"`
 		Preset         string `json:"preset" minLength:"1" maxLength:"32" example:"node-npm"`
-		GitURL         string `json:"git_url" minLength:"1" maxLength:"512" example:"https://github.com/acme/shop-api.git" doc:"https only; public repositories (deploy keys arrive later)"`
+		GitURL         string `json:"git_url" minLength:"1" maxLength:"512" example:"https://github.com/acme/shop-api.git" doc:"https (public repositories) or SSH: ssh://git@host/path or git@host:path, cloned with the app's deploy key"`
 		GitBranch      string `json:"git_branch" minLength:"1" maxLength:"100" example:"main"`
 		BuildCmd       string `json:"build_cmd" maxLength:"4096" doc:"Run in a build container; empty to skip"`
 		ReleaseCmd     string `json:"release_cmd" maxLength:"4096" doc:"Run before the new release starts (migrations); empty to skip"`

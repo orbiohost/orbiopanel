@@ -51,6 +51,7 @@ import { domainAddSchema, envVarsSchema } from "@/lib/schemas"
 
 import { CertBadge, DnsBadge } from "../../sites/site-ui"
 import { AppStatus, runtimeVersion } from "../apps-view"
+import { GitAccessCard } from "./app-git"
 import { AppLogsCard } from "./app-logs"
 
 type Started = { job: { id: string } }
@@ -67,18 +68,21 @@ export function AppDetailView({ id, initialJob }: { id: string; initialJob?: str
   const [removing, setRemoving] = useState<Domain | null>(null)
   const [editingEnv, setEditingEnv] = useState(false)
   const [rollingBack, setRollingBack] = useState<AppRelease | null>(null)
+  // The newest release's job when last looked at (undefined: not loaded yet).
+  const [seenJob, setSeenJob] = useState<string | null | undefined>(undefined)
 
   const app = useQuery({
     queryKey: keys.app(id),
     queryFn: () => call(api.GET("/api/v1/apps/{id}", { params: { path: { id } } })),
     retry: (n, e) => !(isApiError(e) && e.status === 404) && n < 2,
-    refetchInterval: (q) => (q.state.data?.status === "deploying" ? 3000 : false),
+    // Pushes deploy through the webhook too: look for those every 15 seconds.
+    refetchInterval: (q) => (q.state.data?.status === "deploying" ? 3000 : 15_000),
   })
   const releases = useQuery({
     queryKey: keys.appReleases(id),
     queryFn: () => call(api.GET("/api/v1/apps/{id}/releases", { params: { path: { id } } })),
     enabled: app.isSuccess,
-    refetchInterval: app.data?.status === "deploying" ? 3000 : false,
+    refetchInterval: app.data?.status === "deploying" ? 3000 : 15_000,
   })
   const domains = useQuery({
     queryKey: keys.appDomains(id),
@@ -134,6 +138,14 @@ export function AppDetailView({ id, initialJob }: { id: string; initialJob?: str
   const deploying = a.status === "deploying"
   // A deploy that was started elsewhere (or before a reload) shows its log.
   const runningJob = deploying ? releases.data?.items?.[0]?.job_id : undefined
+  // A release that appears while the page is open (a push through the
+  // webhook) shows its build log, and keeps showing it once it has finished.
+  const latestJob = releases.data ? (releases.data.items?.[0]?.job_id ?? null) : undefined
+  if (latestJob !== undefined && latestJob !== seenJob) {
+    if (latestJob && (seenJob !== undefined || deploying) && job?.id !== latestJob)
+      setJob({ id: latestJob, title: t("job_deploy") })
+    setSeenJob(latestJob)
+  }
   const shownJob = job ?? (runningJob ? { id: runningJob, title: t("job_deploy") } : null)
   const live = releases.data?.items?.find((r) => r.status === "live")
 
@@ -224,6 +236,7 @@ export function AppDetailView({ id, initialJob }: { id: string; initialJob?: str
       {/* A new live release means a new container: reconnect to it. */}
       <AppLogsCard key={a.current_release_id ?? "none"} appId={id} />
       <AppStatsCard appId={id} />
+      <GitAccessCard appId={id} />
       <EnvCard
         vars={env.data?.items ?? undefined}
         loading={env.isPending}

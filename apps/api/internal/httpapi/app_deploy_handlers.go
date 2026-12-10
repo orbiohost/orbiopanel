@@ -16,6 +16,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/validate"
 )
 
 // Deploys, releases and domains of apps (PLAN §15, Phase 2a step 2).
@@ -97,6 +98,9 @@ func (s *Server) registerAppDeploys() {
 			app, a, err := s.loadAppAs(ctx, in.ID, authz.AppDeploy, ratelimit.DeployPerUser)
 			if err != nil {
 				return nil, err
+			}
+			if validate.IsSSHGitURL(app.GitUrl) && app.DeployKeySealed == nil {
+				return nil, apiErr(http.StatusConflict, "deploy_key_required")
 			}
 			if err := s.checkRuntimeVersion(ctx, app.Runtime, app.RuntimeVersion); err != nil {
 				return nil, err

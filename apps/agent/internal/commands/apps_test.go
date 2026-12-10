@@ -574,7 +574,7 @@ func TestAccountMetricsApps(t *testing.T) {
 func TestValidGitURL(t *testing.T) {
 	ok := []string{"https://github.com/acme/shop.git", "https://gitlab.example.com:8443/g/sub/repo", "https://8.8.8.8/a/b"}
 	bad := []string{
-		"http://github.com/a/b", "ssh://git@github.com/a/b", "https://github.com", "https://github.com/a b",
+		"http://github.com/a/b", "ssh://github.com/a/b", "git@github.com:a/b?x", "https://github.com", "https://github.com/a b",
 		"https://github.com/a/../b", "https://github.com/a?x=1", "https://[::1]/a", "https://192.168.1.1/a",
 		"https://github.com:0/a", "https://github.com:08/a", "https://-x.com/a", "https://github.com/a\\b",
 	}
@@ -777,6 +777,146 @@ func TestRubyRuntime(t *testing.T) {
 	for _, bad := range []string{"3", "3.4.1", "2.7", "10.0", "x"} {
 		if _, err := ParseRubyVersions(bad); err == nil {
 			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+const (
+	testDeployKey = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----\n"
+	testHostKey   = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+)
+
+func sshBuildReq() *agentv1.BuildReleaseRequest {
+	r := buildReq()
+	r.GitUrl = "git@github.com:acme/private-api.git"
+	r.DeployKey = []byte(testDeployKey)
+	return r
+}
+
+func TestBuildReleaseSSHFirstConnection(t *testing.T) {
+	s, d := newAppsService(t)
+	d.execFn = func(name string, e execSpec) (execResult, error) {
+		if slices.Equal(e.Cmd, []string{"cat", "--", gitSSHDir + "/known_hosts"}) {
+			return execResult{Stdout: []byte("github.com " + testHostKey + "\n")}, nil
+		}
+		return okExec(name, e)
+	}
+	st := &fakeBuildStream{ctx: context.Background()}
+	if err := s.BuildRelease(sshBuildReq(), st); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.msgs[len(st.msgs)-1].GetResult().GetGitHostKey(); got != testHostKey {
+		t.Fatalf("host key = %q", got)
+	}
+	keyAt, dropAt, cloneAt, buildAt := -1, -1, -1, -1
+	for i, e := range d.execs {
+		switch {
+		case len(e.Cmd) == 3 && e.Cmd[2] == "umask 077 && exec cat > "+gitSSHDir+"/id":
+			keyAt = i
+			if string(e.Stdin) != testDeployKey || e.User != "20010:20011" {
+				t.Errorf("key written as %q with %q", e.User, e.Stdin)
+			}
+		case slices.Equal(e.Cmd, []string{"rm", "-rf", "--", gitSSHDir}):
+			if dropAt < 0 {
+				dropAt = i
+			}
+		case slices.Contains(e.Cmd, "clone"):
+			cloneAt = i
+			ssh := ""
+			for _, v := range e.Env {
+				if strings.HasPrefix(v, "GIT_SSH_COMMAND=") {
+					ssh = v
+				}
+			}
+			for _, want := range []string{"StrictHostKeyChecking=accept-new", "-F /dev/null", "IdentitiesOnly=yes", "BatchMode=yes", "ProxyCommand=none", "IdentityAgent=none"} {
+				if !strings.Contains(ssh, want) {
+					t.Errorf("ssh command %q lacks %q", ssh, want)
+				}
+			}
+			if !slices.Contains(e.Cmd, "protocol.ssh.allow=always") || e.Cmd[slices.Index(e.Cmd, "--")+1] != "git@github.com:acme/private-api.git" {
+				t.Errorf("clone argv = %q", e.Cmd)
+			}
+		case e.Cmd[0] == appEntry && buildAt < 0:
+			buildAt = i
+			for _, v := range e.Env {
+				if strings.HasPrefix(v, "GIT_SSH") {
+					t.Errorf("build command got %q", v)
+				}
+			}
+		}
+	}
+	// The key is there for the clone and gone before the customer's build.
+	if keyAt < 0 || keyAt > cloneAt || cloneAt > dropAt || dropAt > buildAt {
+		t.Fatalf("order key=%d clone=%d drop=%d build=%d", keyAt, cloneAt, dropAt, buildAt)
+	}
+}
+
+func TestBuildReleaseSSHPinnedHostKey(t *testing.T) {
+	s, d := newAppsService(t)
+	d.execFn = okExec
+	req := sshBuildReq()
+	req.GitUrl = "ssh://git@git.example.com:2222/acme/api.git"
+	req.GitHostKey = testHostKey
+	st := &fakeBuildStream{ctx: context.Background()}
+	if err := s.BuildRelease(req, st); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.msgs[len(st.msgs)-1].GetResult().GetGitHostKey(); got != "" {
+		t.Fatalf("pinned build returned host key %q", got)
+	}
+	var known string
+	var strict bool
+	for _, e := range d.execs {
+		if len(e.Cmd) == 3 && strings.HasSuffix(e.Cmd[2], "/known_hosts") {
+			known = string(e.Stdin)
+		}
+		if slices.Contains(e.Cmd, "clone") {
+			strict = slices.Contains(e.Env, "GIT_SSH_COMMAND="+gitSSHCommand(true))
+		}
+	}
+	if known != "[git.example.com]:2222 "+testHostKey+"\n" || !strict {
+		t.Fatalf("known_hosts = %q, strict = %v", known, strict)
+	}
+}
+
+func TestBuildReleaseSSHRefusesBadInput(t *testing.T) {
+	s, d := newAppsService(t)
+	d.execFn = okExec
+	bad := []func(r *agentv1.BuildReleaseRequest){
+		func(r *agentv1.BuildReleaseRequest) { r.DeployKey = nil },                                   // ssh without a key
+		func(r *agentv1.BuildReleaseRequest) { r.GitUrl = "https://github.com/acme/api.git" },        // a key for https
+		func(r *agentv1.BuildReleaseRequest) { r.DeployKey = []byte("not a key") },                   // not OpenSSH
+		func(r *agentv1.BuildReleaseRequest) { r.GitHostKey = "ssh-ed25519 AAAA\nevil.com ssh-rsa" }, // a second line
+		func(r *agentv1.BuildReleaseRequest) { r.GitHostKey = "ssh-dss AAAAB3NzaC1kc3MAAACBAP" },     // old key type
+		func(r *agentv1.BuildReleaseRequest) { r.GitUrl = "git@10.0.0.1:acme/api.git" },
+		func(r *agentv1.BuildReleaseRequest) { r.GitUrl = "git@localhost:acme/api.git" },
+		func(r *agentv1.BuildReleaseRequest) { r.GitUrl = "git@github.com:-oProxyCommand=id" },
+		func(r *agentv1.BuildReleaseRequest) { r.GitUrl = "ssh://git:pw@github.com/acme/api.git" },
+		func(r *agentv1.BuildReleaseRequest) { r.GitUrl = "ssh://github.com/acme/api.git" },
+		func(r *agentv1.BuildReleaseRequest) { r.GitUrl = "git@github.com:../etc/passwd" },
+		func(r *agentv1.BuildReleaseRequest) { r.GitUrl = "-oProxyCommand=id@github.com:a/b" },
+	}
+	for i, mut := range bad {
+		r := sshBuildReq()
+		mut(r)
+		if err := s.BuildRelease(r, &fakeBuildStream{ctx: context.Background()}); err == nil || !strings.Contains(err.Error(), "invalid_") {
+			t.Errorf("case %d: err = %v", i, err)
+		}
+	}
+	if len(d.calls) != 0 {
+		t.Fatalf("docker used: %v", d.calls)
+	}
+}
+
+func TestValidGitURLSSH(t *testing.T) {
+	for _, u := range []string{"git@github.com:acme/api.git", "ssh://git@github.com/acme/api.git", "ssh://git@git.example.com:2222/a/b", "deploy@gitlab.example.org:group/sub/repo"} {
+		if h, _, ok := sshGitTarget(u); !ok || h == "" {
+			t.Errorf("%q refused", u)
+		}
+	}
+	for _, u := range []string{"github.com:acme/api.git", "git@github.com", "git@@github.com:a", "ssh://git@[::1]/a", "git@github.com:a/b?x", "file:///etc", "git@github.com:/abs"} {
+		if _, _, ok := sshGitTarget(u); ok {
+			t.Errorf("%q accepted", u)
 		}
 	}
 }

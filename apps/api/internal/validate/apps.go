@@ -63,13 +63,17 @@ func AppName(s string) (string, error) {
 	return s, nil
 }
 
-// GitURL checks a repository URL. Phase 2a takes https URLs only: no
-// credentials (deploy keys arrive in 2b), no query or fragment, a DNS host
-// name or a public IP address, and a plain path. Anything Git could read as
-// a local path, an option or a transport helper (file://, ext::, "-...")
-// is refused.
+// GitURL checks a repository URL: https (public repositories) or SSH
+// (ssh://user@host[:port]/path or user@host:path, cloned with the app's
+// deploy key). No credentials, query or fragment, a DNS host name or a
+// public IP address, and a plain path. Anything Git could read as a local
+// path, an option or a transport helper (file://, ext::, "-...") is
+// refused. The agent checks the same rules again.
 func GitURL(s string) (string, error) {
 	s = strings.TrimSpace(s)
+	if IsSSHGitURL(s) {
+		return s, nil
+	}
 	if len(s) > 512 || !strings.HasPrefix(s, "https://") {
 		return "", ErrGitURL
 	}
@@ -149,4 +153,62 @@ func HealthPath(s string) (string, error) {
 		return "", ErrHealthPath
 	}
 	return s, nil
+}
+
+var (
+	gitSCPRe  = regexp.MustCompile(`^([a-z][a-z0-9_-]{0,31})@([A-Za-z0-9.-]{1,253}):([A-Za-z0-9._~+-]+(/[A-Za-z0-9._~+-]+){0,9}/?)$`)
+	gitUserRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+	sshPathRe = regexp.MustCompile(`^(/[A-Za-z0-9._~+-]+){1,10}/?$`)
+)
+
+// IsSSHGitURL reports whether s is an SSH repository URL this panel can
+// clone with a deploy key: ssh://user@host[:port]/path or user@host:path,
+// with a user (usually "git"), no password, a DNS name or public IPv4
+// address, and a plain path that cannot be read as an option.
+func IsSSHGitURL(s string) bool {
+	if len(s) > 512 || strings.Count(s, "@") != 1 {
+		return false
+	}
+	for _, r := range s {
+		if r <= ' ' || r >= 0x7f || (r != '@' && strings.ContainsRune("#?\\'\"`<>{}|^", r)) {
+			return false
+		}
+	}
+	host, path := "", ""
+	if strings.HasPrefix(s, "ssh://") {
+		u, err := url.Parse(s)
+		if err != nil || u.User == nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" || u.RawPath != "" {
+			return false
+		}
+		if _, hasPw := u.User.Password(); hasPw || !gitUserRe.MatchString(u.User.Username()) {
+			return false
+		}
+		if p := u.Port(); p != "" {
+			if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 || strings.HasPrefix(p, "0") {
+				return false
+			}
+		}
+		host, path = u.Hostname(), u.Path
+		if !sshPathRe.MatchString(path) {
+			return false
+		}
+	} else {
+		m := gitSCPRe.FindStringSubmatch(s)
+		if m == nil {
+			return false
+		}
+		host, path = m[2], m[3]
+	}
+	if strings.HasPrefix(path, "-") || strings.Contains(path, "/../") || strings.HasSuffix(path, "/..") ||
+		strings.HasPrefix(path, "../") || path == ".." || strings.Contains(path, "/./") {
+		return false
+	}
+	if host == "" || strings.Contains(host, ":") || strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".localhost") {
+		return false
+	}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback()
+	}
+	_, err := Domain(host)
+	return err == nil
 }

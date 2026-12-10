@@ -37,9 +37,9 @@ test("an app is added, changed and deleted", async ({ page, user }) => {
     const sheet = page.getByRole("dialog", { name: "New app" })
     await sheet.getByLabel("Name", { exact: true }).fill("shop-api")
     // The browser checks the URL first; the API checks it again.
-    await sheet.getByLabel("Repository URL").fill("git@github.com:acme/shop.git")
+    await sheet.getByLabel("Repository URL").fill("ftp://github.com/acme/shop.git")
     await sheet.getByRole("button", { name: "Add app" }).click()
-    await expect(sheet.getByText("Enter a public https:// repository URL")).toBeVisible()
+    await expect(sheet.getByText("Enter an https:// or SSH repository URL")).toBeVisible()
     await sheet.getByLabel("Repository URL").fill("https://github.com/acme/shop-api.git")
     await expect(sheet.getByLabel("Start command")).toHaveValue("npm start")
     await sheet.getByRole("combobox", { name: "Preset" }).click()

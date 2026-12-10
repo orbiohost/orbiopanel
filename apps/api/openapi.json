@@ -440,7 +440,7 @@
             "type": "string"
           },
           "git_url": {
-            "description": "https only; public repositories (deploy keys arrive later)",
+            "description": "https (public repositories) or SSH: ssh://git@host/path or git@host:path, cloned with the app's deploy key",
             "examples": [
               "https://github.com/acme/shop-api.git"
             ],
@@ -931,7 +931,7 @@
             "type": "string"
           },
           "git_url": {
-            "description": "https only; public repositories (deploy keys arrive later)",
+            "description": "https (public repositories) or SSH: ssh://git@host/path or git@host:path, cloned with the app's deploy key",
             "examples": [
               "https://github.com/acme/shop-api.git"
             ],
@@ -1351,6 +1351,31 @@
         },
         "type": "object"
       },
+      "DeployKeyBody": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "fingerprint": {
+            "examples": [
+              "SHA256:..."
+            ],
+            "type": "string"
+          },
+          "public_key": {
+            "description": "Add this to the repository as a read-only deploy key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key",
+          "fingerprint",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "DomainBody": {
         "additionalProperties": false,
         "properties": {
@@ -1713,6 +1738,30 @@
         ],
         "type": "object"
       },
+      "GitAccessBody": {
+        "additionalProperties": false,
+        "properties": {
+          "deploy_key": {
+            "$ref": "#/components/schemas/DeployKeyBody"
+          },
+          "host_key": {
+            "$ref": "#/components/schemas/HostKeyBody",
+            "description": "Set once an SSH deploy has pinned it"
+          },
+          "ssh": {
+            "description": "The repository URL uses SSH and needs the deploy key",
+            "type": "boolean"
+          },
+          "webhook": {
+            "$ref": "#/components/schemas/WebhookBody",
+            "description": "Set while deploy on push is on"
+          }
+        },
+        "required": [
+          "ssh"
+        ],
+        "type": "object"
+      },
       "GrantsInBody": {
         "additionalProperties": false,
         "properties": {
@@ -1742,6 +1791,23 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "HostKeyBody": {
+        "additionalProperties": false,
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "key": {
+            "description": "The Git server's host key, pinned on the first SSH deploy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "fingerprint"
         ],
         "type": "object"
       },
@@ -3798,6 +3864,53 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "WebhookBody": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "url": {
+            "description": "Payload URL to give GitHub or GitLab (content type application/json)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "WebhookOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "deploy_key": {
+            "$ref": "#/components/schemas/DeployKeyBody"
+          },
+          "host_key": {
+            "$ref": "#/components/schemas/HostKeyBody",
+            "description": "Set once an SSH deploy has pinned it"
+          },
+          "secret": {
+            "description": "Shown once: GitHub's webhook secret or GitLab's secret token",
+            "type": "string"
+          },
+          "ssh": {
+            "description": "The repository URL uses SSH and needs the deploy key",
+            "type": "boolean"
+          },
+          "webhook": {
+            "$ref": "#/components/schemas/WebhookBody",
+            "description": "Set while deploy on push is on"
+          }
+        },
+        "required": [
+          "secret",
+          "ssh"
         ],
         "type": "object"
       },
@@ -5935,6 +6048,98 @@
         ]
       }
     },
+    "/api/v1/apps/{id}/deploy-key": {
+      "delete": {
+        "operationId": "deleteAppDeployKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitAccessBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Remove the app's deploy key",
+        "tags": [
+          "apps"
+        ]
+      },
+      "post": {
+        "operationId": "createAppDeployKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitAccessBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Make a new deploy key for the app (replaces the old one)",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
     "/api/v1/apps/{id}/domains": {
       "get": {
         "operationId": "listAppDomains",
@@ -6192,6 +6397,99 @@
         ]
       }
     },
+    "/api/v1/apps/{id}/git-access": {
+      "get": {
+        "operationId": "getAppGitAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitAccessBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "An app's deploy key, pinned host key and webhook",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/git-host-key": {
+      "delete": {
+        "operationId": "deleteAppGitHostKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitAccessBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Forget the Git server's pinned host key (the next deploy pins the key it sees)",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
     "/api/v1/apps/{id}/releases": {
       "get": {
         "operationId": "listAppReleases",
@@ -6353,6 +6651,98 @@
         "summary": "An app's CPU, memory, network and requests",
         "tags": [
           "stats"
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/webhook": {
+      "delete": {
+        "operationId": "deleteAppWebhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitAccessBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Turn off push-to-deploy",
+        "tags": [
+          "apps"
+        ]
+      },
+      "post": {
+        "operationId": "createAppWebhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookOutBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Turn on push-to-deploy with a new secret (replaces the old one)",
+        "tags": [
+          "apps"
         ]
       }
     },

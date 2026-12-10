@@ -15,7 +15,9 @@ VALUES (@account_id, @name, @runtime, @runtime_version, @preset, @git_url, @git_
 RETURNING *;
 
 -- name: UpdateApp :one
-UPDATE apps SET runtime_version = @runtime_version, preset = @preset, git_url = @git_url,
+-- A new repository URL forgets the pinned host key of the old server.
+UPDATE apps SET git_host_key = CASE WHEN git_url = @git_url THEN git_host_key END,
+  runtime_version = @runtime_version, preset = @preset, git_url = @git_url,
   git_branch = @git_branch, build_cmd = @build_cmd, release_cmd = @release_cmd,
   start_cmd = @start_cmd, health_path = @health_path, updated_at = now()
 WHERE id = @id
@@ -107,3 +109,26 @@ ON CONFLICT (app_id, name) DO UPDATE SET value_sealed = EXCLUDED.value_sealed, u
 
 -- name: DeleteAppEnvExcept :many
 DELETE FROM app_env WHERE app_id = @app_id AND NOT (name = ANY(@keep::text[])) RETURNING name;
+
+-- name: SetAppDeployKey :one
+UPDATE apps SET deploy_key_sealed = @sealed, deploy_key_public = @public_key, deploy_key_created_at = now(), updated_at = now()
+WHERE id = @id RETURNING *;
+
+-- name: ClearAppDeployKey :one
+UPDATE apps SET deploy_key_sealed = NULL, deploy_key_public = NULL, deploy_key_created_at = NULL, updated_at = now()
+WHERE id = @id RETURNING *;
+
+-- name: PinAppGitHostKey :exec
+-- Only the first key is pinned; a later one never replaces it here.
+UPDATE apps SET git_host_key = @host_key WHERE id = @id AND git_host_key IS NULL AND git_url = @git_url;
+
+-- name: ClearAppGitHostKey :one
+UPDATE apps SET git_host_key = NULL, updated_at = now() WHERE id = @id RETURNING *;
+
+-- name: SetAppWebhook :one
+UPDATE apps SET webhook_secret_sealed = @sealed, webhook_created_at = now(), updated_at = now()
+WHERE id = @id RETURNING *;
+
+-- name: ClearAppWebhook :one
+UPDATE apps SET webhook_secret_sealed = NULL, webhook_created_at = NULL, updated_at = now()
+WHERE id = @id RETURNING *;

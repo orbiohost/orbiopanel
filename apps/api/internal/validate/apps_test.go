@@ -21,14 +21,18 @@ func TestAppName(t *testing.T) {
 func TestGitURL(t *testing.T) {
 	for _, ok := range []string{
 		"https://github.com/acme/shop.git", "https://gitlab.example.com/group/sub/app", " https://git.example.org:8443/a/b.git ",
-		"https://8.8.8.8/repo.git",
+		"https://8.8.8.8/repo.git", "git@github.com:acme/shop.git", "ssh://git@github.com/acme/shop.git",
+		"ssh://git@git.example.com:2222/a/b", "deploy@gitlab.example.org:group/sub/repo",
 	} {
 		if _, err := GitURL(ok); err != nil {
 			t.Errorf("refused %q", ok)
 		}
 	}
 	for _, bad := range []string{
-		"", "http://github.com/a/b", "file:///etc/passwd", "ext::sh -c id", "git@github.com:a/b.git", "ssh://git@github.com/a/b",
+		"", "http://github.com/a/b", "file:///etc/passwd", "ext::sh -c id", "github.com:a/b.git", "ssh://github.com/a/b", "git@github.com", "git:pw@github.com:a/b",
+		"ssh://git:pw@github.com/a/b", "git@github.com:-oProxyCommand=id", "git@github.com:../x", "git@github.com:a/b?x",
+		"git@localhost:a/b", "git@10.0.0.1:a/b", "ssh://git@[::1]/a", "git@@github.com:a/b", "-o@github.com:a/b",
+		"git@github.com:/abs", "ssh://git@github.com:0/a", "git@github.com:a b",
 		"https://user:pass@github.com/a/b", "https://token@github.com/a/b", "https://github.com/a/b?x=1", "https://github.com/a/b#x",
 		"https://localhost/a", "https://127.0.0.1/a", "https://10.0.0.1/a", "https://[::1]/a", "https://192.168.1.2/a",
 		"https://github.com", "https://github.com/", "https://github.com/a/../b", "https://github.com/a b", "https://github.com/a/%2e%2e/b",
@@ -93,12 +97,15 @@ func TestEnvName(t *testing.T) {
 }
 
 func FuzzAppInputs(f *testing.F) {
-	for _, s := range []string{"https://github.com/a/b.git", "main", "my-app", "/healthz", "ext::sh", "file:///x"} {
+	for _, s := range []string{"https://github.com/a/b.git", "git@github.com:a/b.git", "ssh://git@h.com:22/a", "main", "my-app", "/healthz", "ext::sh", "file:///x"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
 		if u, err := GitURL(s); err == nil {
-			if !strings.HasPrefix(u, "https://") || strings.ContainsAny(u, "@?# \n\x00") {
+			ssh := IsSSHGitURL(u)
+			if strings.ContainsAny(u, "?# \n\x00") || strings.HasPrefix(u, "-") || strings.Contains(u, "/../") ||
+				(!ssh && (!strings.HasPrefix(u, "https://") || strings.Contains(u, "@"))) ||
+				(ssh && strings.Count(u, "@") != 1) {
 				t.Fatalf("accepted git url %q", u)
 			}
 		}

@@ -20,25 +20,31 @@ type AccountDiskUsage struct {
 }
 
 type App struct {
-	ID               uuid.UUID
-	AccountID        uuid.UUID
-	Name             string
-	Runtime          string
-	RuntimeVersion   string
-	Preset           string
-	GitUrl           string
-	GitBranch        string
-	BuildCmd         string
-	ReleaseCmd       string
-	StartCmd         string
-	HealthPath       string
-	Limits           []byte
-	Status           string
-	CurrentReleaseID *uuid.UUID
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	PortA            int32
-	PortB            int32
+	ID                  uuid.UUID
+	AccountID           uuid.UUID
+	Name                string
+	Runtime             string
+	RuntimeVersion      string
+	Preset              string
+	GitUrl              string
+	GitBranch           string
+	BuildCmd            string
+	ReleaseCmd          string
+	StartCmd            string
+	HealthPath          string
+	Limits              []byte
+	Status              string
+	CurrentReleaseID    *uuid.UUID
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	PortA               int32
+	PortB               int32
+	DeployKeySealed     []byte
+	DeployKeyPublic     *string
+	DeployKeyCreatedAt  *time.Time
+	GitHostKey          *string
+	WebhookSecretSealed []byte
+	WebhookCreatedAt    *time.Time
 }
 
 type AppEnv struct {

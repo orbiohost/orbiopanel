@@ -79,6 +79,12 @@ var (
 	healthRe    = regexp.MustCompile(`^/[!-~]{0,199}$`)
 	envNameRe   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 	gitURLBlock = "#?@\\'\"`<>{}|^"
+	// scp-style SSH URLs: user@host:path (the path relative to the user's
+	// home on the server, as GitHub and GitLab use).
+	gitSCPRe     = regexp.MustCompile(`^([a-z][a-z0-9_-]{0,31})@([A-Za-z0-9.-]{1,253}):([A-Za-z0-9._~+-]+(/[A-Za-z0-9._~+-]+){0,9}/?)$`)
+	gitUserRe    = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+	hostKeyRe    = regexp.MustCompile(`^(ssh-ed25519|ecdsa-sha2-nistp(256|384|521)|ssh-rsa) [A-Za-z0-9+/]{16,}={0,2}$`)
+	deployKeyPEM = "-----BEGIN OPENSSH PRIVATE KEY-----\n"
 )
 
 // validAppRef checks an AppRef and returns the account name, uid, app id
@@ -98,6 +104,67 @@ func (s *Service) validAppRef(ref *agentv1.AppRef) (acct string, uid uint32, id,
 // ValidGitURL repeats the API's rules (P2-C4): https only, a DNS name or a
 // public IP, no credentials, query or fragment, a plain path.
 func ValidGitURL(raw string) bool {
+	_, _, ok := sshGitTarget(raw)
+	return ok || validHTTPSGitURL(raw)
+}
+
+// publicGitHost reports whether h is a DNS name or a public IP address.
+func publicGitHost(h string) bool {
+	if ip, err := netip.ParseAddr(h); err == nil {
+		return ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback()
+	}
+	return ValidHostname(strings.ToLower(h))
+}
+
+// sshGitTarget checks an SSH Git URL (ssh://user@host[:port]/path or
+// user@host:path) and returns its host and port. A user is required (Git
+// servers take keys for one, usually "git"); no password, query, fragment,
+// IPv6 literal or path Git could read another way.
+func sshGitTarget(raw string) (host string, port int, ok bool) {
+	if len(raw) > 512 {
+		return "", 0, false
+	}
+	for _, c := range raw {
+		if c <= ' ' || c >= 0x7f || (c != '@' && strings.ContainsRune(gitURLBlock, c)) {
+			return "", 0, false
+		}
+	}
+	if strings.Count(raw, "@") != 1 {
+		return "", 0, false
+	}
+	pathOK := func(p string) bool {
+		return !strings.Contains(p, "/../") && !strings.HasSuffix(p, "/..") && !strings.HasPrefix(p, "../") && p != ".." &&
+			!strings.Contains(p, "/./") && !strings.HasPrefix(p, "-")
+	}
+	if strings.HasPrefix(raw, "ssh://") {
+		u, err := url.Parse(raw)
+		if err != nil || u.User == nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+			return "", 0, false
+		}
+		if _, hasPw := u.User.Password(); hasPw || !gitUserRe.MatchString(u.User.Username()) {
+			return "", 0, false
+		}
+		host, port = u.Hostname(), 22
+		if p := u.Port(); p != "" {
+			n, err := strconv.Atoi(p)
+			if err != nil || n < 1 || n > 65535 || p[0] == '0' {
+				return "", 0, false
+			}
+			port = n
+		}
+		if strings.Contains(host, ":") || !publicGitHost(host) || !gitPathRe.MatchString(u.Path) || !pathOK(u.Path) {
+			return "", 0, false
+		}
+		return host, port, true
+	}
+	m := gitSCPRe.FindStringSubmatch(raw)
+	if m == nil || !publicGitHost(m[2]) || !pathOK(m[3]) {
+		return "", 0, false
+	}
+	return m[2], 22, true
+}
+
+func validHTTPSGitURL(raw string) bool {
 	if len(raw) > 512 || !strings.HasPrefix(raw, "https://") {
 		return false
 	}
@@ -357,6 +424,12 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 	if err != nil {
 		return err
 	}
+	// SSH clones need the app's deploy key; HTTPS ones never get it.
+	sshHost, sshPort, isSSH := sshGitTarget(req.GetGitUrl())
+	key, pinned := req.GetDeployKey(), req.GetGitHostKey()
+	if isSSH != (len(key) > 0) || (len(key) > 0 && !validDeployKey(key)) || (pinned != "" && (!isSSH || !validHostKey(pinned))) {
+		return errInvalidApp
+	}
 	e, err := s.appUser(acct, uid)
 	if err != nil {
 		return err
@@ -449,6 +522,28 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 	// customer's own taking part (HOME is the empty /tmp).
 	gitEnv := []string{"HOME=/tmp", "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ASKPASS=/bin/false"}
 	git := []string{"git", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "credential.helper=", "-c", "core.hooksPath=/dev/null"}
+	hostSeen := ""
+	if isSSH {
+		// The deploy key and known host go to a private folder in the build
+		// container's tmpfs, as the account, and are removed before any of
+		// the customer's commands run (dropKey below, also on failure).
+		git = append(git, "-c", "protocol.ssh.allow=always")
+		gitEnv = append(gitEnv, "GIT_SSH_COMMAND="+gitSSHCommand(pinned != ""), "GIT_SSH_VARIANT=ssh")
+		if err := s.writeGitSSH(ctx, cname, user, key, knownHostLine(sshHost, sshPort, pinned)); err != nil {
+			return timedOut(err)
+		}
+		if pinned == "" {
+			_ = info(agentv1.BuildStep_BUILD_STEP_CLONE, "First SSH connection to "+sshHost+": its host key will be pinned for later deploys")
+		}
+	}
+	dropKey := func() {
+		if isSSH {
+			rctx, rcancel := context.WithTimeout(cleanup, time.Minute)
+			defer rcancel()
+			_, _ = s.docker.exec(rctx, cname, execSpec{User: user, Cmd: []string{"rm", "-rf", "--", gitSSHDir}, MaxStdout: 1024, MaxStderr: 1024})
+		}
+	}
+	defer dropKey()
 	if code, err := run(agentv1.BuildStep_BUILD_STEP_CLONE, []string{"mkdir", "-p", "--", dir}, nil, ctrHome); err != nil || code != 0 {
 		_ = info(agentv1.BuildStep_BUILD_STEP_CLONE, "Could not create the release folder apps/"+name+"/releases/ (is apps/ a file or a link?)")
 		return timedOut(errCloneFailed)
@@ -496,6 +591,11 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 	if code, err := run(agentv1.BuildStep_BUILD_STEP_CLONE, []string{"rm", "-rf", "--", dir + "/.git"}, nil, dir); err != nil || code != 0 {
 		return timedOut(errCloneFailed)
 	}
+	if isSSH && pinned == "" {
+		hostSeen = s.readHostKey(ctx, cname, user)
+	}
+	// Nothing after the clone needs the key.
+	dropKey()
 
 	// 2. Build and 3. release command: the customer's commands through the
 	// image's fixed entry point. HOME is the account's home, so package
@@ -538,7 +638,7 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 	}
 	failed = false
 	return stream.Send(&agentv1.BuildReleaseResponse{Item: &agentv1.BuildReleaseResponse_Result{
-		Result: &agentv1.BuildResult{CommitSha: sha, CommitMessage: subject},
+		Result: &agentv1.BuildResult{CommitSha: sha, CommitMessage: subject, GitHostKey: hostSeen},
 	}})
 }
 
@@ -975,3 +1075,89 @@ func (s *Service) AppLogs(req *agentv1.AppLogsRequest, stream grpc.ServerStreami
 	}
 	return nil
 }
+
+// gitSSHDir holds the deploy key and known host inside a build container.
+const gitSSHDir = "/tmp/.orbio-git"
+
+// gitSSHCommand is ssh for Git: only the deploy key, no configuration, agent,
+// proxy or local commands, no prompts, and the pinned host key (or the
+// first one seen, recorded, when nothing is pinned yet).
+func gitSSHCommand(pinned bool) string {
+	check := "accept-new"
+	if pinned {
+		check = "yes"
+	}
+	return "ssh -F /dev/null -i " + gitSSHDir + "/id -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes" +
+		" -o UserKnownHostsFile=" + gitSSHDir + "/known_hosts -o GlobalKnownHostsFile=/dev/null" +
+		" -o StrictHostKeyChecking=" + check + " -o HashKnownHosts=no -o UpdateHostKeys=no" +
+		" -o ProxyCommand=none -o ProxyJump=none -o PermitLocalCommand=no -o ForwardAgent=no -o ForwardX11=no" +
+		" -o ConnectTimeout=20 -o ServerAliveInterval=15"
+}
+
+// knownHostLine is the known_hosts entry for a pinned key ("" if none).
+func knownHostLine(host string, port int, key string) string {
+	if key == "" {
+		return ""
+	}
+	h := strings.ToLower(host)
+	if port != 22 {
+		h = "[" + h + "]:" + strconv.Itoa(port)
+	}
+	return h + " " + key + "\n"
+}
+
+// validDeployKey checks that a key looks like an OpenSSH private key: the
+// agent passes it to ssh only, but nothing else belongs in the file.
+func validDeployKey(k []byte) bool {
+	if len(k) > 8192 || !bytes.HasPrefix(k, []byte(deployKeyPEM)) || !bytes.HasSuffix(bytes.TrimRight(k, "\n"), []byte("-----END OPENSSH PRIVATE KEY-----")) {
+		return false
+	}
+	for _, c := range k {
+		if (c < 0x20 && c != '\n') || c >= 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// writeGitSSH puts the key (0600) and the known host into gitSSHDir as the
+// account. The commands are fixed; the key arrives on stdin.
+func (s *Service) writeGitSSH(ctx context.Context, cname, user string, key []byte, known string) error {
+	steps := []execSpec{
+		{User: user, Cmd: []string{"mkdir", "-m", "700", "--", gitSSHDir}},
+		{User: user, Cmd: []string{"sh", "-c", "umask 077 && exec cat > " + gitSSHDir + "/id"}, Stdin: key},
+		{User: user, Cmd: []string{"sh", "-c", "umask 077 && exec cat > " + gitSSHDir + "/known_hosts"}, Stdin: []byte(known)},
+	}
+	for _, st := range steps {
+		st.MaxStdout, st.MaxStderr = 1024, 1024
+		res, err := s.docker.exec(ctx, cname, st)
+		if err != nil {
+			return dockerFailure(err, "prepare deploy key")
+		}
+		if res.ExitCode != 0 {
+			return errCloneFailed
+		}
+	}
+	return nil
+}
+
+// readHostKey returns the host key ssh recorded on the first connection
+// ("<type> <base64>"), or "" if there is none that looks right.
+func (s *Service) readHostKey(ctx context.Context, cname, user string) string {
+	res, err := s.docker.exec(ctx, cname, execSpec{User: user, Cmd: []string{"cat", "--", gitSSHDir + "/known_hosts"}, MaxStdout: 8192, MaxStderr: 1024})
+	if err != nil || res.ExitCode != 0 {
+		return ""
+	}
+	for l := range strings.SplitSeq(string(res.Stdout), "\n") {
+		f := strings.Fields(l)
+		if len(f) >= 3 {
+			if k := f[1] + " " + f[2]; validHostKey(k) {
+				return k
+			}
+		}
+	}
+	return ""
+}
+
+// validHostKey checks a host key as "<type> <base64>", at most 2 KiB.
+func validHostKey(k string) bool { return len(k) <= 2048 && hostKeyRe.MatchString(k) }

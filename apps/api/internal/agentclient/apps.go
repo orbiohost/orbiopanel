@@ -28,6 +28,10 @@ type Build struct {
 	GitURL, GitBranch, Commit          string
 	BuildCmd, ReleaseCmd               string
 	Env                                map[string]string
+	// DeployKey (OpenSSH private key) and the pinned GitHostKey, for SSH
+	// URLs only.
+	DeployKey  []byte
+	GitHostKey string
 }
 
 // envVars turns an app's variables into the agent's list, sorted by name.
@@ -48,7 +52,7 @@ func (c *Client) BuildRelease(ctx context.Context, app App, b Build, onLine func
 	st, err := c.api.BuildRelease(ctx, &agentv1.BuildReleaseRequest{
 		Meta: Meta(ctx), App: app.ref(), ReleaseId: b.ReleaseID, Runtime: b.Runtime, RuntimeVersion: b.RuntimeVersion,
 		GitUrl: b.GitURL, GitBranch: b.GitBranch, Commit: b.Commit, BuildCmd: b.BuildCmd, ReleaseCmd: b.ReleaseCmd,
-		Env: envVars(b.Env),
+		Env: envVars(b.Env), DeployKey: b.DeployKey, GitHostKey: b.GitHostKey,
 	})
 	if err != nil {
 		return nil, err

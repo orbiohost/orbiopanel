@@ -17,6 +17,8 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/agentclient"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/audit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/gitkeys"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/validate"
 )
 
 // App jobs (PLAN §15, Phase 2a).
@@ -106,7 +108,8 @@ func appLimits(a sqlc.HostingAccount, app sqlc.App) accountLimits {
 
 // deployMessages turn agent error codes into lines the customer can act on.
 var deployMessages = map[string]string{
-	"clone_failed":           "Could not clone the repository. Check that the URL and branch are right and that the repository is public.",
+	"clone_failed":           "Could not clone the repository. Check that the URL and branch are right, and that the repository is public or has the app's deploy key.",
+	"deploy_key_required":    "This repository URL uses SSH: create the app's deploy key and add it to the repository first.",
 	"build_failed":           "The build command failed; its output is above.",
 	"release_command_failed": "The release command failed; its output is above. The previous release keeps serving.",
 	"build_timeout":          "The build took longer than 15 minutes and was stopped.",
@@ -264,12 +267,27 @@ func (w *Worker) runAppDeploy(ctx context.Context, rec *Recorder, job sqlc.Job, 
 		rec.Log(ctx, "info", "Deploying %s release %d from %s (branch %s)", app.Name, rel.Number, app.GitUrl, app.GitBranch)
 		rec.Progress(ctx, 5)
 
-		// 1. Build.
+		// 1. Build. An SSH URL clones with the app's deploy key and the
+		// Git server's pinned host key (P2-D5).
+		var deployKey []byte
+		hostKey := ""
+		if validate.IsSSHGitURL(app.GitUrl) {
+			if app.DeployKeySealed == nil {
+				return fail(errors.New("deploy_key_required"))
+			}
+			if deployKey, err = w.Keys.Open(app.DeployKeySealed, gitkeys.DeployKeyAAD(app.ID)); err != nil {
+				return fail(err)
+			}
+			if app.GitHostKey != nil {
+				hostKey = *app.GitHostKey
+			}
+		}
 		lines := 0
 		res, err := w.Agent.BuildRelease(ctx, ag, agentclient.Build{
 			ReleaseID: rel.ID.String(), Runtime: app.Runtime, RuntimeVersion: app.RuntimeVersion,
 			GitURL: app.GitUrl, GitBranch: app.GitBranch, Commit: p.Commit,
 			BuildCmd: app.BuildCmd, ReleaseCmd: app.ReleaseCmd, Env: env,
+			DeployKey: deployKey, GitHostKey: hostKey,
 		}, func(l *agentv1.BuildLine) {
 			level := "info"
 			if l.GetStderr() {
@@ -283,6 +301,14 @@ func (w *Worker) runAppDeploy(ctx context.Context, rec *Recorder, job sqlc.Job, 
 		})
 		if err != nil {
 			return fail(agentFailure(err))
+		}
+		if seen := res.GetGitHostKey(); seen != "" && hostKey == "" {
+			// Only for this URL: a change since the build started wins.
+			if err := w.Q.PinAppGitHostKey(ctx, sqlc.PinAppGitHostKeyParams{ID: app.ID, HostKey: &seen, GitUrl: app.GitUrl}); err != nil {
+				return fail(err)
+			}
+			fp, _ := gitkeys.Fingerprint(seen)
+			rec.Log(ctx, "info", "Pinned the Git server's host key %s; later deploys accept only this key", fp)
 		}
 		sha := res.GetCommitSha()
 		rel.CommitSha, rel.CommitMessage = &sha, res.GetCommitMessage()

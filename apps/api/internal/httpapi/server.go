@@ -115,12 +115,15 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerCron()
 	s.registerStats()
 	s.registerApps()
+	s.registerAppGit()
 	// Raw handlers: streamed downloads and upload chunks are not JSON.
 	r.Get("/api/v1/accounts/{id}/files/download", s.filesDownload)
 	r.Put("/api/v1/accounts/{id}/files/uploads/{upload_id}", s.filesUploadChunk)
 	r.Get("/ws/v1/jobs/{id}", s.wsJob)
 	r.Get("/ws/v1/accounts/{id}/terminal", s.wsTerminal)
 	r.Get("/ws/v1/apps/{id}/logs", s.wsAppLogs)
+	// Git hosts deliver pushes here: no session, the secret proves them.
+	r.Post("/api/v1/hooks/apps/{id}", s.appWebhook)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, http.StatusNotFound, "not_found") })
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
 		writeProblem(w, http.StatusMethodNotAllowed, "method_not_allowed")
@@ -309,6 +312,12 @@ func (s *Server) csrfGuard(next http.Handler) http.Handler {
 		case http.MethodOptions:
 			// No CORS: never answer preflights with allow headers.
 			writeProblem(w, http.StatusForbidden, "cors_forbidden")
+			return
+		}
+		// Webhooks come from Git hosts, not browsers: no session or token,
+		// each delivery is checked against the app's secret instead.
+		if strings.HasPrefix(r.URL.Path, "/api/v1/hooks/") {
+			next.ServeHTTP(w, r)
 			return
 		}
 		p := reqctx.From(r.Context()).Principal

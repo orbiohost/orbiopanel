@@ -33,6 +33,7 @@ type fakeDeployAgent struct {
 	mu        sync.Mutex
 	failBuild bool
 	unhealthy bool
+	hostKey   string // returned by SSH builds without a pinned key
 	builds    []*agentv1.BuildReleaseRequest
 	starts    []*agentv1.StartAppReleaseRequest
 	stops     []*agentv1.StopAppRequest
@@ -60,14 +61,17 @@ func (f *fakeDeployAgent) PruneReleases(_ context.Context, r *agentv1.PruneRelea
 func (f *fakeDeployAgent) BuildRelease(r *agentv1.BuildReleaseRequest, st grpc.ServerStreamingServer[agentv1.BuildReleaseResponse]) error {
 	f.mu.Lock()
 	f.builds = append(f.builds, r)
-	fail := f.failBuild
+	fail, hostKey := f.failBuild, f.hostKey
 	f.mu.Unlock()
+	if len(r.GetDeployKey()) == 0 || r.GetGitHostKey() != "" {
+		hostKey = ""
+	}
 	_ = st.Send(&agentv1.BuildReleaseResponse{Item: &agentv1.BuildReleaseResponse_Line{Line: &agentv1.BuildLine{Step: agentv1.BuildStep_BUILD_STEP_BUILD, Text: "added 12 packages"}}})
 	if fail {
 		return status.Error(codes.Aborted, "build_failed")
 	}
 	return st.Send(&agentv1.BuildReleaseResponse{Item: &agentv1.BuildReleaseResponse_Result{
-		Result: &agentv1.BuildResult{CommitSha: strings.Repeat("ab", 20), CommitMessage: "Add checkout"},
+		Result: &agentv1.BuildResult{CommitSha: strings.Repeat("ab", 20), CommitMessage: "Add checkout", GitHostKey: hostKey},
 	}})
 }
 

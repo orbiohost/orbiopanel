@@ -75,7 +75,7 @@ func TestAppLifecycle(t *testing.T) {
 			t.Errorf("%s=%v: %d %v", field, bad, c, r)
 		}
 	}
-	for _, u := range []string{"https://user:pw@github.com/a/b", "ext::sh -c id", "https://127.0.0.1/a", "git@github.com:a/b.git"} {
+	for _, u := range []string{"https://user:pw@github.com/a/b", "ext::sh -c id", "https://127.0.0.1/a", "-oProxyCommand=x@github.com:a/b", "git@127.0.0.1:a/b.git"} {
 		body := appBodyFor("bad-url")
 		body["git_url"] = u
 		if _, r := b.do("POST", base, body); r["detail"] != "invalid_git_url" {

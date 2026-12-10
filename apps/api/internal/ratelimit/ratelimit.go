@@ -55,6 +55,9 @@ var (
 	// AppLogsPerUser bounds opening live app logs (the page reconnects
 	// after each deploy).
 	AppLogsPerUser = Rule{"app_logs_user", 30, time.Minute}
+	// Webhook deliveries (no session): per sending address and per app.
+	WebhookPerIP  = Rule{"webhook_ip", 60, time.Minute}
+	WebhookPerApp = Rule{"webhook_app", 20, time.Minute}
 )
 
 // Limiter checks rules against Redis.

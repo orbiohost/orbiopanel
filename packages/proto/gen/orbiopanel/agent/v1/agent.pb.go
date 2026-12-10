@@ -7288,7 +7288,14 @@ type BuildReleaseRequest struct {
 	ReleaseCmd string `protobuf:"bytes,10,opt,name=release_cmd,json=releaseCmd,proto3" json:"release_cmd,omitempty"`
 	// The app's environment variables, also set for the build and release
 	// commands.
-	Env           []*EnvVar `protobuf:"bytes,11,rep,name=env,proto3" json:"env,omitempty"`
+	Env []*EnvVar `protobuf:"bytes,11,rep,name=env,proto3" json:"env,omitempty"`
+	// The app's deploy key (an OpenSSH Ed25519 private key) for ssh:// and
+	// scp-style URLs: required for those, refused for https. Used for the
+	// clone only and never logged.
+	DeployKey []byte `protobuf:"bytes,12,opt,name=deploy_key,json=deployKey,proto3" json:"deploy_key,omitempty"`
+	// The Git server's pinned host key ("<type> <base64>") from an earlier
+	// build; empty: the first key seen is accepted and returned.
+	GitHostKey    string `protobuf:"bytes,13,opt,name=git_host_key,json=gitHostKey,proto3" json:"git_host_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7398,6 +7405,20 @@ func (x *BuildReleaseRequest) GetEnv() []*EnvVar {
 		return x.Env
 	}
 	return nil
+}
+
+func (x *BuildReleaseRequest) GetDeployKey() []byte {
+	if x != nil {
+		return x.DeployKey
+	}
+	return nil
+}
+
+func (x *BuildReleaseRequest) GetGitHostKey() string {
+	if x != nil {
+		return x.GitHostKey
+	}
+	return ""
 }
 
 // EnvVar is one of an app's environment variables. Names match
@@ -7523,6 +7544,8 @@ type BuildResult struct {
 	// most 200 characters).
 	CommitSha     string `protobuf:"bytes,1,opt,name=commit_sha,json=commitSha,proto3" json:"commit_sha,omitempty"`
 	CommitMessage string `protobuf:"bytes,2,opt,name=commit_message,json=commitMessage,proto3" json:"commit_message,omitempty"`
+	// For an SSH clone: the host key the server presented ("<type> <base64>").
+	GitHostKey    string `protobuf:"bytes,3,opt,name=git_host_key,json=gitHostKey,proto3" json:"git_host_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7567,6 +7590,13 @@ func (x *BuildResult) GetCommitSha() string {
 func (x *BuildResult) GetCommitMessage() string {
 	if x != nil {
 		return x.CommitMessage
+	}
+	return ""
+}
+
+func (x *BuildResult) GetGitHostKey() string {
+	if x != nil {
+		return x.GitHostKey
 	}
 	return ""
 }
@@ -8798,7 +8828,7 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x06AppRef\x129\n" +
 	"\aaccount\x18\x01 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"\x99\x03\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"\xda\x03\n" +
 	"\x13BuildReleaseRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x12-\n" +
 	"\x03app\x18\x02 \x01(\v2\x1b.orbiopanel.agent.v1.AppRefR\x03app\x12\x1d\n" +
@@ -8814,18 +8844,24 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\vrelease_cmd\x18\n" +
 	" \x01(\tR\n" +
 	"releaseCmd\x12-\n" +
-	"\x03env\x18\v \x03(\v2\x1b.orbiopanel.agent.v1.EnvVarR\x03env\"2\n" +
+	"\x03env\x18\v \x03(\v2\x1b.orbiopanel.agent.v1.EnvVarR\x03env\x12\x1d\n" +
+	"\n" +
+	"deploy_key\x18\f \x01(\fR\tdeployKey\x12 \n" +
+	"\fgit_host_key\x18\r \x01(\tR\n" +
+	"gitHostKey\"2\n" +
 	"\x06EnvVar\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\"k\n" +
 	"\tBuildLine\x122\n" +
 	"\x04step\x18\x01 \x01(\x0e2\x1e.orbiopanel.agent.v1.BuildStepR\x04step\x12\x16\n" +
 	"\x06stderr\x18\x02 \x01(\bR\x06stderr\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"S\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"u\n" +
 	"\vBuildResult\x12\x1d\n" +
 	"\n" +
 	"commit_sha\x18\x01 \x01(\tR\tcommitSha\x12%\n" +
-	"\x0ecommit_message\x18\x02 \x01(\tR\rcommitMessage\"\x90\x01\n" +
+	"\x0ecommit_message\x18\x02 \x01(\tR\rcommitMessage\x12 \n" +
+	"\fgit_host_key\x18\x03 \x01(\tR\n" +
+	"gitHostKey\"\x90\x01\n" +
 	"\x14BuildReleaseResponse\x124\n" +
 	"\x04line\x18\x01 \x01(\v2\x1e.orbiopanel.agent.v1.BuildLineH\x00R\x04line\x12:\n" +
 	"\x06result\x18\x02 \x01(\v2 .orbiopanel.agent.v1.BuildResultH\x00R\x06resultB\x06\n" +
