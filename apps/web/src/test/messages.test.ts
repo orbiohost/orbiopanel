@@ -156,6 +156,13 @@ describe("translations", () => {
       "wp_needs_domain",
       "wp_admin_user_guessable",
       "site_not_active",
+      // Terminal (apps/api terminal_handlers.go and the agent's codes).
+      "terminal_already_open",
+      "terminal_ticket_invalid",
+      "invalid_terminal_size",
+      "shell_busy",
+      "runtime_not_running",
+      "invalid_shell_request",
     ]
     const missing = codes.filter((c) => !enFlat.has(`errors.${c}`))
     expect(missing).toEqual([])

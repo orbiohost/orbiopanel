@@ -230,7 +230,13 @@
     "wp_needs_php": "WordPress needs PHP. Choose a PHP version for this site first.",
     "wp_needs_domain": "Add a domain to this site first.",
     "wp_admin_user_guessable": "Choose a less obvious admin username than \"admin\".",
-    "site_not_active": "This site is still being set up or changed. Try again in a moment."
+    "site_not_active": "This site is still being set up or changed. Try again in a moment.",
+    "terminal_already_open": "A terminal for this account is already open in another tab or window. Close it first.",
+    "terminal_ticket_invalid": "The terminal link expired. Open the terminal again.",
+    "invalid_terminal_size": "The terminal size is not valid.",
+    "shell_busy": "Too many terminals are open in this account. Close one and try again.",
+    "runtime_not_running": "The account's container isn't running. Wait for it to start, then try again.",
+    "invalid_shell_request": "The terminal request was not valid."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -496,7 +502,9 @@
     "wp_scan_finish": "Finished a WordPress check",
     "wp_update_finish": "Finished a WordPress update",
     "wp_lscache_finish": "Finished a LiteSpeed Cache change",
-    "wp_purge_finish": "Finished a cache purge"
+    "wp_purge_finish": "Finished a cache purge",
+    "terminal_open": "Opened a terminal",
+    "terminal_close": "Closed a terminal"
   },
   "settings": {
     "title": "Settings",
@@ -1047,5 +1055,37 @@
     "status_parent": "Parent theme",
     "status_must-use": "Must-use",
     "status_dropin": "Drop-in"
+  },
+  "terminal": {
+    "no_accounts_title": "No hosting accounts yet",
+    "no_accounts_desc": "The terminal opens in a hosting account. An administrator creates accounts.",
+    "account_label": "Hosting account",
+    "title": "Terminal: {name}",
+    "desc": "A shell inside this account's container, as the account's user.",
+    "status_connecting": "Connecting…",
+    "status_connected": "Connected",
+    "close": "Close terminal",
+    "suspended": "This account is suspended, so its terminal can't be opened.",
+    "ended_title": "Terminal closed",
+    "reason_closed": "You closed the terminal.",
+    "reason_exited": "The shell ended.",
+    "reason_exited_code": "The shell ended (exit code {code}).",
+    "reason_idle": "It closed after 15 minutes without input.",
+    "reason_max_duration": "It closed after 4 hours, the longest a terminal stays open.",
+    "reason_session_ended": "Your sign-in ended, so the terminal closed.",
+    "reason_account_unavailable": "The account was suspended or is being deleted, or its container isn't running.",
+    "reason_agent_error": "The server couldn't keep the terminal running. Try again.",
+    "reason_server_stopped": "The panel restarted. Open the terminal again.",
+    "reason_disconnected": "The connection was lost.",
+    "idle_warning": "No input for a while: the terminal closes in {seconds} seconds unless you type something.",
+    "input_label": "Terminal for {name}",
+    "leave_hint": "To move focus out of the terminal with the keyboard, press <keys></keys>.",
+    "screen_reader": "Screen reader mode",
+    "point_container": "The shell runs inside the account's container as the account's user, never on the server itself. The account's files are in /home/site.",
+    "point_reauth": "You'll be asked to confirm it's you if you haven't in the last 5 minutes.",
+    "point_idle": "It closes after 15 minutes without input, and when you sign out.",
+    "point_audit": "Opening and closing are recorded in the activity log. What you type is not recorded.",
+    "open": "Open terminal",
+    "open_again": "Open again"
   }
 }
