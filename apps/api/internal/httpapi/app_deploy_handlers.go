@@ -30,7 +30,7 @@ type releaseBody struct {
 	Number        int32      `json:"number"`
 	CommitSHA     string     `json:"commit_sha" doc:"Empty until the clone has finished"`
 	CommitMessage string     `json:"commit_message"`
-	Status        string     `json:"status" enum:"building,ready,failed,live,retired"`
+	Status        string     `json:"status" enum:"building,ready,failed,live,retired,pruned" doc:"retired: kept for rollback; pruned: its folder was removed"`
 	Error         string     `json:"error,omitempty" doc:"Why the release failed, readable"`
 	JobID         *uuid.UUID `json:"job_id" doc:"The deploy job, with its build log"`
 	CreatedAt     time.Time  `json:"created_at"`
@@ -118,6 +118,48 @@ func (s *Server) registerAppDeploys() {
 				meta["commit"] = in.Body.Commit
 			}
 			_ = s.Audit.Write(ctx, audit.Entry{Action: "app.deploy", TargetType: "app", TargetID: app.ID.String(), Metadata: meta})
+			out := &appJobOut{}
+			out.Body.App, out.Body.Job = toApp(row), toJobBody(job)
+			return out, nil
+		})
+
+	type rollbackIn struct {
+		ID        uuid.UUID `path:"id"`
+		ReleaseID uuid.UUID `path:"release_id"`
+	}
+	huma.Register(s.api, accepted("rollbackApp", http.MethodPost, "/api/v1/apps/{id}/releases/{release_id}/rollback", "Start a kept release again and switch to it when healthy"),
+		func(ctx context.Context, in *rollbackIn) (*appJobOut, error) {
+			app, a, err := s.loadAppAs(ctx, in.ID, authz.AppDeploy, ratelimit.DeployPerUser)
+			if err != nil {
+				return nil, err
+			}
+			rel, err := s.Q.GetAppReleaseFor(ctx, sqlc.GetAppReleaseForParams{ID: in.ReleaseID, AppID: app.ID})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, errNotFound()
+			} else if err != nil {
+				return nil, errInternal()
+			}
+			if rel.Status != "retired" {
+				return nil, apiErr(http.StatusConflict, "release_not_available")
+			}
+			if err := s.checkNodeVersion(ctx, app.RuntimeVersion); err != nil {
+				return nil, err
+			}
+			row, err := s.Q.StartAppDeploy(ctx, app.ID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, apiErr(http.StatusConflict, "app_busy")
+			} else if err != nil {
+				return nil, errInternal()
+			}
+			p, _ := s.active(ctx)
+			job, err := s.Jobs.EnqueueAppSwitch(ctx, p.UserID, a.ID, app.ID, rel.ID, jobs.ModeRollback)
+			if err != nil {
+				_ = s.Q.SetAppStatus(context.WithoutCancel(ctx), sqlc.SetAppStatusParams{ID: app.ID, Status: app.Status})
+				return nil, errInternal()
+			}
+			_ = s.Audit.Write(ctx, audit.Entry{Action: "app.rollback", TargetType: "app", TargetID: app.ID.String(), Metadata: map[string]any{
+				"account": a.Name, "app": app.Name, "job_id": job.ID.String(), "release": rel.Number,
+			}})
 			out := &appJobOut{}
 			out.Body.App, out.Body.Job = toApp(row), toJobBody(job)
 			return out, nil

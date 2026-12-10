@@ -92,7 +92,12 @@
     "git_url": "Enter a public https:// repository URL, such as https://github.com/acme/shop.git.",
     "git_branch": "Enter a branch name such as main.",
     "app_command": "Use one line, up to 4096 characters.",
-    "health_path": "Start the path with /, such as /health."
+    "health_path": "Start the path with /, such as /health.",
+    "env_name": "Use letters, digits and _, starting with a letter or _ (at most 128).",
+    "env_reserved": "PORT, HOME, PATH and names starting with ORBIO_ are set by the panel.",
+    "env_value": "Values can be at most 8,192 characters and cannot contain null characters.",
+    "env_duplicate": "This name is used twice.",
+    "env_max": "An app can have at most 100 variables."
   },
   "password_strength": {
     "empty": "",
@@ -260,7 +265,10 @@
     "apps_unavailable": "Apps are not available on this server yet.",
     "runtime_version_unavailable": "This server doesn't offer that version.",
     "app_busy": "The app is being deployed. Try again when it has finished.",
-    "invalid_commit": "Enter a full commit SHA (40 hexadecimal characters)."
+    "invalid_commit": "Enter a full commit SHA (40 hexadecimal characters).",
+    "invalid_env": "A variable name or value is not allowed.",
+    "env_value_required": "Enter a value for each new variable.",
+    "release_not_available": "This release can no longer be started. Only earlier releases that are still kept can be rolled back to."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -535,7 +543,9 @@
     "app_deploy": "Deployed an app",
     "app_deploy_finish": "App deploy finished",
     "app_domain_add": "Added a domain to an app",
-    "app_domain_delete": "Removed a domain from an app"
+    "app_domain_delete": "Removed a domain from an app",
+    "app_rollback": "Rolled back an app",
+    "app_env_update": "Changed an app's environment variables"
   },
   "settings": {
     "title": "Settings",
@@ -1341,6 +1351,29 @@
     "release_failed": "Failed",
     "release_building": "Building",
     "release_ready": "Built",
-    "release_retired": "Retired"
+    "release_retired": "Retired",
+    "env_title": "Environment variables",
+    "env_desc": "Passed to the build, the release command and the app. Values are stored encrypted and never shown again after saving.",
+    "env_edit": "Edit variables",
+    "env_none": "No variables yet.",
+    "env_none_hint": "Add settings and secrets such as DATABASE_URL here instead of in the repository.",
+    "env_sheet_desc": "Names use letters, digits and _. Leave a saved value empty to keep it. Saving restarts a running app without downtime.",
+    "env_add": "Add variable",
+    "env_save": "Save variables",
+    "env_name_label": "Name of variable {n}",
+    "env_value_label": "Value of variable {n}",
+    "env_remove": "Remove variable {n}",
+    "env_saved_placeholder": "Saved value (unchanged)",
+    "env_saved_restart": "Variables saved. The app is restarting with them.",
+    "env_saved_next": "Variables saved. They apply on the next deploy.",
+    "col_value": "Value",
+    "col_updated": "Changed",
+    "job_restart": "Restart with new variables",
+    "job_rollback": "Rollback",
+    "rollback": "Roll back",
+    "rollback_for": "Roll back to release #{number}",
+    "rollback_title": "Roll back to release #{number}?",
+    "rollback_desc": "Release #{number} ({commit}) starts again with the app's current settings and variables, without a rebuild. Its domains switch over once it is healthy; until then the live release keeps serving.",
+    "release_pruned": "Removed"
   }
 }

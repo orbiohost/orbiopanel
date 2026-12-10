@@ -218,11 +218,17 @@ service AgentService {
   // Starts a built release in a new container published on host_port
   // (127.0.0.1 only) and requests health_path until it answers 2xx or 3xx
   // (60 s). An unhealthy container is removed and its last log lines
-  // returned; other containers of the app are not touched.
+  // returned; other containers of the app are not touched. The container
+  // is named after the release and the port, so a release can start again
+  // next to itself (rollback, restart). "release_missing" if the release
+  // folder is gone.
   rpc StartAppRelease(StartAppReleaseRequest) returns (StartAppReleaseResponse);
   // Removes the app's containers, except the one running keep_release_id
-  // if set. Succeeds if there are none.
+  // (on keep_port, if set). Succeeds if there are none.
   rpc StopApp(StopAppRequest) returns (StopAppResponse);
+  // Removes the app's release folders whose ids are not in keep (as the
+  // account's user, never following links). Other names are left alone.
+  rpc PruneReleases(PruneReleasesRequest) returns (PruneReleasesResponse);
   // Removes every container of the app and its folder in the home (as the
   // account's user). Succeeds if they are already gone.
   rpc RemoveApp(RemoveAppRequest) returns (RemoveAppResponse);
@@ -1073,6 +1079,17 @@ message BuildReleaseRequest {
   // characters. Run by bash inside the container; empty skips the step.
   string build_cmd = 9;
   string release_cmd = 10;
+  // The app's environment variables, also set for the build and release
+  // commands.
+  repeated EnvVar env = 11;
+}
+
+// EnvVar is one of an app's environment variables. Names match
+// [A-Za-z_][A-Za-z0-9_]{0,127} and are not PORT, HOME, PATH or ORBIO_*;
+// values are UTF-8 without NUL, at most 8 KiB; at most 100 per app.
+message EnvVar {
+  string name = 1;
+  string value = 2;
 }
 
 enum BuildStep {
@@ -1119,6 +1136,7 @@ message StartAppReleaseRequest {
   // Loopback port to publish the app on (1024..65535).
   uint32 host_port = 8;
   RuntimeLimits limits = 9;
+  repeated EnvVar env = 10;
 }
 
 message StartAppReleaseResponse {
@@ -1134,6 +1152,7 @@ message StopAppRequest {
   AppRef app = 2;
   // Release whose container keeps running; empty removes them all.
   string keep_release_id = 3;
+  uint32 keep_port = 4;
 }
 
 message StopAppResponse {
@@ -1147,4 +1166,14 @@ message RemoveAppRequest {
 
 message RemoveAppResponse {
   bool removed = 1;
+}
+
+message PruneReleasesRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+  repeated string keep = 3;
+}
+
+message PruneReleasesResponse {
+  uint32 removed = 1;
 }

@@ -35,6 +35,14 @@ type fakeDeployAgent struct {
 	stops     []*agentv1.StopAppRequest
 	edges     [][]*agentv1.EdgeHost
 	removed   []*agentv1.RemoveAppRequest
+	prunes    [][]string
+}
+
+func (f *fakeDeployAgent) PruneReleases(_ context.Context, r *agentv1.PruneReleasesRequest) (*agentv1.PruneReleasesResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.prunes = append(f.prunes, r.GetKeep())
+	return &agentv1.PruneReleasesResponse{Removed: 1}, nil
 }
 
 func (f *fakeDeployAgent) BuildRelease(r *agentv1.BuildReleaseRequest, st grpc.ServerStreamingServer[agentv1.BuildReleaseResponse]) error {
@@ -101,7 +109,7 @@ func (f *fakeDeployAgent) hostFor(name string) *agentv1.EdgeHost {
 func (e *env) runAppJob(agent agentv1.AgentServiceServer, kind string, job map[string]any, accountID uuid.UUID, app map[string]any) {
 	e.t.Helper()
 	w := &jobs.Worker{
-		Pool: e.pool, Q: e.q, Redis: e.rdb, Agent: startFakeAgent(e.t, agent),
+		Pool: e.pool, Q: e.q, Redis: e.rdb, Agent: startFakeAgent(e.t, agent), Keys: e.keys,
 		Audit: audit.New(e.pool, slog.New(slog.NewTextHandler(io.Discard, nil))),
 		Log:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
@@ -237,12 +245,120 @@ func TestAppDeploy(t *testing.T) {
 		t.Fatalf("edge moved after failures: %v", h)
 	}
 
-	// Someone else cannot deploy or see releases.
+	rel1, rel2 := rel[3].(map[string]any)["id"].(string), rel[2].(map[string]any)["id"].(string)
+
+	// 5. Environment variables: sealed, names only, and saving restarts
+	// the live release (2, on B) on port A with them.
+	if c, r := b.do("PUT", "/api/v1/apps/"+id+"/env", map[string]any{"vars": []any{map[string]any{"name": "PORT", "value": "1"}}}); c != 422 || r["detail"] != "invalid_env" {
+		t.Fatalf("PORT: %d %v", c, r)
+	}
+	if c, r := b.do("PUT", "/api/v1/apps/"+id+"/env", map[string]any{"vars": []any{map[string]any{"name": "NEW"}}}); c != 422 || r["detail"] != "env_value_required" {
+		t.Fatalf("no value: %d %v", c, r)
+	}
+	envOut := b.must(200, "PUT", "/api/v1/apps/"+id+"/env", map[string]any{"vars": []any{
+		map[string]any{"name": "DATABASE_URL", "value": "mysql://secret-pw@db/shop"},
+		map[string]any{"name": "NODE_ENV", "value": "staging"},
+	}})
+	restart, _ := envOut["job"].(map[string]any)
+	if restart == nil || len(envOut["items"].([]any)) != 2 {
+		t.Fatalf("env = %v", envOut)
+	}
+	listed := b.must(200, "GET", "/api/v1/apps/"+id+"/env", nil)
+	if raw, _ := json.Marshal(listed); strings.Contains(string(raw), "secret-pw") {
+		t.Fatalf("value returned: %s", raw)
+	}
+	var sealed []byte
+	if err := e.pool.QueryRow(ctx, "SELECT value_sealed FROM app_env WHERE app_id = $1 AND name = 'DATABASE_URL'", id).Scan(&sealed); err != nil ||
+		strings.Contains(string(sealed), "secret-pw") {
+		t.Fatalf("stored in the clear (%v)", err)
+	}
+	nBuilds := len(agent.builds)
+	e.runAppJob(agent, jobs.TypeAppDeploy, restart, acc.ID, map[string]any{"app_id": id, "release_id": rel2, "mode": jobs.ModeRestart})
+	st := agent.starts[len(agent.starts)-1]
+	envs := map[string]string{}
+	for _, v := range st.GetEnv() {
+		envs[v.GetName()] = v.GetValue()
+	}
+	if st.GetReleaseId() != rel2 || st.GetHostPort() != uint32(portA) || envs["DATABASE_URL"] != "mysql://secret-pw@db/shop" || len(agent.builds) != nBuilds { //nolint:gosec // test
+		t.Fatalf("restart start = %v", st)
+	}
+	if s := agent.stops[len(agent.stops)-1]; s.GetKeepReleaseId() != rel2 || s.GetKeepPort() != uint32(portA) { //nolint:gosec // test
+		t.Fatalf("restart stop = %v", s)
+	}
+	if h := agent.hostFor(domain); h.GetUpstreamPort() != uint32(portA) { //nolint:gosec // test
+		t.Fatalf("edge after restart = %v", h)
+	}
+	if !strings.Contains(e.jobLog(restart["id"].(string)), "Restarting shop-api release 2") {
+		t.Fatal("restart log")
+	}
+	// Keeping a value by leaving it out; removing a name.
+	envOut = b.must(200, "PUT", "/api/v1/apps/"+id+"/env", map[string]any{"vars": []any{map[string]any{"name": "DATABASE_URL"}}})
+	if items := envOut["items"].([]any); len(items) != 1 || items[0].(map[string]any)["name"] != "DATABASE_URL" {
+		t.Fatalf("env = %v", envOut)
+	}
+	e.runAppJob(agent, jobs.TypeAppDeploy, envOut["job"].(map[string]any), acc.ID, map[string]any{"app_id": id, "release_id": rel2, "mode": jobs.ModeRestart})
+	if st := agent.starts[len(agent.starts)-1]; len(st.GetEnv()) != 1 || st.GetEnv()[0].GetValue() != "mysql://secret-pw@db/shop" {
+		t.Fatalf("kept value = %v", st.GetEnv())
+	}
+	var auditMeta string
+	if err := e.pool.QueryRow(ctx, "SELECT metadata::text FROM audit_log WHERE action = 'app.env.update' AND target_id = $1 ORDER BY id DESC LIMIT 1", id).Scan(&auditMeta); err != nil ||
+		strings.Contains(auditMeta, "secret-pw") || !strings.Contains(auditMeta, "NODE_ENV") {
+		t.Fatalf("audit = %q (%v)", auditMeta, err)
+	}
+
+	// 6. Rollback to release 1: no build, on the free port, with the env.
+	if _, r := b.do("POST", "/api/v1/apps/"+id+"/releases/"+rel[0].(map[string]any)["id"].(string)+"/rollback", nil); r["detail"] != "release_not_available" {
+		t.Fatalf("rollback to a failed release: %v", r)
+	}
+	if _, r := b.do("POST", "/api/v1/apps/"+id+"/releases/"+rel2+"/rollback", nil); r["detail"] != "release_not_available" {
+		t.Fatalf("rollback to the live release: %v", r)
+	}
+	out = b.must(202, "POST", "/api/v1/apps/"+id+"/releases/"+rel1+"/rollback", nil)
+	e.runAppJob(agent, jobs.TypeAppDeploy, out["job"].(map[string]any), acc.ID, map[string]any{"app_id": id, "release_id": rel1, "mode": jobs.ModeRollback})
+	if st := agent.starts[len(agent.starts)-1]; st.GetReleaseId() != rel1 || len(agent.builds) != nBuilds || len(st.GetEnv()) != 1 {
+		t.Fatalf("rollback start = %v", st)
+	}
+	if got := b.must(200, "GET", "/api/v1/apps/"+id, nil); got["current_release_id"] != rel1 || got["status"] != "running" {
+		t.Fatalf("after rollback = %v", got)
+	}
+
+	// 7. Pruning keeps the live release and the newest four others.
+	for n := 5; n <= 9; n++ {
+		if _, err := e.pool.Exec(ctx, "INSERT INTO app_releases (app_id, number, status, commit_sha) VALUES ($1, $2, 'retired', $3)",
+			id, n, strings.Repeat("ef", 20)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	envOut = b.must(200, "PUT", "/api/v1/apps/"+id+"/env", map[string]any{"vars": []any{}})
+	e.runAppJob(agent, jobs.TypeAppDeploy, envOut["job"].(map[string]any), acc.ID, map[string]any{"app_id": id, "release_id": rel1, "mode": jobs.ModeRestart})
+	keep := agent.prunes[len(agent.prunes)-1]
+	if len(keep) != 5 || keep[0] != rel1 {
+		t.Fatalf("kept %v", keep)
+	}
+	var pruned []int32
+	rows, _ := e.pool.Query(ctx, "SELECT number FROM app_releases WHERE app_id = $1 AND status = 'pruned' ORDER BY number", id)
+	for rows.Next() {
+		var n int32
+		_ = rows.Scan(&n)
+		pruned = append(pruned, n)
+	}
+	rows.Close()
+	if len(pruned) != 2 || pruned[0] != 2 || pruned[1] != 5 {
+		t.Fatalf("pruned = %v", pruned)
+	}
+	if _, r := b.do("POST", "/api/v1/apps/"+id+"/releases/"+rel2+"/rollback", nil); r["detail"] != "release_not_available" {
+		t.Fatalf("rollback to a pruned release: %v", r)
+	}
+
+	// Someone else cannot deploy, roll back, see releases or variables.
 	_, otherEmail := e.createUser(authz.RoleUser)
 	ob := e.browser()
 	ob.login(otherEmail)
 	ob.must(404, "POST", "/api/v1/apps/"+id+"/deploy", map[string]any{})
 	ob.must(404, "GET", "/api/v1/apps/"+id+"/releases", nil)
+	ob.must(404, "GET", "/api/v1/apps/"+id+"/env", nil)
+	ob.must(404, "PUT", "/api/v1/apps/"+id+"/env", map[string]any{"vars": []any{}})
+	ob.must(404, "POST", "/api/v1/apps/"+id+"/releases/"+rel1+"/rollback", nil)
 
 	// Deleting removes the domain from the edge, then the app's files.
 	ds := b.must(200, "GET", "/api/v1/apps/"+id+"/domains", nil)["items"].([]any)

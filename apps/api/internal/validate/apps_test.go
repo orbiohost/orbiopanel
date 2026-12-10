@@ -76,6 +76,22 @@ func TestAppCommandAndHealthPath(t *testing.T) {
 	}
 }
 
+func TestEnvName(t *testing.T) {
+	for _, n := range []string{"DATABASE_URL", "_x", "node_env", "A1"} {
+		if _, err := EnvName(n); err != nil {
+			t.Errorf("%q refused", n)
+		}
+	}
+	for _, n := range []string{"", "1A", "A-B", "A B", "PORT", "port", "Home", "PATH", "ORBIO_CMD", "orbio_x", "A=B", strings.Repeat("A", 129)} {
+		if _, err := EnvName(n); err == nil {
+			t.Errorf("%q accepted", n)
+		}
+	}
+	if EnvValue("multi\nline  ") != nil || EnvValue("a\x00") == nil || EnvValue(strings.Repeat("x", MaxEnvValue+1)) == nil || EnvValue("\xff") == nil {
+		t.Fatal("EnvValue")
+	}
+}
+
 func FuzzAppInputs(f *testing.F) {
 	for _, s := range []string{"https://github.com/a/b.git", "main", "my-app", "/healthz", "ext::sh", "file:///x"} {
 		f.Add(s)
@@ -91,6 +107,13 @@ func FuzzAppInputs(f *testing.F) {
 		}
 		if n, err := AppName(s); err == nil && !appNameRe.MatchString(n) {
 			t.Fatalf("accepted name %q", n)
+		}
+		if n, err := EnvName(s); err == nil && (strings.ContainsAny(n, "=-. \x00") || strings.EqualFold(n, "port") ||
+			strings.HasPrefix(strings.ToUpper(n), "ORBIO_")) {
+			t.Fatalf("accepted variable name %q", n)
+		}
+		if EnvValue(s) == nil && strings.ContainsRune(s, 0) {
+			t.Fatalf("accepted value %q", s)
 		}
 	})
 }

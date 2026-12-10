@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import https from "node:https"
 
 import { createAccount, deleteAccount } from "./support/accounts"
@@ -46,6 +47,28 @@ async function fetchEdge(host: string, check: (a: { status: number; body: string
   }
 }
 
+// The app's running containers (the dev agent and this test share Docker).
+function appContainers(appId: string): string[] {
+  return execFileSync("docker", [
+    "ps",
+    "--filter",
+    `label=org.orbiopanel.app=${appId}`,
+    "--filter",
+    "label=org.orbiopanel.kind=app",
+    "--format",
+    "{{.Names}}",
+  ])
+    .toString()
+    .split("\n")
+    .filter(Boolean)
+}
+
+function containerEnv(name: string): string[] {
+  return JSON.parse(
+    execFileSync("docker", ["inspect", "-f", "{{json .Config.Env}}", name]).toString(),
+  ) as string[]
+}
+
 test("an app is deployed from Git and served on its domain", async ({ page, user }) => {
   test.setTimeout(900_000)
   const account = `e2ed${Date.now().toString(36)}`.slice(0, 16)
@@ -85,6 +108,7 @@ test("an app is deployed from Git and served on its domain", async ({ page, user
   await expect(page.getByText("App added")).toBeVisible()
   await page.getByRole("link", { name: "hello", exact: true }).click()
   await expect(page.getByRole("heading", { name: "hello", level: 1 })).toBeVisible()
+  const appId = new URL(page.url()).pathname.split("/").pop() ?? ""
   await expect(page.getByText("Not deployed yet.")).toBeVisible()
 
   // A domain first: it answers 503 until the first deploy.
@@ -121,6 +145,40 @@ test("an app is deployed from Git and served on its domain", async ({ page, user
   await setPanelTheme(page, "dark")
   await axe(page, "app detail (dark)")
   await setPanelTheme(page, "light")
+
+  // Phase 2a step 3. A variable: saving restarts the live release on the
+  // other port with it, and only the new container is left running.
+  const log = page.getByRole("log", { name: "Job log" })
+  await page.getByTestId("edit-env").click()
+  const envSheet = page.getByRole("dialog", { name: "Environment variables" })
+  await envSheet.getByTestId("add-env").click()
+  await envSheet.getByLabel("Name of variable 1").fill("GREETING")
+  await envSheet.getByLabel("Value of variable 1").fill("hello from e2e")
+  await axe(page, "app variables sheet")
+  await envSheet.getByRole("button", { name: "Save variables" }).click()
+  await expect(page.getByText("Variables saved. The app is restarting with them.")).toBeVisible()
+  await expect(log).toContainText("Restarting hello release 1", { timeout: 60_000 })
+  await expect(log).toContainText("hello is live: release 1", { timeout: 180_000 })
+  await expect(page.getByRole("row").filter({ hasText: "GREETING" })).toBeVisible()
+  await expect.poll(() => appContainers(appId).length).toBe(1)
+  expect(containerEnv(appContainers(appId)[0] ?? "")).toContain("GREETING=hello from e2e")
+  await fetchEdge(domain, (a) => a.status === 200 && a.body.includes("Getting Started"))
+
+  // A second deploy, then a rollback to release 1 without a rebuild.
+  await expect(deployButton).toBeEnabled()
+  await deployButton.click()
+  await expect(log).toContainText("is live: release 2", { timeout: 600_000 })
+  await expect(page.getByRole("row").filter({ hasText: "#2" })).toContainText("Live")
+  await page.getByRole("button", { name: "Roll back to release #1" }).click()
+  const rollback = page.getByRole("alertdialog", { name: "Roll back to release #1?" })
+  await rollback.getByRole("button", { name: "Roll back" }).click()
+  await expect(log).toContainText("Rolling hello back to release 1", { timeout: 60_000 })
+  await expect(log).toContainText("hello is live: release 1", { timeout: 180_000 })
+  await expect(log).not.toContainText("[build]")
+  await expect(page.getByRole("row").filter({ hasText: "#1" })).toContainText("Live")
+  await expect(page.getByRole("row").filter({ hasText: "#2" })).toContainText("Retired")
+  await expect.poll(() => appContainers(appId).length).toBe(1)
+  await fetchEdge(domain, (a) => a.status === 200 && a.body.includes("Getting Started"))
 
   // Deleting the app takes its domain off the edge.
   await chooseAccount()

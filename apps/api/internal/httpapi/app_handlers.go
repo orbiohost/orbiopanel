@@ -437,4 +437,5 @@ func (s *Server) registerApps() {
 	})
 
 	s.registerAppDeploys()
+	s.registerAppEnv()
 }

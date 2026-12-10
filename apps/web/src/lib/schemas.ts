@@ -244,3 +244,37 @@ export const appSchema = z.object({
     .trim()
     .regex(/^(\/[!-~]{0,199})?$/, "health_path"),
 })
+
+const ENV_RESERVED = new Set(["PORT", "HOME", "PATH"])
+
+/** An app's environment variables; the API checks the same rules. A saved
+ * variable whose value is left empty keeps its value. */
+export const envVarsSchema = z.object({
+  vars: z
+    .array(
+      z.object({
+        name: z
+          .string()
+          .trim()
+          .regex(/^[A-Za-z_][A-Za-z0-9_]{0,127}$/, "env_name")
+          .refine(
+            (v) => !ENV_RESERVED.has(v.toUpperCase()) && !v.toUpperCase().startsWith("ORBIO_"),
+            "env_reserved",
+          ),
+        value: z
+          .string()
+          .max(8192, "env_value")
+          .refine((v) => !v.includes("\u0000"), "env_value"),
+        saved: z.boolean(),
+      }),
+    )
+    .max(100, "env_max")
+    .superRefine((vars, ctx) => {
+      const seen = new Set<string>()
+      vars.forEach((v, i) => {
+        const n = v.name.trim()
+        if (seen.has(n)) ctx.addIssue({ code: "custom", path: [i, "name"], message: "env_duplicate" })
+        seen.add(n)
+      })
+    }),
+})

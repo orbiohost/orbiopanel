@@ -3,6 +3,9 @@ package commands
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +13,7 @@ import (
 
 	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/status"
 )
 
 const (
@@ -43,10 +47,24 @@ func (f *fakeBuildStream) lines() []string {
 
 func newAppsService(t *testing.T) (*Service, *fakeDocker) {
 	t.Helper()
-	s, _, d := newRuntimeService(t)
+	s, h, d := newRuntimeService(t)
 	s.Runtime.NodeImage = "orbiopanel/node:test"
 	s.Runtime.NodeVersions = []string{"22", "24"}
+	h.homeDir = t.TempDir()
+	for _, rid := range []string{relA, relB} {
+		mkRelease(t, s, rid)
+	}
 	return s, d
+}
+
+// mkRelease makes a built release folder in the test home.
+func mkRelease(t *testing.T, s *Service, rid string) string {
+	t.Helper()
+	dir := filepath.Join(s.host.(*fakeHost).homeDir, "apps", "shop-api", "releases", rid)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 func appRef() *agentv1.AppRef {
@@ -283,7 +301,7 @@ func TestStartAppReleaseHealthy(t *testing.T) {
 	if asked != "http://127.0.0.1:40001/healthz" {
 		t.Fatalf("health URL = %q", asked)
 	}
-	c := d.containers[appContainer(relA)]
+	c := d.containers[appContainer(relA, 40001)]
 	if c == nil || c.state != "running" {
 		t.Fatal("app container not running")
 	}
@@ -315,7 +333,7 @@ func TestStartAppReleaseUnhealthy(t *testing.T) {
 func TestStartAppReleaseExited(t *testing.T) {
 	s, d := newAppsService(t)
 	stubHealth(t, func(string) (int, error) {
-		d.containers[appContainer(relA)].state = "exited"
+		d.containers[appContainer(relA, 40001)].state = "exited"
 		return 0, errors.New("refused")
 	})
 	r, err := s.StartAppRelease(context.Background(), startReq(relA, 40001))
@@ -336,7 +354,7 @@ func TestStopAppKeepsLiveRelease(t *testing.T) {
 	if err != nil || r.GetRemoved() != 1 {
 		t.Fatalf("r = %v, err = %v", r, err)
 	}
-	if _, ok := d.containers[appContainer(relB)]; !ok || len(d.containers) != 1 {
+	if _, ok := d.containers[appContainer(relB, 40002)]; !ok || len(d.containers) != 1 {
 		t.Fatalf("containers = %v", d.containers)
 	}
 	// Suspending the account stops it; removing the runtime removes it.
@@ -345,7 +363,7 @@ func TestStopAppKeepsLiveRelease(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if d.containers[appContainer(relB)].state != "exited" {
+	if d.containers[appContainer(relB, 40002)].state != "exited" {
 		t.Fatal("app still running while suspended")
 	}
 	if _, err := s.RemoveAccountRuntime(context.Background(), &agentv1.RemoveAccountRuntimeRequest{Meta: meta(), Account: ref("shop", 20010)}); err != nil {
@@ -353,6 +371,122 @@ func TestStopAppKeepsLiveRelease(t *testing.T) {
 	}
 	if len(d.containers) != 0 {
 		t.Fatalf("containers left: %v", d.containers)
+	}
+}
+
+func TestStartAppReleaseEnvAndRestart(t *testing.T) {
+	s, d := newAppsService(t)
+	stubHealth(t, func(string) (int, error) { return 200, nil })
+	req := startReq(relA, 40001)
+	req.Env = []*agentv1.EnvVar{{Name: "DATABASE_URL", Value: "mysql://x"}, {Name: "NODE_ENV", Value: "staging"}}
+	if _, err := s.StartAppRelease(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	env := d.containers[appContainer(relA, 40001)].spec.Env
+	if !slices.Contains(env, "DATABASE_URL=mysql://x") || !slices.Contains(env, "NODE_ENV=staging") ||
+		slices.Contains(env, "NODE_ENV=production") || !slices.Contains(env, "PORT=8080") {
+		t.Fatalf("env = %q", env)
+	}
+	// The same release starts again next to itself (restart, rollback);
+	// stopping the rest keeps only the new port.
+	if _, err := s.StartAppRelease(context.Background(), startReq(relA, 40002)); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.containers) != 2 {
+		t.Fatalf("containers = %v", d.containers)
+	}
+	r, err := s.StopApp(context.Background(), &agentv1.StopAppRequest{Meta: meta(), App: appRef(), KeepReleaseId: relA, KeepPort: 40002})
+	if err != nil || r.GetRemoved() != 1 {
+		t.Fatalf("r = %v, err = %v", r, err)
+	}
+	if _, ok := d.containers[appContainer(relA, 40002)]; !ok {
+		t.Fatal("kept the wrong container")
+	}
+}
+
+func TestStartAppReleaseRefusesBadEnvAndMissingRelease(t *testing.T) {
+	s, d := newAppsService(t)
+	stubHealth(t, func(string) (int, error) { return 200, nil })
+	for _, v := range []*agentv1.EnvVar{
+		{Name: "PORT", Value: "1"}, {Name: "path", Value: "/x"}, {Name: "ORBIO_CMD", Value: "x"}, {Name: "1X", Value: ""},
+		{Name: "A-B", Value: ""}, {Name: "OK", Value: "a\x00b"}, {Name: "OK", Value: strings.Repeat("x", maxEnvValue+1)},
+	} {
+		req := startReq(relA, 40001)
+		req.Env = []*agentv1.EnvVar{v}
+		if _, err := s.StartAppRelease(context.Background(), req); status.Convert(err).Message() != "invalid_app_request" {
+			t.Errorf("%s accepted: %v", v.GetName(), err)
+		}
+	}
+	dup := startReq(relA, 40001)
+	dup.Env = []*agentv1.EnvVar{{Name: "A", Value: "1"}, {Name: "A", Value: "2"}}
+	if _, err := s.StartAppRelease(context.Background(), dup); err == nil {
+		t.Error("duplicate name accepted")
+	}
+	const gone = "01a25e72-0000-7000-8000-000000000001"
+	if _, err := s.StartAppRelease(context.Background(), startReq(gone, 40001)); status.Convert(err).Message() != "release_missing" {
+		t.Fatalf("err = %v", err)
+	}
+	if len(d.containers) != 0 {
+		t.Fatal("container created")
+	}
+}
+
+func TestBuildReleasePassesEnv(t *testing.T) {
+	s, d := newAppsService(t)
+	d.execFn = okExec
+	req := buildReq()
+	req.Env = []*agentv1.EnvVar{{Name: "NEXT_PUBLIC_API", Value: "https://api.example.com"}, {Name: "CI", Value: "false"}}
+	if err := s.BuildRelease(req, &fakeBuildStream{ctx: context.Background()}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range d.execs {
+		if e.Cmd[0] == appEntry && (!slices.Contains(e.Env, "NEXT_PUBLIC_API=https://api.example.com") ||
+			!slices.Contains(e.Env, "CI=false") || slices.Contains(e.Env, "CI=true")) {
+			t.Fatalf("env = %q", e.Env)
+		}
+		if slices.Contains(e.Cmd, "clone") && slices.ContainsFunc(e.Env, func(s string) bool { return strings.HasPrefix(s, "NEXT_PUBLIC") }) {
+			t.Fatal("app variables reached Git")
+		}
+	}
+}
+
+func TestPruneReleases(t *testing.T) {
+	s, _ := newAppsService(t)
+	home := s.host.(*fakeHost).homeDir
+	const old = "01a25e72-0000-7000-8000-000000000009"
+	dir := mkRelease(t, s, old)
+	if err := os.WriteFile(filepath.Join(dir, "server.js"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A link the customer planted, and a folder that is not a release.
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "keep.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rels := filepath.Join(home, "apps", "shop-api", "releases")
+	if err := os.Symlink(outside, filepath.Join(rels, "01a25e72-0000-7000-8000-00000000000a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(rels, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.PruneReleases(context.Background(), &agentv1.PruneReleasesRequest{Meta: meta(), App: appRef(), Keep: []string{relA, relB}})
+	if err != nil || r.GetRemoved() != 2 {
+		t.Fatalf("r = %v, err = %v", r, err)
+	}
+	for _, n := range []string{relA, relB, "notes"} {
+		if _, err := os.Stat(filepath.Join(rels, n)); err != nil {
+			t.Errorf("%s removed", n)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(rels, old)); !errors.Is(err, fs.ErrNotExist) {
+		t.Error("old release kept")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "keep.txt")); err != nil {
+		t.Fatal("followed the link out of the home")
+	}
+	if _, err := s.PruneReleases(context.Background(), &agentv1.PruneReleasesRequest{Meta: meta(), App: appRef(), Keep: []string{"../x"}}); err == nil {
+		t.Fatal("bad keep id accepted")
 	}
 }
 
@@ -389,6 +523,9 @@ func FuzzAgentGitInputs(f *testing.F) {
 		}
 		if ValidAppCommand(c, true) && strings.ContainsAny(c, "\n\r\x00") {
 			t.Fatalf("accepted command %q", c)
+		}
+		if ValidEnvName(b) && (strings.ContainsAny(b, "=-./ \x00") || strings.EqualFold(b, "PORT") || strings.HasPrefix(strings.ToUpper(b), "ORBIO_")) {
+			t.Fatalf("accepted variable %q", b)
 		}
 	})
 }

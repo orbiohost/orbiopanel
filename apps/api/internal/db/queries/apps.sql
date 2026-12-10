@@ -79,3 +79,31 @@ INSERT INTO domains (app_id, name) VALUES (@app_id, @name) RETURNING *;
 
 -- name: ListUncheckedAppDomains :many
 SELECT * FROM domains WHERE app_id = @app_id AND dns_checked_at IS NULL ORDER BY name LIMIT 100;
+
+-- name: GetAppReleaseFor :one
+SELECT * FROM app_releases WHERE id = @id AND app_id = @app_id;
+
+-- name: KeptReleaseIDs :many
+-- The releases whose folders stay: the live one and the newest built ones,
+-- five in all (P2-D4).
+SELECT id FROM app_releases
+WHERE app_id = @app_id AND status IN ('live', 'retired', 'ready')
+ORDER BY (status = 'live') DESC, number DESC
+LIMIT 5;
+
+-- name: MarkReleasesPruned :exec
+UPDATE app_releases SET status = 'pruned'
+WHERE app_id = @app_id AND status IN ('retired', 'ready') AND NOT (id = ANY(@keep::uuid[]));
+
+-- name: ListAppEnv :many
+SELECT name, updated_at FROM app_env WHERE app_id = @app_id ORDER BY name;
+
+-- name: ListAppEnvSealed :many
+SELECT name, value_sealed FROM app_env WHERE app_id = @app_id ORDER BY name;
+
+-- name: UpsertAppEnv :exec
+INSERT INTO app_env (app_id, name, value_sealed) VALUES (@app_id, @name, @value_sealed)
+ON CONFLICT (app_id, name) DO UPDATE SET value_sealed = EXCLUDED.value_sealed, updated_at = now();
+
+-- name: DeleteAppEnvExcept :many
+DELETE FROM app_env WHERE app_id = @app_id AND NOT (name = ANY(@keep::text[])) RETURNING name;

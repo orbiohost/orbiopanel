@@ -42,15 +42,30 @@ const (
 
 // appPayload is the app part of a job payload.
 type appPayload struct {
-	AppID  uuid.UUID `json:"app_id"`
-	Name   string    `json:"name,omitempty"`
-	Commit string    `json:"commit,omitempty"`
+	AppID     uuid.UUID  `json:"app_id"`
+	Name      string     `json:"name,omitempty"`
+	Commit    string     `json:"commit,omitempty"`
+	ReleaseID *uuid.UUID `json:"release_id,omitempty"` // start this kept release, no build
+	Mode      string     `json:"mode,omitempty"`       // ModeRollback or ModeRestart with ReleaseID
 }
+
+// Ways to start a kept release.
+const (
+	ModeRollback = "rollback"
+	ModeRestart  = "restart"
+)
 
 // EnqueueAppDeploy queues a deploy of the app's branch (or one commit on
 // it). The caller has already marked the app deploying.
 func (c *Client) EnqueueAppDeploy(ctx context.Context, owner, accountID, appID uuid.UUID, commit string) (sqlc.Job, error) {
 	return c.enqueue(ctx, owner, TypeAppDeploy, jobPayload{AccountID: accountID, App: &appPayload{AppID: appID, Commit: commit}}, appDeployTimeout)
+}
+
+// EnqueueAppSwitch queues starting a kept release again: a rollback, or a
+// restart of the live release after its environment changed. The caller
+// has already marked the app deploying.
+func (c *Client) EnqueueAppSwitch(ctx context.Context, owner, accountID, appID, releaseID uuid.UUID, mode string) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeAppDeploy, jobPayload{AccountID: accountID, App: &appPayload{AppID: appID, ReleaseID: &releaseID, Mode: mode}}, appJobTimeout)
 }
 
 // EnqueueAppEdge queues routing an app's domains (and their certificates).
@@ -98,6 +113,7 @@ var deployMessages = map[string]string{
 	"build_busy":             "Another build of this hosting account is running; deploy again when it has finished.",
 	"apps_unavailable":       "Apps are not set up on this server (the agent has no app image).",
 	"runtime_image_missing":  "The app image is missing on this server; ask the administrator to build it (make images).",
+	"release_missing":        "The release's folder is gone from the server (removed by hand or pruned); deploy again instead.",
 }
 
 func (w *Worker) appJob(ctx context.Context, t *asynq.Task) error {
@@ -134,16 +150,25 @@ func (w *Worker) appJob(ctx context.Context, t *asynq.Task) error {
 		rec.Finish(ctx, errors.New("the app no longer exists"))
 		return nil //nolint:nilerr // recorded on the job
 	}
-	rel, err := w.runAppDeploy(ctx, rec, job, a, app, p.App.Commit)
+	rel, err := w.runAppDeploy(ctx, rec, job, a, app, p.App)
 	rec.Finish(ctx, err)
 
-	title, result := fmt.Sprintf("App %s deployed", app.Name), audit.Success
+	verb := map[string]string{ModeRollback: "rolled back", ModeRestart: "restarted"}[p.App.Mode]
+	noun := map[string]string{ModeRollback: "Rollback", ModeRestart: "Restart"}[p.App.Mode]
+	if verb == "" {
+		verb, noun = "deployed", "Deploy"
+	}
+	title, result := fmt.Sprintf("App %s %s", app.Name, verb), audit.Success
 	meta := map[string]any{"account": a.Name, "app": app.Name, "job_id": job.ID.String()}
+	if p.App.Mode != "" {
+		meta["mode"] = p.App.Mode
+	}
 	if rel.ID != uuid.Nil {
 		meta["release"] = rel.Number
+		title = fmt.Sprintf("App %s %s: release %d", app.Name, verb, rel.Number)
 	}
 	if err != nil {
-		title, result = fmt.Sprintf("Deploy of %s failed", app.Name), audit.Error
+		title, result = fmt.Sprintf("%s of %s failed", noun, app.Name), audit.Error
 		meta["error"] = err.Error()
 	}
 	link := "/apps/" + app.ID.String() + "?job=" + job.ID.String()
@@ -154,12 +179,37 @@ func (w *Worker) appJob(ctx context.Context, t *asynq.Task) error {
 	return nil
 }
 
-// runAppDeploy builds a new release, starts it next to the live one and
-// switches the app's domains to it once it is healthy (P2-D3, P2-D4). Any
-// failure leaves the live release serving.
-func (w *Worker) runAppDeploy(ctx context.Context, rec *Recorder, job sqlc.Job, a sqlc.HostingAccount, app sqlc.App, commit string) (sqlc.AppRelease, error) {
+// AppEnvAAD binds a sealed environment value to its app and name.
+func AppEnvAAD(appID uuid.UUID, name string) string { return "app_env:" + appID.String() + ":" + name }
+
+// appEnv opens the app's environment variables (P2-D8).
+func (w *Worker) appEnv(ctx context.Context, appID uuid.UUID) (map[string]string, error) {
+	rows, err := w.Q.ListAppEnvSealed(ctx, appID)
+	if err != nil {
+		return nil, err
+	}
+	env := make(map[string]string, len(rows))
+	for _, r := range rows {
+		if w.Keys == nil {
+			return nil, errors.New("no keyring to open the app's environment variables")
+		}
+		v, err := w.Keys.Open(r.ValueSealed, AppEnvAAD(appID, r.Name))
+		if err != nil {
+			return nil, fmt.Errorf("could not open environment variable %s", r.Name)
+		}
+		env[r.Name] = string(v)
+	}
+	return env, nil
+}
+
+// runAppDeploy builds a new release (or, for a rollback or restart, takes
+// a kept one), starts it next to the live one and switches the app's
+// domains to it once it is healthy (P2-D3, P2-D4). Any failure leaves the
+// live release serving.
+func (w *Worker) runAppDeploy(ctx context.Context, rec *Recorder, job sqlc.Job, a sqlc.HostingAccount, app sqlc.App, p *appPayload) (sqlc.AppRelease, error) {
 	bg := context.WithoutCancel(ctx)
 	var rel sqlc.AppRelease
+	built := false // a release this job made, which a failure marks failed
 	fail := func(err error) (sqlc.AppRelease, error) {
 		code := err.Error()
 		if msg, ok := deployMessages[code]; ok {
@@ -167,7 +217,7 @@ func (w *Worker) runAppDeploy(ctx context.Context, rec *Recorder, job sqlc.Job, 
 		} else {
 			rec.Log(ctx, "error", "✗ %s", code)
 		}
-		if rel.ID != uuid.Nil {
+		if built {
 			e := code
 			if len(e) > 500 {
 				e = e[:500]
@@ -184,41 +234,64 @@ func (w *Worker) runAppDeploy(ctx context.Context, rec *Recorder, job sqlc.Job, 
 		// The account's network and passwd files come from its first apply.
 		return fail(errors.New("the hosting account has not been set up on the server yet"))
 	}
-	jobID := job.ID
-	rel, err := w.Q.CreateAppRelease(ctx, sqlc.CreateAppReleaseParams{AppID: app.ID, JobID: &jobID})
+	env, err := w.appEnv(ctx, app.ID)
 	if err != nil {
 		return fail(err)
 	}
 	ag := AgentApp(a, app)
-	rec.Log(ctx, "info", "Deploying %s release %d from %s (branch %s)", app.Name, rel.Number, app.GitUrl, app.GitBranch)
-	rec.Progress(ctx, 5)
 
-	// 1. Build.
-	lines := 0
-	res, err := w.Agent.BuildRelease(ctx, ag, agentclient.Build{
-		ReleaseID: rel.ID.String(), Runtime: app.Runtime, RuntimeVersion: app.RuntimeVersion,
-		GitURL: app.GitUrl, GitBranch: app.GitBranch, Commit: commit,
-		BuildCmd: app.BuildCmd, ReleaseCmd: app.ReleaseCmd,
-	}, func(l *agentv1.BuildLine) {
-		level := "info"
-		if l.GetStderr() {
-			level = "warn"
+	if p.ReleaseID != nil {
+		rel, err = w.Q.GetAppReleaseFor(ctx, sqlc.GetAppReleaseForParams{ID: *p.ReleaseID, AppID: app.ID})
+		if err != nil {
+			return fail(errors.New("the release no longer exists"))
 		}
-		rec.Log(ctx, level, "%s%s", stepPrefix(l.GetStep()), l.GetText())
-		lines++
-		if lines%50 == 0 {
-			rec.Progress(ctx, int32(min(5+lines/50, 55))) //nolint:gosec // bounded by min
+		if rel.Status != "live" && rel.Status != "retired" && rel.Status != "ready" {
+			return fail(fmt.Errorf("release %d is %s and cannot be started again", rel.Number, rel.Status))
 		}
-	})
-	if err != nil {
-		return fail(agentFailure(err))
+		if p.Mode == ModeRestart {
+			rec.Log(ctx, "info", "Restarting %s release %d with the current environment variables", app.Name, rel.Number)
+		} else {
+			rec.Log(ctx, "info", "Rolling %s back to release %d (%s %s); nothing is rebuilt", app.Name, rel.Number, shortSHA(deref(rel.CommitSha)), rel.CommitMessage)
+		}
+		rec.Progress(ctx, 30)
+	} else {
+		jobID := job.ID
+		rel, err = w.Q.CreateAppRelease(ctx, sqlc.CreateAppReleaseParams{AppID: app.ID, JobID: &jobID})
+		if err != nil {
+			return fail(err)
+		}
+		built = true
+		rec.Log(ctx, "info", "Deploying %s release %d from %s (branch %s)", app.Name, rel.Number, app.GitUrl, app.GitBranch)
+		rec.Progress(ctx, 5)
+
+		// 1. Build.
+		lines := 0
+		res, err := w.Agent.BuildRelease(ctx, ag, agentclient.Build{
+			ReleaseID: rel.ID.String(), Runtime: app.Runtime, RuntimeVersion: app.RuntimeVersion,
+			GitURL: app.GitUrl, GitBranch: app.GitBranch, Commit: p.Commit,
+			BuildCmd: app.BuildCmd, ReleaseCmd: app.ReleaseCmd, Env: env,
+		}, func(l *agentv1.BuildLine) {
+			level := "info"
+			if l.GetStderr() {
+				level = "warn"
+			}
+			rec.Log(ctx, level, "%s%s", stepPrefix(l.GetStep()), l.GetText())
+			lines++
+			if lines%50 == 0 {
+				rec.Progress(ctx, int32(min(5+lines/50, 55))) //nolint:gosec // bounded by min
+			}
+		})
+		if err != nil {
+			return fail(agentFailure(err))
+		}
+		sha := res.GetCommitSha()
+		rel.CommitSha, rel.CommitMessage = &sha, res.GetCommitMessage()
+		if err := w.Q.SetReleaseBuilt(ctx, sqlc.SetReleaseBuiltParams{ID: rel.ID, CommitSha: &sha, CommitMessage: rel.CommitMessage}); err != nil {
+			return fail(err)
+		}
+		rec.Log(ctx, "info", "✓ Release %d built from %s", rel.Number, shortSHA(sha))
+		rec.Progress(ctx, 60)
 	}
-	msg, sha := res.GetCommitMessage(), res.GetCommitSha()
-	if err := w.Q.SetReleaseBuilt(ctx, sqlc.SetReleaseBuiltParams{ID: rel.ID, CommitSha: &sha, CommitMessage: msg}); err != nil {
-		return fail(err)
-	}
-	rec.Log(ctx, "info", "✓ Release %d built from %s", rel.Number, shortSHA(res.GetCommitSha()))
-	rec.Progress(ctx, 60)
 
 	// 2. Start next to the live release, on the app's other port.
 	live, err := w.Q.LiveReleasePort(ctx, app.ID)
@@ -234,7 +307,7 @@ func (w *Worker) runAppDeploy(ctx context.Context, rec *Recorder, job sqlc.Job, 
 	st, err := w.Agent.StartAppRelease(ctx, ag, agentclient.Start{
 		ReleaseID: rel.ID.String(), Runtime: app.Runtime, RuntimeVersion: app.RuntimeVersion,
 		StartCmd: app.StartCmd, HealthPath: app.HealthPath, Port: uint32(port), //nolint:gosec // CHECK keeps it in 30000..59999
-		MemoryMB: lim.MemoryMB, CPUMillis: lim.CPUMillis, Pids: lim.Pids,
+		MemoryMB: lim.MemoryMB, CPUMillis: lim.CPUMillis, Pids: lim.Pids, Env: env,
 	})
 	if err != nil {
 		return fail(agentFailure(err))
@@ -268,29 +341,59 @@ func (w *Worker) runAppDeploy(ctx context.Context, rec *Recorder, job sqlc.Job, 
 		return q.SetAppLive(ctx, sqlc.SetAppLiveParams{ID: app.ID, ReleaseID: &rel.ID})
 	})
 	if err != nil {
-		_, _ = w.Agent.StopApp(bg, ag, previousOr(app, ""))
+		// Back to the live release alone.
+		if app.CurrentReleaseID != nil && live != 0 {
+			_, _ = w.Agent.StopApp(bg, ag, app.CurrentReleaseID.String(), uint32(live)) //nolint:gosec // a port
+		}
 		return fail(err)
 	}
 	if err := w.routeApp(ctx, rec, a, app); err != nil {
 		return rel, err // the release is live; only the routing is behind
 	}
 
-	// 4. The old release stops only after the edge points at the new one.
-	if n, err := w.Agent.StopApp(ctx, ag, rel.ID.String()); err != nil {
+	// 4. The old container stops only after the edge points at the new one.
+	if n, err := w.Agent.StopApp(ctx, ag, rel.ID.String(), uint32(port)); err != nil { //nolint:gosec // a port
 		rec.Log(ctx, "warn", "Could not stop the previous release (%s); it is stopped on the next deploy", agentclient.ErrorCode(err))
 	} else if n > 0 {
 		rec.Log(ctx, "info", "✓ Previous release stopped")
 	}
-	rec.Log(ctx, "info", "✓ %s is live: release %d, %s %s", app.Name, rel.Number, shortSHA(res.GetCommitSha()), msg)
+	rec.Progress(ctx, 90)
+	w.pruneReleases(ctx, rec, ag, app)
+	rec.Log(ctx, "info", "✓ %s is live: release %d, %s %s", app.Name, rel.Number, shortSHA(deref(rel.CommitSha)), rel.CommitMessage)
 	return rel, nil
 }
 
-// previousOr returns the app's current release id, or def.
-func previousOr(app sqlc.App, def string) string {
-	if app.CurrentReleaseID != nil {
-		return app.CurrentReleaseID.String()
+// pruneReleases removes the folders of all but the newest kept releases
+// (P2-D4). A failure only leaves more on disk until the next deploy.
+func (w *Worker) pruneReleases(ctx context.Context, rec *Recorder, ag agentclient.App, app sqlc.App) {
+	keep, err := w.Q.KeptReleaseIDs(ctx, app.ID)
+	if err != nil {
+		rec.Log(ctx, "warn", "Could not list the releases to keep; old releases are removed on the next deploy")
+		return
 	}
-	return def
+	ids := make([]string, len(keep))
+	for i, k := range keep {
+		ids[i] = k.String()
+	}
+	n, err := w.Agent.PruneReleases(ctx, ag, ids)
+	if err != nil {
+		rec.Log(ctx, "warn", "Could not remove old releases (%s); they are removed on the next deploy", agentclient.ErrorCode(err))
+		return
+	}
+	if err := w.Q.MarkReleasesPruned(ctx, sqlc.MarkReleasesPrunedParams{AppID: app.ID, Keep: keep}); err != nil {
+		rec.Log(ctx, "warn", "Could not mark old releases removed")
+		return
+	}
+	if n > 0 {
+		rec.Log(ctx, "info", "✓ Removed %d old release folder(s); the newest %d are kept for rollback", n, len(keep))
+	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func stepPrefix(s agentv1.BuildStep) string {

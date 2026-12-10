@@ -7,6 +7,7 @@ package sqlc
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -162,6 +163,35 @@ func (q *Queries) DeleteApp(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const deleteAppEnvExcept = `-- name: DeleteAppEnvExcept :many
+DELETE FROM app_env WHERE app_id = $1 AND NOT (name = ANY($2::text[])) RETURNING name
+`
+
+type DeleteAppEnvExceptParams struct {
+	AppID uuid.UUID
+	Keep  []string
+}
+
+func (q *Queries) DeleteAppEnvExcept(ctx context.Context, arg DeleteAppEnvExceptParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, deleteAppEnvExcept, arg.AppID, arg.Keep)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const failRelease = `-- name: FailRelease :exec
 UPDATE app_releases SET status = 'failed', error = $1, finished_at = now() WHERE id = $2
 `
@@ -231,6 +261,64 @@ func (q *Queries) GetAppRelease(ctx context.Context, id uuid.UUID) (AppRelease, 
 	return i, err
 }
 
+const getAppReleaseFor = `-- name: GetAppReleaseFor :one
+SELECT id, app_id, number, commit_sha, commit_message, status, job_id, created_at, started_at, port, error, finished_at FROM app_releases WHERE id = $1 AND app_id = $2
+`
+
+type GetAppReleaseForParams struct {
+	ID    uuid.UUID
+	AppID uuid.UUID
+}
+
+func (q *Queries) GetAppReleaseFor(ctx context.Context, arg GetAppReleaseForParams) (AppRelease, error) {
+	row := q.db.QueryRow(ctx, getAppReleaseFor, arg.ID, arg.AppID)
+	var i AppRelease
+	err := row.Scan(
+		&i.ID,
+		&i.AppID,
+		&i.Number,
+		&i.CommitSha,
+		&i.CommitMessage,
+		&i.Status,
+		&i.JobID,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.Port,
+		&i.Error,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const keptReleaseIDs = `-- name: KeptReleaseIDs :many
+SELECT id FROM app_releases
+WHERE app_id = $1 AND status IN ('live', 'retired', 'ready')
+ORDER BY (status = 'live') DESC, number DESC
+LIMIT 5
+`
+
+// The releases whose folders stay: the live one and the newest built ones,
+// five in all (P2-D4).
+func (q *Queries) KeptReleaseIDs(ctx context.Context, appID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, keptReleaseIDs, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAppDomains = `-- name: ListAppDomains :many
 SELECT id, site_id, name, is_primary, dns_check, dns_checked_at, created_at, redirect_to_primary, app_id FROM domains WHERE app_id = $1 ORDER BY name
 `
@@ -255,6 +343,64 @@ func (q *Queries) ListAppDomains(ctx context.Context, appID *uuid.UUID) ([]Domai
 			&i.RedirectToPrimary,
 			&i.AppID,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAppEnv = `-- name: ListAppEnv :many
+SELECT name, updated_at FROM app_env WHERE app_id = $1 ORDER BY name
+`
+
+type ListAppEnvRow struct {
+	Name      string
+	UpdatedAt time.Time
+}
+
+func (q *Queries) ListAppEnv(ctx context.Context, appID uuid.UUID) ([]ListAppEnvRow, error) {
+	rows, err := q.db.Query(ctx, listAppEnv, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAppEnvRow
+	for rows.Next() {
+		var i ListAppEnvRow
+		if err := rows.Scan(&i.Name, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAppEnvSealed = `-- name: ListAppEnvSealed :many
+SELECT name, value_sealed FROM app_env WHERE app_id = $1 ORDER BY name
+`
+
+type ListAppEnvSealedRow struct {
+	Name        string
+	ValueSealed []byte
+}
+
+func (q *Queries) ListAppEnvSealed(ctx context.Context, appID uuid.UUID) ([]ListAppEnvSealedRow, error) {
+	rows, err := q.db.Query(ctx, listAppEnvSealed, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAppEnvSealedRow
+	for rows.Next() {
+		var i ListAppEnvSealedRow
+		if err := rows.Scan(&i.Name, &i.ValueSealed); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -407,6 +553,21 @@ func (q *Queries) MakeReleaseLive(ctx context.Context, arg MakeReleaseLiveParams
 	return err
 }
 
+const markReleasesPruned = `-- name: MarkReleasesPruned :exec
+UPDATE app_releases SET status = 'pruned'
+WHERE app_id = $1 AND status IN ('retired', 'ready') AND NOT (id = ANY($2::uuid[]))
+`
+
+type MarkReleasesPrunedParams struct {
+	AppID uuid.UUID
+	Keep  []uuid.UUID
+}
+
+func (q *Queries) MarkReleasesPruned(ctx context.Context, arg MarkReleasesPrunedParams) error {
+	_, err := q.db.Exec(ctx, markReleasesPruned, arg.AppID, arg.Keep)
+	return err
+}
+
 const retireLiveReleases = `-- name: RetireLiveReleases :exec
 UPDATE app_releases SET status = 'retired' WHERE app_id = $1 AND status = 'live'
 `
@@ -550,4 +711,20 @@ func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, erro
 		&i.PortB,
 	)
 	return i, err
+}
+
+const upsertAppEnv = `-- name: UpsertAppEnv :exec
+INSERT INTO app_env (app_id, name, value_sealed) VALUES ($1, $2, $3)
+ON CONFLICT (app_id, name) DO UPDATE SET value_sealed = EXCLUDED.value_sealed, updated_at = now()
+`
+
+type UpsertAppEnvParams struct {
+	AppID       uuid.UUID
+	Name        string
+	ValueSealed []byte
+}
+
+func (q *Queries) UpsertAppEnv(ctx context.Context, arg UpsertAppEnvParams) error {
+	_, err := q.db.Exec(ctx, upsertAppEnv, arg.AppID, arg.Name, arg.ValueSealed)
+	return err
 }

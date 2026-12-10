@@ -38,6 +38,7 @@ const (
 	labelApp     = "org.orbiopanel.app"
 	labelRelease = "org.orbiopanel.release"
 	labelKind    = "org.orbiopanel.kind" // "app" or "build"
+	labelPort    = "org.orbiopanel.port"
 )
 
 // Build limits (P2-D11).
@@ -51,6 +52,8 @@ const (
 	maxAppCommand    = 4096
 	healthTimeout    = 60 * time.Second
 	logTailLines     = 100
+	maxEnvVars       = 100
+	maxEnvValue      = 8 << 10
 )
 
 // appEntry is the image's fixed entry point: it puts the chosen Node.js
@@ -65,6 +68,7 @@ var (
 	errBuildFailed     = status.Error(codes.Aborted, "build_failed")
 	errReleaseFailed   = status.Error(codes.Aborted, "release_command_failed")
 	errBuildTimeout    = status.Error(codes.DeadlineExceeded, "build_timeout")
+	errReleaseMissing  = status.Error(codes.FailedPrecondition, "release_missing")
 )
 
 var (
@@ -73,6 +77,7 @@ var (
 	branchRe    = regexp.MustCompile(`^[A-Za-z0-9._/+-]{1,100}$`)
 	gitPathRe   = regexp.MustCompile(`^(/[A-Za-z0-9._~+-]+){1,10}/?$`)
 	healthRe    = regexp.MustCompile(`^/[!-~]{0,199}$`)
+	envNameRe   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 	gitURLBlock = "#?@\\'\"`<>{}|^"
 )
 
@@ -151,6 +156,53 @@ func ValidAppCommand(c string, required bool) bool {
 	return true
 }
 
+// ValidEnvName reports whether an app may set this variable: the agent
+// sets PORT, HOME, PATH and ORBIO_* itself.
+func ValidEnvName(n string) bool {
+	if !envNameRe.MatchString(n) {
+		return false
+	}
+	u := strings.ToUpper(n)
+	return u != "PORT" && u != "HOME" && u != "PATH" && !strings.HasPrefix(u, "ORBIO_")
+}
+
+// validEnv checks an app's variables and returns them as NAME=value.
+func validEnv(vars []*agentv1.EnvVar) ([]string, error) {
+	if len(vars) > maxEnvVars {
+		return nil, errInvalidApp
+	}
+	out := make([]string, 0, len(vars))
+	seen := make(map[string]bool, len(vars))
+	for _, v := range vars {
+		n, val := v.GetName(), v.GetValue()
+		if !ValidEnvName(n) || seen[n] || len(val) > maxEnvValue || !utf8.ValidString(val) || strings.ContainsRune(val, 0) {
+			return nil, errInvalidApp
+		}
+		seen[n] = true
+		out = append(out, n+"="+val)
+	}
+	return out, nil
+}
+
+// mergeEnv joins defaults, the app's variables and the agent's fixed
+// variables; a later list wins over an earlier one for the same name.
+func mergeEnv(lists ...[]string) []string {
+	idx := map[string]int{}
+	var out []string
+	for _, l := range lists {
+		for _, kv := range l {
+			n, _, _ := strings.Cut(kv, "=")
+			if i, ok := idx[n]; ok {
+				out[i] = kv
+				continue
+			}
+			idx[n] = len(out)
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
 func (s *Service) checkRuntime(runtime, version string) error {
 	if runtime != "node" || !slices.Contains(s.Runtime.NodeVersions, version) {
 		return errInvalidApp
@@ -189,7 +241,9 @@ func appDir(name string) string                { return ctrHome + "/apps/" + nam
 func releaseDir(name, releaseID string) string { return appDir(name) + "/releases/" + releaseID }
 
 func buildContainer(releaseID string) string { return "orbio-build-" + releaseID }
-func appContainer(releaseID string) string   { return "orbio-app-" + releaseID }
+func appContainer(releaseID string, port uint32) string {
+	return "orbio-app-" + releaseID + "-" + strconv.FormatUint(uint64(port), 10)
+}
 
 // appBinds are the mounts of app and build containers: the home, the
 // account's passwd and group files and MariaDB's socket, as in the site
@@ -287,6 +341,10 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 		return errInvalidApp
 	}
 	if err := s.checkRuntime(req.GetRuntime(), req.GetRuntimeVersion()); err != nil {
+		return err
+	}
+	appEnv, err := validEnv(req.GetEnv())
+	if err != nil {
 		return err
 	}
 	e, err := s.appUser(acct, uid)
@@ -432,11 +490,12 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 	// 2. Build and 3. release command: the customer's commands through the
 	// image's fixed entry point. HOME is the account's home, so package
 	// caches (~/.npm) survive between builds.
-	cmdEnv := func(cmd string, extra ...string) []string {
-		return append([]string{
-			"HOME=" + ctrHome, "CI=true", "ORBIO_NODE_VERSION=" + req.GetRuntimeVersion(), "ORBIO_CMD=" + cmd,
-			"npm_config_update_notifier=false", "COREPACK_ENABLE_DOWNLOAD_PROMPT=0",
-		}, extra...)
+	cmdEnv := func(cmd string, defaults ...string) []string {
+		return mergeEnv(
+			append([]string{"CI=true", "npm_config_update_notifier=false", "COREPACK_ENABLE_DOWNLOAD_PROMPT=0"}, defaults...),
+			appEnv,
+			[]string{"HOME=" + ctrHome, "ORBIO_NODE_VERSION=" + req.GetRuntimeVersion(), "ORBIO_CMD=" + cmd},
+		)
 	}
 	steps := []struct {
 		step   agentv1.BuildStep
@@ -493,7 +552,23 @@ func (s *Service) StartAppRelease(ctx context.Context, req *agentv1.StartAppRele
 	if err := s.checkRuntime(req.GetRuntime(), req.GetRuntimeVersion()); err != nil {
 		return nil, err
 	}
+	appEnv, err := validEnv(req.GetEnv())
+	if err != nil {
+		return nil, err
+	}
 	e, err := s.appUser(acct, uid)
+	if err != nil {
+		return nil, err
+	}
+	// The folder must be there (a rollback to a pruned or deleted release):
+	// otherwise Docker would create it, as root.
+	err = s.inHome(ctx, req.GetApp().GetAccount(), func(r *os.Root) error {
+		fi, err := r.Lstat("apps/" + name + "/releases/" + rid)
+		if err != nil || !fi.IsDir() {
+			return errReleaseMissing
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -505,7 +580,7 @@ func (s *Service) StartAppRelease(ctx context.Context, req *agentv1.StartAppRele
 		return nil, dockerFailure(err, "ensure network")
 	}
 	lim := resolveLimits(req.GetLimits())
-	cname := appContainer(rid)
+	cname := appContainer(rid, port)
 	spec := ctrSpec{
 		Name: cname, ImageRef: s.Runtime.NodeImage, ImageID: imageID, User: userSpec(e),
 		Network: networkName(acct), HostPort: port,
@@ -515,12 +590,15 @@ func (s *Service) StartAppRelease(ctx context.Context, req *agentv1.StartAppRele
 		ReadOnly:    true,
 		CapDrop:     []string{"ALL"},
 		SecurityOpt: []string{"no-new-privileges"},
-		Env: []string{
-			"HOME=" + ctrHome, "PORT=8080", "NODE_ENV=production",
+		Env: mergeEnv([]string{"NODE_ENV=production"}, appEnv, []string{
+			"HOME=" + ctrHome, "PORT=8080",
 			"ORBIO_NODE_VERSION=" + req.GetRuntimeVersion(), "ORBIO_CMD=" + req.GetStartCmd(),
-		},
+		}),
 		WorkDir: releaseDir(name, rid),
-		Labels:  map[string]string{labelAccount: acct, labelApp: appID, labelRelease: rid, labelKind: "app"},
+		Labels: map[string]string{
+			labelAccount: acct, labelApp: appID, labelRelease: rid, labelKind: "app",
+			labelPort: strconv.FormatUint(uint64(port), 10),
+		},
 	}
 	if _, err := s.docker.remove(ctx, cname); err != nil {
 		return nil, dockerFailure(err, "remove old app container")
@@ -603,28 +681,29 @@ func (s *Service) StopApp(ctx context.Context, req *agentv1.StopAppRequest) (*ag
 	if err != nil {
 		return nil, err
 	}
-	keep := req.GetKeepReleaseId()
-	if keep != "" && !uuidRe.MatchString(keep) {
+	keep, keepPort := req.GetKeepReleaseId(), req.GetKeepPort()
+	if (keep != "" && !uuidRe.MatchString(keep)) || keepPort > 65535 || (keepPort != 0 && keep == "") {
 		return nil, errInvalidApp
 	}
 	if s.docker == nil {
 		return nil, errAppsUnavailable
 	}
-	n, err := s.removeAppContainers(ctx, appID, keep)
+	n, err := s.removeAppContainers(ctx, appID, keep, keepPort)
 	if err != nil {
 		return nil, err
 	}
 	return &agentv1.StopAppResponse{Removed: n}, nil
 }
 
-func (s *Service) removeAppContainers(ctx context.Context, appID, keep string) (uint32, error) {
+func (s *Service) removeAppContainers(ctx context.Context, appID, keep string, keepPort uint32) (uint32, error) {
 	list, err := s.docker.listLabeled(ctx, labelApp, appID)
 	if err != nil {
 		return 0, dockerFailure(err, "list app containers")
 	}
 	var n uint32
 	for _, c := range list {
-		if keep != "" && c.Labels[labelRelease] == keep && c.Labels[labelKind] == "app" {
+		if keep != "" && c.Labels[labelRelease] == keep && c.Labels[labelKind] == "app" &&
+			(keepPort == 0 || c.Labels[labelPort] == strconv.FormatUint(uint64(keepPort), 10)) {
 			continue
 		}
 		ok, err := s.docker.remove(ctx, c.Name)
@@ -647,7 +726,7 @@ func (s *Service) RemoveApp(ctx context.Context, req *agentv1.RemoveAppRequest) 
 	if s.docker == nil {
 		return nil, errAppsUnavailable
 	}
-	n, err := s.removeAppContainers(ctx, appID, "")
+	n, err := s.removeAppContainers(ctx, appID, "", 0)
 	if err != nil {
 		return nil, err
 	}
@@ -667,6 +746,60 @@ func (s *Service) RemoveApp(ctx context.Context, req *agentv1.RemoveAppRequest) 
 		return nil, err
 	}
 	return &agentv1.RemoveAppResponse{Removed: removed}, nil
+}
+
+// PruneReleases removes the app's release folders that are not kept.
+func (s *Service) PruneReleases(ctx context.Context, req *agentv1.PruneReleasesRequest) (*agentv1.PruneReleasesResponse, error) {
+	_, _, _, name, err := s.validAppRef(req.GetApp())
+	if err != nil {
+		return nil, err
+	}
+	keep := req.GetKeep()
+	if len(keep) > 1000 {
+		return nil, errInvalidApp
+	}
+	for _, k := range keep {
+		if !uuidRe.MatchString(k) {
+			return nil, errInvalidApp
+		}
+	}
+	var removed uint32
+	err = s.inHome(ctx, req.GetApp().GetAccount(), func(r *os.Root) error {
+		dir := "apps/" + name + "/releases"
+		fi, err := r.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if !fi.IsDir() {
+			return nil // a link or a file the customer put there: not ours
+		}
+		f, err := r.Open(dir)
+		if err != nil {
+			return err
+		}
+		names, err := f.Readdirnames(-1)
+		_ = f.Close()
+		if err != nil {
+			return err
+		}
+		for _, n := range names {
+			if !uuidRe.MatchString(n) || slices.Contains(keep, n) {
+				continue
+			}
+			if err := r.RemoveAll(dir + "/" + n); err != nil {
+				return err
+			}
+			removed++
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &agentv1.PruneReleasesResponse{Removed: removed}, nil
 }
 
 // setAppsRunning stops (suspended) or starts the account's app containers.

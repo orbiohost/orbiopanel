@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
+	"slices"
 	"time"
 
 	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
@@ -25,6 +27,16 @@ type Build struct {
 	ReleaseID, Runtime, RuntimeVersion string
 	GitURL, GitBranch, Commit          string
 	BuildCmd, ReleaseCmd               string
+	Env                                map[string]string
+}
+
+// envVars turns an app's variables into the agent's list, sorted by name.
+func envVars(env map[string]string) []*agentv1.EnvVar {
+	out := make([]*agentv1.EnvVar, 0, len(env))
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		out = append(out, &agentv1.EnvVar{Name: k, Value: env[k]})
+	}
+	return out
 }
 
 // BuildRelease clones and builds a release, calling onLine for every line
@@ -36,6 +48,7 @@ func (c *Client) BuildRelease(ctx context.Context, app App, b Build, onLine func
 	st, err := c.api.BuildRelease(ctx, &agentv1.BuildReleaseRequest{
 		Meta: Meta(ctx), App: app.ref(), ReleaseId: b.ReleaseID, Runtime: b.Runtime, RuntimeVersion: b.RuntimeVersion,
 		GitUrl: b.GitURL, GitBranch: b.GitBranch, Commit: b.Commit, BuildCmd: b.BuildCmd, ReleaseCmd: b.ReleaseCmd,
+		Env: envVars(b.Env),
 	})
 	if err != nil {
 		return nil, err
@@ -63,6 +76,7 @@ type Start struct {
 	StartCmd, HealthPath               string
 	Port                               uint32
 	MemoryMB, CPUMillis, Pids          uint32
+	Env                                map[string]string
 }
 
 // StartAppRelease starts a release in a new container and waits for its
@@ -74,14 +88,24 @@ func (c *Client) StartAppRelease(ctx context.Context, app App, s Start) (*agentv
 		Meta: Meta(ctx), App: app.ref(), ReleaseId: s.ReleaseID, Runtime: s.Runtime, RuntimeVersion: s.RuntimeVersion,
 		StartCmd: s.StartCmd, HealthPath: s.HealthPath, HostPort: s.Port,
 		Limits: &agentv1.RuntimeLimits{MemoryMb: s.MemoryMB, CpuMillis: s.CPUMillis, Pids: s.Pids},
+		Env:    envVars(s.Env),
 	})
 }
 
-// StopApp removes the app's containers except keepRelease's ("" = all).
-func (c *Client) StopApp(ctx context.Context, app App, keepRelease string) (uint32, error) {
+// StopApp removes the app's containers except keepRelease's on keepPort
+// ("" = all; port 0 = any port).
+func (c *Client) StopApp(ctx context.Context, app App, keepRelease string, keepPort uint32) (uint32, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	r, err := c.api.StopApp(ctx, &agentv1.StopAppRequest{Meta: Meta(ctx), App: app.ref(), KeepReleaseId: keepRelease})
+	r, err := c.api.StopApp(ctx, &agentv1.StopAppRequest{Meta: Meta(ctx), App: app.ref(), KeepReleaseId: keepRelease, KeepPort: keepPort})
+	return r.GetRemoved(), err
+}
+
+// PruneReleases removes the app's release folders not in keep.
+func (c *Client) PruneReleases(ctx context.Context, app App, keep []string) (uint32, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	r, err := c.api.PruneReleases(ctx, &agentv1.PruneReleasesRequest{Meta: Meta(ctx), App: app.ref(), Keep: keep})
 	return r.GetRemoved(), err
 }
 

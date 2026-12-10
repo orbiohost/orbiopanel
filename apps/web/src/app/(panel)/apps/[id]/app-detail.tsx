@@ -2,6 +2,15 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Alert, AlertDescription, AlertTitle } from "@orbiopanel/ui/components/alert"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@orbiopanel/ui/components/alert-dialog"
 import { Badge } from "@orbiopanel/ui/components/badge"
 import { Button } from "@orbiopanel/ui/components/button"
 import {
@@ -12,34 +21,38 @@ import {
   CardHeader,
   CardTitle,
 } from "@orbiopanel/ui/components/card"
+import { Field, FieldError, FieldLabel } from "@orbiopanel/ui/components/field"
+import { Input } from "@orbiopanel/ui/components/input"
 import { Skeleton } from "@orbiopanel/ui/components/skeleton"
 import { Spinner } from "@orbiopanel/ui/components/spinner"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, ExternalLink, Info, Plus, Rocket, Trash2 } from "lucide-react"
+import { ArrowLeft, ExternalLink, Info, KeyRound, Plus, Rocket, Trash2, Undo2 } from "lucide-react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { useMemo, useState } from "react"
-import { useForm } from "react-hook-form"
+import { useId, useMemo, useState } from "react"
+import { Controller, useFieldArray, useForm, type Control } from "react-hook-form"
 import { toast } from "sonner"
 import type { z } from "zod"
 
 import { ConfirmDestructive } from "@/components/confirm-destructive"
 import { columnHelper, DataTable } from "@/components/data-table/data-table"
 import { DateTime } from "@/components/date-time"
-import { CheckboxField, TextField } from "@/components/form-field"
+import { CheckboxField, TextField, useValidationMessage } from "@/components/form-field"
 import { JobProgress } from "@/components/job-progress/job-progress"
 import { PageHeader } from "@/components/page-header"
+import { PasswordInput } from "@/components/password-input"
 import { SideSheetForm } from "@/components/side-sheet-form"
 import { useErrorMessage } from "@/hooks/use-error-message"
 import { api } from "@/lib/api/client"
 import { call, isApiError } from "@/lib/api/errors"
-import { keys, type App, type AppRelease, type Domain } from "@/lib/queries"
-import { domainAddSchema } from "@/lib/schemas"
+import { keys, type App, type AppEnvVar, type AppRelease, type Domain } from "@/lib/queries"
+import { domainAddSchema, envVarsSchema } from "@/lib/schemas"
 
 import { CertBadge, DnsBadge } from "../../sites/site-ui"
 import { AppStatus } from "../apps-view"
 
 type Started = { job: { id: string } }
+type EnvForm = z.input<typeof envVarsSchema>
 
 export function AppDetailView({ id, initialJob }: { id: string; initialJob?: string }) {
   const t = useTranslations("apps")
@@ -50,6 +63,8 @@ export function AppDetailView({ id, initialJob }: { id: string; initialJob?: str
   )
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Domain | null>(null)
+  const [editingEnv, setEditingEnv] = useState(false)
+  const [rollingBack, setRollingBack] = useState<AppRelease | null>(null)
 
   const app = useQuery({
     queryKey: keys.app(id),
@@ -69,6 +84,12 @@ export function AppDetailView({ id, initialJob }: { id: string; initialJob?: str
     enabled: app.isSuccess,
     refetchInterval: (q) =>
       q.state.data?.items?.some((d) => d.certificate?.status === "pending") ? 15_000 : false,
+  })
+
+  const env = useQuery({
+    queryKey: keys.appEnv(id),
+    queryFn: () => call(api.GET("/api/v1/apps/{id}/env", { params: { path: { id } } })),
+    enabled: app.isSuccess,
   })
 
   const refresh = () => {
@@ -198,7 +219,45 @@ export function AppDetailView({ id, initialJob }: { id: string; initialJob?: str
         onAdd={() => setAdding(true)}
         onRemove={setRemoving}
       />
-      <ReleasesCard releases={releases.data?.items ?? undefined} loading={releases.isPending} />
+      <EnvCard
+        vars={env.data?.items ?? undefined}
+        loading={env.isPending}
+        onEdit={() => setEditingEnv(true)}
+      />
+      <ReleasesCard
+        releases={releases.data?.items ?? undefined}
+        loading={releases.isPending}
+        busy={deploying}
+        onRollback={setRollingBack}
+      />
+
+      {editingEnv ? (
+        <EnvSheet
+          appId={id}
+          saved={env.data?.items ?? []}
+          onClose={() => setEditingEnv(false)}
+          onSaved={(res) => {
+            setEditingEnv(false)
+            void qc.invalidateQueries({ queryKey: keys.appEnv(id) })
+            if (res.job) {
+              toast.success(t("env_saved_restart"))
+              started(t("job_restart"))({ job: res.job })
+            } else {
+              toast.success(t("env_saved_next"))
+            }
+          }}
+        />
+      ) : null}
+      <RollbackDialog
+        appId={id}
+        release={rollingBack}
+        onClose={() => setRollingBack(null)}
+        onStarted={(res) => {
+          setRollingBack(null)
+          started(t("job_rollback"))(res)
+          void qc.invalidateQueries({ queryKey: keys.appReleases(id) })
+        }}
+      />
 
       {adding ? (
         <AddDomainSheet
@@ -332,12 +391,24 @@ function ReleaseStatus({ status }: { status: AppRelease["status"] }) {
       return <Badge variant="outline">{t("release_building")}</Badge>
     case "ready":
       return <Badge variant="outline">{t("release_ready")}</Badge>
+    case "pruned":
+      return <Badge variant="outline">{t("release_pruned")}</Badge>
     default:
       return <Badge variant="outline">{t("release_retired")}</Badge>
   }
 }
 
-function ReleasesCard({ releases, loading }: { releases?: AppRelease[]; loading: boolean }) {
+function ReleasesCard({
+  releases,
+  loading,
+  busy,
+  onRollback,
+}: {
+  releases?: AppRelease[]
+  loading: boolean
+  busy: boolean
+  onRollback: (r: AppRelease) => void
+}) {
   const t = useTranslations("apps")
   const columns = useMemo(() => {
     const h = columnHelper<AppRelease>()
@@ -374,8 +445,26 @@ function ReleasesCard({ releases, loading }: { releases?: AppRelease[]; loading:
         sortFn: "datetime",
         cell: (c) => <DateTime value={c.getValue()} relative />,
       }),
+      h.display({
+        id: "actions",
+        header: () => <span className="sr-only">{t("col_actions")}</span>,
+        cell: (c) => {
+          const r = c.row.original
+          return r.status === "retired" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              aria-label={t("rollback_for", { number: r.number })}
+              onClick={() => onRollback(r)}
+            >
+              <Undo2 /> {t("rollback")}
+            </Button>
+          ) : null
+        },
+      }),
     ])
-  }, [t])
+  }, [t, busy, onRollback])
   return (
     <Card>
       <CardHeader>
@@ -475,5 +564,247 @@ function RemoveDomainDialog({
       pending={remove.isPending}
       onConfirm={() => domain && remove.mutate(domain)}
     />
+  )
+}
+
+function EnvCard({ vars, loading, onEdit }: { vars?: AppEnvVar[]; loading: boolean; onEdit: () => void }) {
+  const t = useTranslations("apps")
+  const columns = useMemo(() => {
+    const h = columnHelper<AppEnvVar>()
+    return h.columns([
+      h.accessor("name", {
+        header: () => t("col_name"),
+        cell: (c) => <code className="font-mono text-xs">{c.getValue()}</code>,
+      }),
+      h.accessor("updated_at", {
+        header: () => t("col_updated"),
+        sortFn: "datetime",
+        cell: (c) => <DateTime value={c.getValue()} relative />,
+      }),
+    ])
+  }, [t])
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>{t("env_title")}</h2>
+        </CardTitle>
+        <CardDescription>{t("env_desc")}</CardDescription>
+        <CardAction>
+          <Button variant="outline" onClick={onEdit} disabled={loading} data-testid="edit-env">
+            <KeyRound /> {t("env_edit")}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <DataTable
+          label={t("env_title")}
+          columns={columns}
+          data={vars}
+          isLoading={loading}
+          getRowId={(r) => r.name}
+          empty={{ title: t("env_none"), description: t("env_none_hint") }}
+        />
+      </CardContent>
+    </Card>
+  )
+}
+
+/** One input of the variables sheet, labelled for screen readers only. */
+function EnvInput({
+  control,
+  name,
+  label,
+  secret = false,
+  ...rest
+}: {
+  control: Control<EnvForm>
+  name: `vars.${number}.name` | `vars.${number}.value`
+  label: string
+  secret?: boolean
+  placeholder?: string
+  readOnly?: boolean
+}) {
+  const id = useId()
+  const msg = useValidationMessage()
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => {
+        const error = msg(fieldState.error?.message)
+        const common = {
+          ...rest,
+          id,
+          name: field.name,
+          value: (field.value as string | undefined) ?? "",
+          onChange: field.onChange,
+          onBlur: field.onBlur,
+          ref: field.ref,
+          autoComplete: "off",
+          spellCheck: false,
+          "aria-invalid": fieldState.invalid || undefined,
+          "aria-describedby": error ? `${id}-error` : undefined,
+        }
+        return (
+          <Field data-invalid={fieldState.invalid || undefined}>
+            <FieldLabel htmlFor={id} className="sr-only">
+              {label}
+            </FieldLabel>
+            {secret ? (
+              <PasswordInput {...common} autoComplete="new-password" />
+            ) : (
+              <Input {...common} className="font-mono" />
+            )}
+            {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+          </Field>
+        )
+      }}
+    />
+  )
+}
+
+function EnvSheet({
+  appId,
+  saved,
+  onClose,
+  onSaved,
+}: {
+  appId: string
+  saved: AppEnvVar[]
+  onClose: () => void
+  onSaved: (res: { job?: { id: string } | null }) => void
+}) {
+  const t = useTranslations("apps")
+  const errorMessage = useErrorMessage()
+  const form = useForm<EnvForm>({
+    resolver: zodResolver(envVarsSchema),
+    defaultValues: { vars: saved.map((v) => ({ name: v.name, value: "", saved: true })) },
+  })
+  const { fields, append, remove } = useFieldArray({ control: form.control, name: "vars" })
+  const save = useMutation({
+    mutationFn: (v: z.output<typeof envVarsSchema>) =>
+      call(
+        api.PUT("/api/v1/apps/{id}/env", {
+          params: { path: { id: appId } },
+          // A saved variable left empty keeps its value.
+          body: {
+            vars: v.vars.map((x) =>
+              x.saved && x.value === "" ? { name: x.name } : { name: x.name, value: x.value },
+            ),
+          },
+        }),
+      ),
+    onSuccess: onSaved,
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  return (
+    <SideSheetForm
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("env_title")}
+      description={t("env_sheet_desc")}
+      submitLabel={t("env_save")}
+      pending={save.isPending}
+      onSubmit={form.handleSubmit((v) => save.mutate(envVarsSchema.parse(v)))}
+    >
+      {fields.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{t("env_none")}</p>
+      ) : (
+        <div className="space-y-2">
+          <div
+            className="text-muted-foreground grid grid-cols-[1fr_1fr_2rem] gap-2 text-xs font-medium"
+            aria-hidden
+          >
+            <span>{t("col_name")}</span>
+            <span>{t("col_value")}</span>
+          </div>
+          {fields.map((f, i) => (
+            <div key={f.id} className="grid grid-cols-[1fr_1fr_2rem] items-start gap-2">
+              <EnvInput
+                control={form.control}
+                name={`vars.${i}.name`}
+                label={t("env_name_label", { n: i + 1 })}
+                placeholder="DATABASE_URL"
+                readOnly={f.saved}
+              />
+              <EnvInput
+                control={form.control}
+                name={`vars.${i}.value`}
+                label={t("env_value_label", { n: i + 1 })}
+                placeholder={f.saved ? t("env_saved_placeholder") : undefined}
+                secret
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="mt-1"
+                aria-label={t("env_remove", { n: i + 1 })}
+                onClick={() => remove(i)}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => append({ name: "", value: "", saved: false })}
+        disabled={fields.length >= 100}
+        data-testid="add-env"
+      >
+        <Plus /> {t("env_add")}
+      </Button>
+    </SideSheetForm>
+  )
+}
+
+function RollbackDialog({
+  appId,
+  release,
+  onClose,
+  onStarted,
+}: {
+  appId: string
+  release: AppRelease | null
+  onClose: () => void
+  onStarted: (res: Started) => void
+}) {
+  const t = useTranslations("apps")
+  const tc = useTranslations("confirm")
+  const errorMessage = useErrorMessage()
+  const rollback = useMutation({
+    mutationFn: (r: AppRelease) =>
+      call(
+        api.POST("/api/v1/apps/{id}/releases/{release_id}/rollback", {
+          params: { path: { id: appId, release_id: r.id } },
+        }),
+      ),
+    onSuccess: onStarted,
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  return (
+    <AlertDialog open={release !== null} onOpenChange={(o) => !o && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("rollback_title", { number: release?.number ?? 0 })}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t("rollback_desc", {
+              number: release?.number ?? 0,
+              commit: release?.commit_sha.slice(0, 7) ?? "",
+            })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={rollback.isPending}>{tc("cancel")}</AlertDialogCancel>
+          <Button onClick={() => release && rollback.mutate(release)} disabled={rollback.isPending}>
+            {rollback.isPending ? <Spinner /> : <Undo2 />} {t("rollback")}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

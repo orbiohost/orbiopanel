@@ -159,7 +159,7 @@ var knownCodes = map[string]bool{
 	"invalid_cron_request": true,
 	// Apps.
 	"apps_unavailable": true, "invalid_app_request": true, "build_busy": true, "clone_failed": true,
-	"build_failed": true, "release_command_failed": true, "build_timeout": true,
+	"build_failed": true, "release_command_failed": true, "build_timeout": true, "release_missing": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

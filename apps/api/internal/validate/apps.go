@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // App input checks (PLAN §15.7). The commands are the customer's own and
@@ -17,14 +18,40 @@ var (
 	ErrGitBranch  = errors.New("invalid git branch")
 	ErrAppCommand = errors.New("invalid app command")
 	ErrHealthPath = errors.New("invalid health path")
+	ErrEnvName    = errors.New("invalid environment variable name")
+	ErrEnvValue   = errors.New("invalid environment variable value")
 )
+
+// MaxEnvValue is the longest environment value, in bytes.
+const MaxEnvValue = 8 << 10
 
 var (
 	appNameRe   = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}[a-z0-9]$`)
 	gitPathRe   = regexp.MustCompile(`^(/[A-Za-z0-9._~-]+)+/?$`)
 	gitBranchRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$`)
 	healthRe    = regexp.MustCompile(`^/[!-~]{0,199}$`)
+	envNameRe   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 )
+
+// EnvName checks an environment variable name: a letter or _, then
+// letters, digits and _, at most 128. PORT, HOME, PATH and ORBIO_* are set
+// by the panel (any case).
+func EnvName(s string) (string, error) {
+	u := strings.ToUpper(s)
+	if !envNameRe.MatchString(s) || u == "PORT" || u == "HOME" || u == "PATH" || strings.HasPrefix(u, "ORBIO_") {
+		return "", ErrEnvName
+	}
+	return s, nil
+}
+
+// EnvValue checks an environment value: UTF-8 without NUL, at most 8 KiB.
+// It is kept exactly as given (spaces and new lines included).
+func EnvValue(s string) error {
+	if len(s) > MaxEnvValue || !utf8.ValidString(s) || strings.ContainsRune(s, 0) {
+		return ErrEnvValue
+	}
+	return nil
+}
 
 // AppName checks an app name: 2 to 32 of a-z, 0-9 and -, starting with a
 // letter and not ending with -. It names the app's containers and folder.

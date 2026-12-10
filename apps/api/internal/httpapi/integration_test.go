@@ -87,6 +87,8 @@ type env struct {
 	lim    *ratelimit.Limiter
 	// jobs is the Redis database the queue writes to (no worker reads it).
 	jobs *redis.Client
+	// keys is the server's keyring, for workers the tests run.
+	keys *crypto.Keyring
 }
 
 var ipCounter atomic.Uint32
@@ -151,7 +153,7 @@ func newEnvWith(t *testing.T, agent agentv1.AgentServiceServer) *env {
 	ts.Config.Handler = h
 	ts.StartTLS()
 	t.Cleanup(ts.Close)
-	return &env{t: t, srv: ts, origin: origin, pool: pool, q: q, rdb: rdb, lim: lim, jobs: jrdb}
+	return &env{t: t, srv: ts, origin: origin, pool: pool, q: q, rdb: rdb, lim: lim, jobs: jrdb, keys: keys}
 }
 
 // createUser inserts a user directly (there is no sign-up endpoint).

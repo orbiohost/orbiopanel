@@ -181,6 +181,9 @@ describe("translations", () => {
       "runtime_version_unavailable",
       "app_busy",
       "invalid_commit",
+      "invalid_env",
+      "env_value_required",
+      "release_not_available",
     ]
     const missing = codes.filter((c) => !enFlat.has(`errors.${c}`))
     expect(missing).toEqual([])

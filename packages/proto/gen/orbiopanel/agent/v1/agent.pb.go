@@ -7130,8 +7130,11 @@ type BuildReleaseRequest struct {
 	Commit string `protobuf:"bytes,8,opt,name=commit,proto3" json:"commit,omitempty"`
 	// The customer's commands: one line each, at most 4096 bytes, no control
 	// characters. Run by bash inside the container; empty skips the step.
-	BuildCmd      string `protobuf:"bytes,9,opt,name=build_cmd,json=buildCmd,proto3" json:"build_cmd,omitempty"`
-	ReleaseCmd    string `protobuf:"bytes,10,opt,name=release_cmd,json=releaseCmd,proto3" json:"release_cmd,omitempty"`
+	BuildCmd   string `protobuf:"bytes,9,opt,name=build_cmd,json=buildCmd,proto3" json:"build_cmd,omitempty"`
+	ReleaseCmd string `protobuf:"bytes,10,opt,name=release_cmd,json=releaseCmd,proto3" json:"release_cmd,omitempty"`
+	// The app's environment variables, also set for the build and release
+	// commands.
+	Env           []*EnvVar `protobuf:"bytes,11,rep,name=env,proto3" json:"env,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7236,6 +7239,68 @@ func (x *BuildReleaseRequest) GetReleaseCmd() string {
 	return ""
 }
 
+func (x *BuildReleaseRequest) GetEnv() []*EnvVar {
+	if x != nil {
+		return x.Env
+	}
+	return nil
+}
+
+// EnvVar is one of an app's environment variables. Names match
+// [A-Za-z_][A-Za-z0-9_]{0,127} and are not PORT, HOME, PATH or ORBIO_*;
+// values are UTF-8 without NUL, at most 8 KiB; at most 100 per app.
+type EnvVar struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnvVar) Reset() {
+	*x = EnvVar{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[111]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnvVar) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnvVar) ProtoMessage() {}
+
+func (x *EnvVar) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[111]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnvVar.ProtoReflect.Descriptor instead.
+func (*EnvVar) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{111}
+}
+
+func (x *EnvVar) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *EnvVar) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
 // One line of build output (at most 4 KiB, valid UTF-8, no control
 // characters). At most 10000 lines are sent per build.
 type BuildLine struct {
@@ -7249,7 +7314,7 @@ type BuildLine struct {
 
 func (x *BuildLine) Reset() {
 	*x = BuildLine{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[111]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7261,7 +7326,7 @@ func (x *BuildLine) String() string {
 func (*BuildLine) ProtoMessage() {}
 
 func (x *BuildLine) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[111]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7274,7 +7339,7 @@ func (x *BuildLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildLine.ProtoReflect.Descriptor instead.
 func (*BuildLine) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{111}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *BuildLine) GetStep() BuildStep {
@@ -7310,7 +7375,7 @@ type BuildResult struct {
 
 func (x *BuildResult) Reset() {
 	*x = BuildResult{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[112]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7322,7 +7387,7 @@ func (x *BuildResult) String() string {
 func (*BuildResult) ProtoMessage() {}
 
 func (x *BuildResult) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[112]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7335,7 +7400,7 @@ func (x *BuildResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildResult.ProtoReflect.Descriptor instead.
 func (*BuildResult) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{112}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *BuildResult) GetCommitSha() string {
@@ -7365,7 +7430,7 @@ type BuildReleaseResponse struct {
 
 func (x *BuildReleaseResponse) Reset() {
 	*x = BuildReleaseResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[113]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7377,7 +7442,7 @@ func (x *BuildReleaseResponse) String() string {
 func (*BuildReleaseResponse) ProtoMessage() {}
 
 func (x *BuildReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[113]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7390,7 +7455,7 @@ func (x *BuildReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildReleaseResponse.ProtoReflect.Descriptor instead.
 func (*BuildReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{113}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *BuildReleaseResponse) GetItem() isBuildReleaseResponse_Item {
@@ -7450,13 +7515,14 @@ type StartAppReleaseRequest struct {
 	// Loopback port to publish the app on (1024..65535).
 	HostPort      uint32         `protobuf:"varint,8,opt,name=host_port,json=hostPort,proto3" json:"host_port,omitempty"`
 	Limits        *RuntimeLimits `protobuf:"bytes,9,opt,name=limits,proto3" json:"limits,omitempty"`
+	Env           []*EnvVar      `protobuf:"bytes,10,rep,name=env,proto3" json:"env,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StartAppReleaseRequest) Reset() {
 	*x = StartAppReleaseRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[114]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7468,7 +7534,7 @@ func (x *StartAppReleaseRequest) String() string {
 func (*StartAppReleaseRequest) ProtoMessage() {}
 
 func (x *StartAppReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[114]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7481,7 +7547,7 @@ func (x *StartAppReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartAppReleaseRequest.ProtoReflect.Descriptor instead.
 func (*StartAppReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{114}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *StartAppReleaseRequest) GetMeta() *RequestMeta {
@@ -7547,6 +7613,13 @@ func (x *StartAppReleaseRequest) GetLimits() *RuntimeLimits {
 	return nil
 }
 
+func (x *StartAppReleaseRequest) GetEnv() []*EnvVar {
+	if x != nil {
+		return x.Env
+	}
+	return nil
+}
+
 type StartAppReleaseResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Healthy bool                   `protobuf:"varint,1,opt,name=healthy,proto3" json:"healthy,omitempty"`
@@ -7560,7 +7633,7 @@ type StartAppReleaseResponse struct {
 
 func (x *StartAppReleaseResponse) Reset() {
 	*x = StartAppReleaseResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[115]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7572,7 +7645,7 @@ func (x *StartAppReleaseResponse) String() string {
 func (*StartAppReleaseResponse) ProtoMessage() {}
 
 func (x *StartAppReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[115]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7585,7 +7658,7 @@ func (x *StartAppReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartAppReleaseResponse.ProtoReflect.Descriptor instead.
 func (*StartAppReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{115}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *StartAppReleaseResponse) GetHealthy() bool {
@@ -7615,13 +7688,14 @@ type StopAppRequest struct {
 	App   *AppRef                `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`
 	// Release whose container keeps running; empty removes them all.
 	KeepReleaseId string `protobuf:"bytes,3,opt,name=keep_release_id,json=keepReleaseId,proto3" json:"keep_release_id,omitempty"`
+	KeepPort      uint32 `protobuf:"varint,4,opt,name=keep_port,json=keepPort,proto3" json:"keep_port,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StopAppRequest) Reset() {
 	*x = StopAppRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[116]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7633,7 +7707,7 @@ func (x *StopAppRequest) String() string {
 func (*StopAppRequest) ProtoMessage() {}
 
 func (x *StopAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[116]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7646,7 +7720,7 @@ func (x *StopAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopAppRequest.ProtoReflect.Descriptor instead.
 func (*StopAppRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{116}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *StopAppRequest) GetMeta() *RequestMeta {
@@ -7670,6 +7744,13 @@ func (x *StopAppRequest) GetKeepReleaseId() string {
 	return ""
 }
 
+func (x *StopAppRequest) GetKeepPort() uint32 {
+	if x != nil {
+		return x.KeepPort
+	}
+	return 0
+}
+
 type StopAppResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Removed       uint32                 `protobuf:"varint,1,opt,name=removed,proto3" json:"removed,omitempty"`
@@ -7679,7 +7760,7 @@ type StopAppResponse struct {
 
 func (x *StopAppResponse) Reset() {
 	*x = StopAppResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[117]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7691,7 +7772,7 @@ func (x *StopAppResponse) String() string {
 func (*StopAppResponse) ProtoMessage() {}
 
 func (x *StopAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[117]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7704,7 +7785,7 @@ func (x *StopAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopAppResponse.ProtoReflect.Descriptor instead.
 func (*StopAppResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{117}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *StopAppResponse) GetRemoved() uint32 {
@@ -7724,7 +7805,7 @@ type RemoveAppRequest struct {
 
 func (x *RemoveAppRequest) Reset() {
 	*x = RemoveAppRequest{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[118]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7736,7 +7817,7 @@ func (x *RemoveAppRequest) String() string {
 func (*RemoveAppRequest) ProtoMessage() {}
 
 func (x *RemoveAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[118]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7749,7 +7830,7 @@ func (x *RemoveAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAppRequest.ProtoReflect.Descriptor instead.
 func (*RemoveAppRequest) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{118}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *RemoveAppRequest) GetMeta() *RequestMeta {
@@ -7775,7 +7856,7 @@ type RemoveAppResponse struct {
 
 func (x *RemoveAppResponse) Reset() {
 	*x = RemoveAppResponse{}
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[119]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7787,7 +7868,7 @@ func (x *RemoveAppResponse) String() string {
 func (*RemoveAppResponse) ProtoMessage() {}
 
 func (x *RemoveAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[119]
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7800,7 +7881,7 @@ func (x *RemoveAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAppResponse.ProtoReflect.Descriptor instead.
 func (*RemoveAppResponse) Descriptor() ([]byte, []int) {
-	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{119}
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *RemoveAppResponse) GetRemoved() bool {
@@ -7808,6 +7889,110 @@ func (x *RemoveAppResponse) GetRemoved() bool {
 		return x.Removed
 	}
 	return false
+}
+
+type PruneReleasesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	App           *AppRef                `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`
+	Keep          []string               `protobuf:"bytes,3,rep,name=keep,proto3" json:"keep,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PruneReleasesRequest) Reset() {
+	*x = PruneReleasesRequest{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[121]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PruneReleasesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PruneReleasesRequest) ProtoMessage() {}
+
+func (x *PruneReleasesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[121]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PruneReleasesRequest.ProtoReflect.Descriptor instead.
+func (*PruneReleasesRequest) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{121}
+}
+
+func (x *PruneReleasesRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *PruneReleasesRequest) GetApp() *AppRef {
+	if x != nil {
+		return x.App
+	}
+	return nil
+}
+
+func (x *PruneReleasesRequest) GetKeep() []string {
+	if x != nil {
+		return x.Keep
+	}
+	return nil
+}
+
+type PruneReleasesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Removed       uint32                 `protobuf:"varint,1,opt,name=removed,proto3" json:"removed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PruneReleasesResponse) Reset() {
+	*x = PruneReleasesResponse{}
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[122]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PruneReleasesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PruneReleasesResponse) ProtoMessage() {}
+
+func (x *PruneReleasesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orbiopanel_agent_v1_agent_proto_msgTypes[122]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PruneReleasesResponse.ProtoReflect.Descriptor instead.
+func (*PruneReleasesResponse) Descriptor() ([]byte, []int) {
+	return file_orbiopanel_agent_v1_agent_proto_rawDescGZIP(), []int{122}
+}
+
+func (x *PruneReleasesResponse) GetRemoved() uint32 {
+	if x != nil {
+		return x.Removed
+	}
+	return 0
 }
 
 var File_orbiopanel_agent_v1_agent_proto protoreflect.FileDescriptor
@@ -8283,7 +8468,7 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x06AppRef\x129\n" +
 	"\aaccount\x18\x01 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"\xea\x02\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"\x99\x03\n" +
 	"\x13BuildReleaseRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x12-\n" +
 	"\x03app\x18\x02 \x01(\v2\x1b.orbiopanel.agent.v1.AppRefR\x03app\x12\x1d\n" +
@@ -8298,7 +8483,11 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\tbuild_cmd\x18\t \x01(\tR\bbuildCmd\x12\x1f\n" +
 	"\vrelease_cmd\x18\n" +
 	" \x01(\tR\n" +
-	"releaseCmd\"k\n" +
+	"releaseCmd\x12-\n" +
+	"\x03env\x18\v \x03(\v2\x1b.orbiopanel.agent.v1.EnvVarR\x03env\"2\n" +
+	"\x06EnvVar\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"k\n" +
 	"\tBuildLine\x122\n" +
 	"\x04step\x18\x01 \x01(\x0e2\x1e.orbiopanel.agent.v1.BuildStepR\x04step\x12\x16\n" +
 	"\x06stderr\x18\x02 \x01(\bR\x06stderr\x12\x12\n" +
@@ -8310,7 +8499,7 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x14BuildReleaseResponse\x124\n" +
 	"\x04line\x18\x01 \x01(\v2\x1e.orbiopanel.agent.v1.BuildLineH\x00R\x04line\x12:\n" +
 	"\x06result\x18\x02 \x01(\v2 .orbiopanel.agent.v1.BuildResultH\x00R\x06resultB\x06\n" +
-	"\x04item\"\xf6\x02\n" +
+	"\x04item\"\xa5\x03\n" +
 	"\x16StartAppReleaseRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x12-\n" +
 	"\x03app\x18\x02 \x01(\v2\x1b.orbiopanel.agent.v1.AppRefR\x03app\x12\x1d\n" +
@@ -8322,22 +8511,31 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\vhealth_path\x18\a \x01(\tR\n" +
 	"healthPath\x12\x1b\n" +
 	"\thost_port\x18\b \x01(\rR\bhostPort\x12:\n" +
-	"\x06limits\x18\t \x01(\v2\".orbiopanel.agent.v1.RuntimeLimitsR\x06limits\"f\n" +
+	"\x06limits\x18\t \x01(\v2\".orbiopanel.agent.v1.RuntimeLimitsR\x06limits\x12-\n" +
+	"\x03env\x18\n" +
+	" \x03(\v2\x1b.orbiopanel.agent.v1.EnvVarR\x03env\"f\n" +
 	"\x17StartAppReleaseResponse\x12\x18\n" +
 	"\ahealthy\x18\x01 \x01(\bR\ahealthy\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x19\n" +
-	"\blog_tail\x18\x03 \x03(\tR\alogTail\"\x9d\x01\n" +
+	"\blog_tail\x18\x03 \x03(\tR\alogTail\"\xba\x01\n" +
 	"\x0eStopAppRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x12-\n" +
 	"\x03app\x18\x02 \x01(\v2\x1b.orbiopanel.agent.v1.AppRefR\x03app\x12&\n" +
-	"\x0fkeep_release_id\x18\x03 \x01(\tR\rkeepReleaseId\"+\n" +
+	"\x0fkeep_release_id\x18\x03 \x01(\tR\rkeepReleaseId\x12\x1b\n" +
+	"\tkeep_port\x18\x04 \x01(\rR\bkeepPort\"+\n" +
 	"\x0fStopAppResponse\x12\x18\n" +
 	"\aremoved\x18\x01 \x01(\rR\aremoved\"w\n" +
 	"\x10RemoveAppRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x12-\n" +
 	"\x03app\x18\x02 \x01(\v2\x1b.orbiopanel.agent.v1.AppRefR\x03app\"-\n" +
 	"\x11RemoveAppResponse\x12\x18\n" +
-	"\aremoved\x18\x01 \x01(\bR\aremoved*x\n" +
+	"\aremoved\x18\x01 \x01(\bR\aremoved\"\x8f\x01\n" +
+	"\x14PruneReleasesRequest\x124\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x12-\n" +
+	"\x03app\x18\x02 \x01(\v2\x1b.orbiopanel.agent.v1.AppRefR\x03app\x12\x12\n" +
+	"\x04keep\x18\x03 \x03(\tR\x04keep\"1\n" +
+	"\x15PruneReleasesResponse\x12\x18\n" +
+	"\aremoved\x18\x01 \x01(\rR\aremoved*x\n" +
 	"\bFileKind\x12\x19\n" +
 	"\x15FILE_KIND_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eFILE_KIND_FILE\x10\x01\x12\x11\n" +
@@ -8363,7 +8561,7 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x16BUILD_STEP_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10BUILD_STEP_CLONE\x10\x01\x12\x14\n" +
 	"\x10BUILD_STEP_BUILD\x10\x02\x12\x16\n" +
-	"\x12BUILD_STEP_RELEASE\x10\x032\xa3&\n" +
+	"\x12BUILD_STEP_RELEASE\x10\x032\x8b'\n" +
 	"\fAgentService\x12]\n" +
 	"\n" +
 	"SystemInfo\x12&.orbiopanel.agent.v1.SystemInfoRequest\x1a'.orbiopanel.agent.v1.SystemInfoResponse\x12f\n" +
@@ -8416,7 +8614,8 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\vEdgeTraffic\x12'.orbiopanel.agent.v1.EdgeTrafficRequest\x1a(.orbiopanel.agent.v1.EdgeTrafficResponse\x12e\n" +
 	"\fBuildRelease\x12(.orbiopanel.agent.v1.BuildReleaseRequest\x1a).orbiopanel.agent.v1.BuildReleaseResponse0\x01\x12l\n" +
 	"\x0fStartAppRelease\x12+.orbiopanel.agent.v1.StartAppReleaseRequest\x1a,.orbiopanel.agent.v1.StartAppReleaseResponse\x12T\n" +
-	"\aStopApp\x12#.orbiopanel.agent.v1.StopAppRequest\x1a$.orbiopanel.agent.v1.StopAppResponse\x12Z\n" +
+	"\aStopApp\x12#.orbiopanel.agent.v1.StopAppRequest\x1a$.orbiopanel.agent.v1.StopAppResponse\x12f\n" +
+	"\rPruneReleases\x12).orbiopanel.agent.v1.PruneReleasesRequest\x1a*.orbiopanel.agent.v1.PruneReleasesResponse\x12Z\n" +
 	"\tRemoveApp\x12%.orbiopanel.agent.v1.RemoveAppRequest\x1a&.orbiopanel.agent.v1.RemoveAppResponseBQZOgithub.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1;agentv1b\x06proto3"
 
 var (
@@ -8432,7 +8631,7 @@ func file_orbiopanel_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_orbiopanel_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_orbiopanel_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 120)
+var file_orbiopanel_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 123)
 var file_orbiopanel_agent_v1_agent_proto_goTypes = []any{
 	(FileKind)(0),                        // 0: orbiopanel.agent.v1.FileKind
 	(EdgeTls)(0),                         // 1: orbiopanel.agent.v1.EdgeTls
@@ -8550,16 +8749,19 @@ var file_orbiopanel_agent_v1_agent_proto_goTypes = []any{
 	(*EdgeTrafficResponse)(nil),          // 113: orbiopanel.agent.v1.EdgeTrafficResponse
 	(*AppRef)(nil),                       // 114: orbiopanel.agent.v1.AppRef
 	(*BuildReleaseRequest)(nil),          // 115: orbiopanel.agent.v1.BuildReleaseRequest
-	(*BuildLine)(nil),                    // 116: orbiopanel.agent.v1.BuildLine
-	(*BuildResult)(nil),                  // 117: orbiopanel.agent.v1.BuildResult
-	(*BuildReleaseResponse)(nil),         // 118: orbiopanel.agent.v1.BuildReleaseResponse
-	(*StartAppReleaseRequest)(nil),       // 119: orbiopanel.agent.v1.StartAppReleaseRequest
-	(*StartAppReleaseResponse)(nil),      // 120: orbiopanel.agent.v1.StartAppReleaseResponse
-	(*StopAppRequest)(nil),               // 121: orbiopanel.agent.v1.StopAppRequest
-	(*StopAppResponse)(nil),              // 122: orbiopanel.agent.v1.StopAppResponse
-	(*RemoveAppRequest)(nil),             // 123: orbiopanel.agent.v1.RemoveAppRequest
-	(*RemoveAppResponse)(nil),            // 124: orbiopanel.agent.v1.RemoveAppResponse
-	(*timestamppb.Timestamp)(nil),        // 125: google.protobuf.Timestamp
+	(*EnvVar)(nil),                       // 116: orbiopanel.agent.v1.EnvVar
+	(*BuildLine)(nil),                    // 117: orbiopanel.agent.v1.BuildLine
+	(*BuildResult)(nil),                  // 118: orbiopanel.agent.v1.BuildResult
+	(*BuildReleaseResponse)(nil),         // 119: orbiopanel.agent.v1.BuildReleaseResponse
+	(*StartAppReleaseRequest)(nil),       // 120: orbiopanel.agent.v1.StartAppReleaseRequest
+	(*StartAppReleaseResponse)(nil),      // 121: orbiopanel.agent.v1.StartAppReleaseResponse
+	(*StopAppRequest)(nil),               // 122: orbiopanel.agent.v1.StopAppRequest
+	(*StopAppResponse)(nil),              // 123: orbiopanel.agent.v1.StopAppResponse
+	(*RemoveAppRequest)(nil),             // 124: orbiopanel.agent.v1.RemoveAppRequest
+	(*RemoveAppResponse)(nil),            // 125: orbiopanel.agent.v1.RemoveAppResponse
+	(*PruneReleasesRequest)(nil),         // 126: orbiopanel.agent.v1.PruneReleasesRequest
+	(*PruneReleasesResponse)(nil),        // 127: orbiopanel.agent.v1.PruneReleasesResponse
+	(*timestamppb.Timestamp)(nil),        // 128: google.protobuf.Timestamp
 }
 var file_orbiopanel_agent_v1_agent_proto_depIdxs = []int32{
 	0,   // 0: orbiopanel.agent.v1.FileEntry.kind:type_name -> orbiopanel.agent.v1.FileKind
@@ -8620,7 +8822,7 @@ var file_orbiopanel_agent_v1_agent_proto_depIdxs = []int32{
 	5,   // 55: orbiopanel.agent.v1.ListAccountsRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
 	58,  // 56: orbiopanel.agent.v1.ListAccountsResponse.accounts:type_name -> orbiopanel.agent.v1.AccountState
 	5,   // 57: orbiopanel.agent.v1.SystemInfoRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	125, // 58: orbiopanel.agent.v1.SystemInfoResponse.server_time:type_name -> google.protobuf.Timestamp
+	128, // 58: orbiopanel.agent.v1.SystemInfoResponse.server_time:type_name -> google.protobuf.Timestamp
 	5,   // 59: orbiopanel.agent.v1.CreateDatabaseRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
 	49,  // 60: orbiopanel.agent.v1.CreateDatabaseRequest.account:type_name -> orbiopanel.agent.v1.AccountRef
 	5,   // 61: orbiopanel.agent.v1.DropDatabaseRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
@@ -8683,119 +8885,125 @@ var file_orbiopanel_agent_v1_agent_proto_depIdxs = []int32{
 	49,  // 118: orbiopanel.agent.v1.AppRef.account:type_name -> orbiopanel.agent.v1.AccountRef
 	5,   // 119: orbiopanel.agent.v1.BuildReleaseRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
 	114, // 120: orbiopanel.agent.v1.BuildReleaseRequest.app:type_name -> orbiopanel.agent.v1.AppRef
-	4,   // 121: orbiopanel.agent.v1.BuildLine.step:type_name -> orbiopanel.agent.v1.BuildStep
-	116, // 122: orbiopanel.agent.v1.BuildReleaseResponse.line:type_name -> orbiopanel.agent.v1.BuildLine
-	117, // 123: orbiopanel.agent.v1.BuildReleaseResponse.result:type_name -> orbiopanel.agent.v1.BuildResult
-	5,   // 124: orbiopanel.agent.v1.StartAppReleaseRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	114, // 125: orbiopanel.agent.v1.StartAppReleaseRequest.app:type_name -> orbiopanel.agent.v1.AppRef
-	43,  // 126: orbiopanel.agent.v1.StartAppReleaseRequest.limits:type_name -> orbiopanel.agent.v1.RuntimeLimits
-	5,   // 127: orbiopanel.agent.v1.StopAppRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	114, // 128: orbiopanel.agent.v1.StopAppRequest.app:type_name -> orbiopanel.agent.v1.AppRef
-	5,   // 129: orbiopanel.agent.v1.RemoveAppRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
-	114, // 130: orbiopanel.agent.v1.RemoveAppRequest.app:type_name -> orbiopanel.agent.v1.AppRef
-	59,  // 131: orbiopanel.agent.v1.AgentService.SystemInfo:input_type -> orbiopanel.agent.v1.SystemInfoRequest
-	50,  // 132: orbiopanel.agent.v1.AgentService.EnsureAccount:input_type -> orbiopanel.agent.v1.EnsureAccountRequest
-	52,  // 133: orbiopanel.agent.v1.AgentService.DeleteAccount:input_type -> orbiopanel.agent.v1.DeleteAccountRequest
-	54,  // 134: orbiopanel.agent.v1.AgentService.SetAccountSuspended:input_type -> orbiopanel.agent.v1.SetAccountSuspendedRequest
-	56,  // 135: orbiopanel.agent.v1.AgentService.ListAccounts:input_type -> orbiopanel.agent.v1.ListAccountsRequest
-	45,  // 136: orbiopanel.agent.v1.AgentService.EnsureAccountRuntime:input_type -> orbiopanel.agent.v1.EnsureAccountRuntimeRequest
-	47,  // 137: orbiopanel.agent.v1.AgentService.RemoveAccountRuntime:input_type -> orbiopanel.agent.v1.RemoveAccountRuntimeRequest
-	41,  // 138: orbiopanel.agent.v1.AgentService.ApplyEdge:input_type -> orbiopanel.agent.v1.ApplyEdgeRequest
-	7,   // 139: orbiopanel.agent.v1.AgentService.ListDir:input_type -> orbiopanel.agent.v1.ListDirRequest
-	9,   // 140: orbiopanel.agent.v1.AgentService.ReadFile:input_type -> orbiopanel.agent.v1.ReadFileRequest
-	11,  // 141: orbiopanel.agent.v1.AgentService.WriteFile:input_type -> orbiopanel.agent.v1.WriteFileRequest
-	13,  // 142: orbiopanel.agent.v1.AgentService.UploadChunk:input_type -> orbiopanel.agent.v1.UploadChunkRequest
-	15,  // 143: orbiopanel.agent.v1.AgentService.FinishUpload:input_type -> orbiopanel.agent.v1.FinishUploadRequest
-	17,  // 144: orbiopanel.agent.v1.AgentService.AbortUpload:input_type -> orbiopanel.agent.v1.AbortUploadRequest
-	19,  // 145: orbiopanel.agent.v1.AgentService.MakeDir:input_type -> orbiopanel.agent.v1.MakeDirRequest
-	21,  // 146: orbiopanel.agent.v1.AgentService.MovePath:input_type -> orbiopanel.agent.v1.MovePathRequest
-	23,  // 147: orbiopanel.agent.v1.AgentService.ChmodPath:input_type -> orbiopanel.agent.v1.ChmodPathRequest
-	25,  // 148: orbiopanel.agent.v1.AgentService.TrashPaths:input_type -> orbiopanel.agent.v1.TrashPathsRequest
-	28,  // 149: orbiopanel.agent.v1.AgentService.ListTrash:input_type -> orbiopanel.agent.v1.ListTrashRequest
-	30,  // 150: orbiopanel.agent.v1.AgentService.RestoreTrash:input_type -> orbiopanel.agent.v1.RestoreTrashRequest
-	32,  // 151: orbiopanel.agent.v1.AgentService.DeleteTrash:input_type -> orbiopanel.agent.v1.DeleteTrashRequest
-	34,  // 152: orbiopanel.agent.v1.AgentService.PurgeFiles:input_type -> orbiopanel.agent.v1.PurgeFilesRequest
-	36,  // 153: orbiopanel.agent.v1.AgentService.ArchivePaths:input_type -> orbiopanel.agent.v1.ArchivePathsRequest
-	38,  // 154: orbiopanel.agent.v1.AgentService.ExtractArchive:input_type -> orbiopanel.agent.v1.ExtractArchiveRequest
-	61,  // 155: orbiopanel.agent.v1.AgentService.CreateDatabase:input_type -> orbiopanel.agent.v1.CreateDatabaseRequest
-	63,  // 156: orbiopanel.agent.v1.AgentService.DropDatabase:input_type -> orbiopanel.agent.v1.DropDatabaseRequest
-	65,  // 157: orbiopanel.agent.v1.AgentService.CreateDbUser:input_type -> orbiopanel.agent.v1.CreateDbUserRequest
-	67,  // 158: orbiopanel.agent.v1.AgentService.ResetDbUserPassword:input_type -> orbiopanel.agent.v1.ResetDbUserPasswordRequest
-	69,  // 159: orbiopanel.agent.v1.AgentService.DropDbUser:input_type -> orbiopanel.agent.v1.DropDbUserRequest
-	71,  // 160: orbiopanel.agent.v1.AgentService.SetDbAccess:input_type -> orbiopanel.agent.v1.SetDbAccessRequest
-	73,  // 161: orbiopanel.agent.v1.AgentService.ListDatabases:input_type -> orbiopanel.agent.v1.ListDatabasesRequest
-	76,  // 162: orbiopanel.agent.v1.AgentService.PurgeDatabases:input_type -> orbiopanel.agent.v1.PurgeDatabasesRequest
-	78,  // 163: orbiopanel.agent.v1.AgentService.ExportDatabase:input_type -> orbiopanel.agent.v1.ExportDatabaseRequest
-	80,  // 164: orbiopanel.agent.v1.AgentService.ImportDatabase:input_type -> orbiopanel.agent.v1.ImportDatabaseRequest
-	83,  // 165: orbiopanel.agent.v1.AgentService.WpInstall:input_type -> orbiopanel.agent.v1.WpInstallRequest
-	85,  // 166: orbiopanel.agent.v1.AgentService.WpList:input_type -> orbiopanel.agent.v1.WpListRequest
-	89,  // 167: orbiopanel.agent.v1.AgentService.WpUpdate:input_type -> orbiopanel.agent.v1.WpUpdateRequest
-	91,  // 168: orbiopanel.agent.v1.AgentService.WpLsCache:input_type -> orbiopanel.agent.v1.WpLsCacheRequest
-	95,  // 169: orbiopanel.agent.v1.AgentService.OpenShell:input_type -> orbiopanel.agent.v1.OpenShellRequest
-	99,  // 170: orbiopanel.agent.v1.AgentService.WriteCrontab:input_type -> orbiopanel.agent.v1.WriteCrontabRequest
-	101, // 171: orbiopanel.agent.v1.AgentService.CronRunResults:input_type -> orbiopanel.agent.v1.CronRunResultsRequest
-	104, // 172: orbiopanel.agent.v1.AgentService.HostMetrics:input_type -> orbiopanel.agent.v1.HostMetricsRequest
-	106, // 173: orbiopanel.agent.v1.AgentService.AccountMetrics:input_type -> orbiopanel.agent.v1.AccountMetricsRequest
-	109, // 174: orbiopanel.agent.v1.AgentService.DiskUsage:input_type -> orbiopanel.agent.v1.DiskUsageRequest
-	111, // 175: orbiopanel.agent.v1.AgentService.EdgeTraffic:input_type -> orbiopanel.agent.v1.EdgeTrafficRequest
-	115, // 176: orbiopanel.agent.v1.AgentService.BuildRelease:input_type -> orbiopanel.agent.v1.BuildReleaseRequest
-	119, // 177: orbiopanel.agent.v1.AgentService.StartAppRelease:input_type -> orbiopanel.agent.v1.StartAppReleaseRequest
-	121, // 178: orbiopanel.agent.v1.AgentService.StopApp:input_type -> orbiopanel.agent.v1.StopAppRequest
-	123, // 179: orbiopanel.agent.v1.AgentService.RemoveApp:input_type -> orbiopanel.agent.v1.RemoveAppRequest
-	60,  // 180: orbiopanel.agent.v1.AgentService.SystemInfo:output_type -> orbiopanel.agent.v1.SystemInfoResponse
-	51,  // 181: orbiopanel.agent.v1.AgentService.EnsureAccount:output_type -> orbiopanel.agent.v1.EnsureAccountResponse
-	53,  // 182: orbiopanel.agent.v1.AgentService.DeleteAccount:output_type -> orbiopanel.agent.v1.DeleteAccountResponse
-	55,  // 183: orbiopanel.agent.v1.AgentService.SetAccountSuspended:output_type -> orbiopanel.agent.v1.SetAccountSuspendedResponse
-	57,  // 184: orbiopanel.agent.v1.AgentService.ListAccounts:output_type -> orbiopanel.agent.v1.ListAccountsResponse
-	46,  // 185: orbiopanel.agent.v1.AgentService.EnsureAccountRuntime:output_type -> orbiopanel.agent.v1.EnsureAccountRuntimeResponse
-	48,  // 186: orbiopanel.agent.v1.AgentService.RemoveAccountRuntime:output_type -> orbiopanel.agent.v1.RemoveAccountRuntimeResponse
-	42,  // 187: orbiopanel.agent.v1.AgentService.ApplyEdge:output_type -> orbiopanel.agent.v1.ApplyEdgeResponse
-	8,   // 188: orbiopanel.agent.v1.AgentService.ListDir:output_type -> orbiopanel.agent.v1.ListDirResponse
-	10,  // 189: orbiopanel.agent.v1.AgentService.ReadFile:output_type -> orbiopanel.agent.v1.ReadFileResponse
-	12,  // 190: orbiopanel.agent.v1.AgentService.WriteFile:output_type -> orbiopanel.agent.v1.WriteFileResponse
-	14,  // 191: orbiopanel.agent.v1.AgentService.UploadChunk:output_type -> orbiopanel.agent.v1.UploadChunkResponse
-	16,  // 192: orbiopanel.agent.v1.AgentService.FinishUpload:output_type -> orbiopanel.agent.v1.FinishUploadResponse
-	18,  // 193: orbiopanel.agent.v1.AgentService.AbortUpload:output_type -> orbiopanel.agent.v1.AbortUploadResponse
-	20,  // 194: orbiopanel.agent.v1.AgentService.MakeDir:output_type -> orbiopanel.agent.v1.MakeDirResponse
-	22,  // 195: orbiopanel.agent.v1.AgentService.MovePath:output_type -> orbiopanel.agent.v1.MovePathResponse
-	24,  // 196: orbiopanel.agent.v1.AgentService.ChmodPath:output_type -> orbiopanel.agent.v1.ChmodPathResponse
-	26,  // 197: orbiopanel.agent.v1.AgentService.TrashPaths:output_type -> orbiopanel.agent.v1.TrashPathsResponse
-	29,  // 198: orbiopanel.agent.v1.AgentService.ListTrash:output_type -> orbiopanel.agent.v1.ListTrashResponse
-	31,  // 199: orbiopanel.agent.v1.AgentService.RestoreTrash:output_type -> orbiopanel.agent.v1.RestoreTrashResponse
-	33,  // 200: orbiopanel.agent.v1.AgentService.DeleteTrash:output_type -> orbiopanel.agent.v1.DeleteTrashResponse
-	35,  // 201: orbiopanel.agent.v1.AgentService.PurgeFiles:output_type -> orbiopanel.agent.v1.PurgeFilesResponse
-	37,  // 202: orbiopanel.agent.v1.AgentService.ArchivePaths:output_type -> orbiopanel.agent.v1.ArchivePathsResponse
-	39,  // 203: orbiopanel.agent.v1.AgentService.ExtractArchive:output_type -> orbiopanel.agent.v1.ExtractArchiveResponse
-	62,  // 204: orbiopanel.agent.v1.AgentService.CreateDatabase:output_type -> orbiopanel.agent.v1.CreateDatabaseResponse
-	64,  // 205: orbiopanel.agent.v1.AgentService.DropDatabase:output_type -> orbiopanel.agent.v1.DropDatabaseResponse
-	66,  // 206: orbiopanel.agent.v1.AgentService.CreateDbUser:output_type -> orbiopanel.agent.v1.CreateDbUserResponse
-	68,  // 207: orbiopanel.agent.v1.AgentService.ResetDbUserPassword:output_type -> orbiopanel.agent.v1.ResetDbUserPasswordResponse
-	70,  // 208: orbiopanel.agent.v1.AgentService.DropDbUser:output_type -> orbiopanel.agent.v1.DropDbUserResponse
-	72,  // 209: orbiopanel.agent.v1.AgentService.SetDbAccess:output_type -> orbiopanel.agent.v1.SetDbAccessResponse
-	75,  // 210: orbiopanel.agent.v1.AgentService.ListDatabases:output_type -> orbiopanel.agent.v1.ListDatabasesResponse
-	77,  // 211: orbiopanel.agent.v1.AgentService.PurgeDatabases:output_type -> orbiopanel.agent.v1.PurgeDatabasesResponse
-	79,  // 212: orbiopanel.agent.v1.AgentService.ExportDatabase:output_type -> orbiopanel.agent.v1.ExportDatabaseResponse
-	81,  // 213: orbiopanel.agent.v1.AgentService.ImportDatabase:output_type -> orbiopanel.agent.v1.ImportDatabaseResponse
-	84,  // 214: orbiopanel.agent.v1.AgentService.WpInstall:output_type -> orbiopanel.agent.v1.WpInstallResponse
-	88,  // 215: orbiopanel.agent.v1.AgentService.WpList:output_type -> orbiopanel.agent.v1.WpListResponse
-	90,  // 216: orbiopanel.agent.v1.AgentService.WpUpdate:output_type -> orbiopanel.agent.v1.WpUpdateResponse
-	92,  // 217: orbiopanel.agent.v1.AgentService.WpLsCache:output_type -> orbiopanel.agent.v1.WpLsCacheResponse
-	97,  // 218: orbiopanel.agent.v1.AgentService.OpenShell:output_type -> orbiopanel.agent.v1.OpenShellResponse
-	100, // 219: orbiopanel.agent.v1.AgentService.WriteCrontab:output_type -> orbiopanel.agent.v1.WriteCrontabResponse
-	103, // 220: orbiopanel.agent.v1.AgentService.CronRunResults:output_type -> orbiopanel.agent.v1.CronRunResultsResponse
-	105, // 221: orbiopanel.agent.v1.AgentService.HostMetrics:output_type -> orbiopanel.agent.v1.HostMetricsResponse
-	108, // 222: orbiopanel.agent.v1.AgentService.AccountMetrics:output_type -> orbiopanel.agent.v1.AccountMetricsResponse
-	110, // 223: orbiopanel.agent.v1.AgentService.DiskUsage:output_type -> orbiopanel.agent.v1.DiskUsageResponse
-	113, // 224: orbiopanel.agent.v1.AgentService.EdgeTraffic:output_type -> orbiopanel.agent.v1.EdgeTrafficResponse
-	118, // 225: orbiopanel.agent.v1.AgentService.BuildRelease:output_type -> orbiopanel.agent.v1.BuildReleaseResponse
-	120, // 226: orbiopanel.agent.v1.AgentService.StartAppRelease:output_type -> orbiopanel.agent.v1.StartAppReleaseResponse
-	122, // 227: orbiopanel.agent.v1.AgentService.StopApp:output_type -> orbiopanel.agent.v1.StopAppResponse
-	124, // 228: orbiopanel.agent.v1.AgentService.RemoveApp:output_type -> orbiopanel.agent.v1.RemoveAppResponse
-	180, // [180:229] is the sub-list for method output_type
-	131, // [131:180] is the sub-list for method input_type
-	131, // [131:131] is the sub-list for extension type_name
-	131, // [131:131] is the sub-list for extension extendee
-	0,   // [0:131] is the sub-list for field type_name
+	116, // 121: orbiopanel.agent.v1.BuildReleaseRequest.env:type_name -> orbiopanel.agent.v1.EnvVar
+	4,   // 122: orbiopanel.agent.v1.BuildLine.step:type_name -> orbiopanel.agent.v1.BuildStep
+	117, // 123: orbiopanel.agent.v1.BuildReleaseResponse.line:type_name -> orbiopanel.agent.v1.BuildLine
+	118, // 124: orbiopanel.agent.v1.BuildReleaseResponse.result:type_name -> orbiopanel.agent.v1.BuildResult
+	5,   // 125: orbiopanel.agent.v1.StartAppReleaseRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	114, // 126: orbiopanel.agent.v1.StartAppReleaseRequest.app:type_name -> orbiopanel.agent.v1.AppRef
+	43,  // 127: orbiopanel.agent.v1.StartAppReleaseRequest.limits:type_name -> orbiopanel.agent.v1.RuntimeLimits
+	116, // 128: orbiopanel.agent.v1.StartAppReleaseRequest.env:type_name -> orbiopanel.agent.v1.EnvVar
+	5,   // 129: orbiopanel.agent.v1.StopAppRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	114, // 130: orbiopanel.agent.v1.StopAppRequest.app:type_name -> orbiopanel.agent.v1.AppRef
+	5,   // 131: orbiopanel.agent.v1.RemoveAppRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	114, // 132: orbiopanel.agent.v1.RemoveAppRequest.app:type_name -> orbiopanel.agent.v1.AppRef
+	5,   // 133: orbiopanel.agent.v1.PruneReleasesRequest.meta:type_name -> orbiopanel.agent.v1.RequestMeta
+	114, // 134: orbiopanel.agent.v1.PruneReleasesRequest.app:type_name -> orbiopanel.agent.v1.AppRef
+	59,  // 135: orbiopanel.agent.v1.AgentService.SystemInfo:input_type -> orbiopanel.agent.v1.SystemInfoRequest
+	50,  // 136: orbiopanel.agent.v1.AgentService.EnsureAccount:input_type -> orbiopanel.agent.v1.EnsureAccountRequest
+	52,  // 137: orbiopanel.agent.v1.AgentService.DeleteAccount:input_type -> orbiopanel.agent.v1.DeleteAccountRequest
+	54,  // 138: orbiopanel.agent.v1.AgentService.SetAccountSuspended:input_type -> orbiopanel.agent.v1.SetAccountSuspendedRequest
+	56,  // 139: orbiopanel.agent.v1.AgentService.ListAccounts:input_type -> orbiopanel.agent.v1.ListAccountsRequest
+	45,  // 140: orbiopanel.agent.v1.AgentService.EnsureAccountRuntime:input_type -> orbiopanel.agent.v1.EnsureAccountRuntimeRequest
+	47,  // 141: orbiopanel.agent.v1.AgentService.RemoveAccountRuntime:input_type -> orbiopanel.agent.v1.RemoveAccountRuntimeRequest
+	41,  // 142: orbiopanel.agent.v1.AgentService.ApplyEdge:input_type -> orbiopanel.agent.v1.ApplyEdgeRequest
+	7,   // 143: orbiopanel.agent.v1.AgentService.ListDir:input_type -> orbiopanel.agent.v1.ListDirRequest
+	9,   // 144: orbiopanel.agent.v1.AgentService.ReadFile:input_type -> orbiopanel.agent.v1.ReadFileRequest
+	11,  // 145: orbiopanel.agent.v1.AgentService.WriteFile:input_type -> orbiopanel.agent.v1.WriteFileRequest
+	13,  // 146: orbiopanel.agent.v1.AgentService.UploadChunk:input_type -> orbiopanel.agent.v1.UploadChunkRequest
+	15,  // 147: orbiopanel.agent.v1.AgentService.FinishUpload:input_type -> orbiopanel.agent.v1.FinishUploadRequest
+	17,  // 148: orbiopanel.agent.v1.AgentService.AbortUpload:input_type -> orbiopanel.agent.v1.AbortUploadRequest
+	19,  // 149: orbiopanel.agent.v1.AgentService.MakeDir:input_type -> orbiopanel.agent.v1.MakeDirRequest
+	21,  // 150: orbiopanel.agent.v1.AgentService.MovePath:input_type -> orbiopanel.agent.v1.MovePathRequest
+	23,  // 151: orbiopanel.agent.v1.AgentService.ChmodPath:input_type -> orbiopanel.agent.v1.ChmodPathRequest
+	25,  // 152: orbiopanel.agent.v1.AgentService.TrashPaths:input_type -> orbiopanel.agent.v1.TrashPathsRequest
+	28,  // 153: orbiopanel.agent.v1.AgentService.ListTrash:input_type -> orbiopanel.agent.v1.ListTrashRequest
+	30,  // 154: orbiopanel.agent.v1.AgentService.RestoreTrash:input_type -> orbiopanel.agent.v1.RestoreTrashRequest
+	32,  // 155: orbiopanel.agent.v1.AgentService.DeleteTrash:input_type -> orbiopanel.agent.v1.DeleteTrashRequest
+	34,  // 156: orbiopanel.agent.v1.AgentService.PurgeFiles:input_type -> orbiopanel.agent.v1.PurgeFilesRequest
+	36,  // 157: orbiopanel.agent.v1.AgentService.ArchivePaths:input_type -> orbiopanel.agent.v1.ArchivePathsRequest
+	38,  // 158: orbiopanel.agent.v1.AgentService.ExtractArchive:input_type -> orbiopanel.agent.v1.ExtractArchiveRequest
+	61,  // 159: orbiopanel.agent.v1.AgentService.CreateDatabase:input_type -> orbiopanel.agent.v1.CreateDatabaseRequest
+	63,  // 160: orbiopanel.agent.v1.AgentService.DropDatabase:input_type -> orbiopanel.agent.v1.DropDatabaseRequest
+	65,  // 161: orbiopanel.agent.v1.AgentService.CreateDbUser:input_type -> orbiopanel.agent.v1.CreateDbUserRequest
+	67,  // 162: orbiopanel.agent.v1.AgentService.ResetDbUserPassword:input_type -> orbiopanel.agent.v1.ResetDbUserPasswordRequest
+	69,  // 163: orbiopanel.agent.v1.AgentService.DropDbUser:input_type -> orbiopanel.agent.v1.DropDbUserRequest
+	71,  // 164: orbiopanel.agent.v1.AgentService.SetDbAccess:input_type -> orbiopanel.agent.v1.SetDbAccessRequest
+	73,  // 165: orbiopanel.agent.v1.AgentService.ListDatabases:input_type -> orbiopanel.agent.v1.ListDatabasesRequest
+	76,  // 166: orbiopanel.agent.v1.AgentService.PurgeDatabases:input_type -> orbiopanel.agent.v1.PurgeDatabasesRequest
+	78,  // 167: orbiopanel.agent.v1.AgentService.ExportDatabase:input_type -> orbiopanel.agent.v1.ExportDatabaseRequest
+	80,  // 168: orbiopanel.agent.v1.AgentService.ImportDatabase:input_type -> orbiopanel.agent.v1.ImportDatabaseRequest
+	83,  // 169: orbiopanel.agent.v1.AgentService.WpInstall:input_type -> orbiopanel.agent.v1.WpInstallRequest
+	85,  // 170: orbiopanel.agent.v1.AgentService.WpList:input_type -> orbiopanel.agent.v1.WpListRequest
+	89,  // 171: orbiopanel.agent.v1.AgentService.WpUpdate:input_type -> orbiopanel.agent.v1.WpUpdateRequest
+	91,  // 172: orbiopanel.agent.v1.AgentService.WpLsCache:input_type -> orbiopanel.agent.v1.WpLsCacheRequest
+	95,  // 173: orbiopanel.agent.v1.AgentService.OpenShell:input_type -> orbiopanel.agent.v1.OpenShellRequest
+	99,  // 174: orbiopanel.agent.v1.AgentService.WriteCrontab:input_type -> orbiopanel.agent.v1.WriteCrontabRequest
+	101, // 175: orbiopanel.agent.v1.AgentService.CronRunResults:input_type -> orbiopanel.agent.v1.CronRunResultsRequest
+	104, // 176: orbiopanel.agent.v1.AgentService.HostMetrics:input_type -> orbiopanel.agent.v1.HostMetricsRequest
+	106, // 177: orbiopanel.agent.v1.AgentService.AccountMetrics:input_type -> orbiopanel.agent.v1.AccountMetricsRequest
+	109, // 178: orbiopanel.agent.v1.AgentService.DiskUsage:input_type -> orbiopanel.agent.v1.DiskUsageRequest
+	111, // 179: orbiopanel.agent.v1.AgentService.EdgeTraffic:input_type -> orbiopanel.agent.v1.EdgeTrafficRequest
+	115, // 180: orbiopanel.agent.v1.AgentService.BuildRelease:input_type -> orbiopanel.agent.v1.BuildReleaseRequest
+	120, // 181: orbiopanel.agent.v1.AgentService.StartAppRelease:input_type -> orbiopanel.agent.v1.StartAppReleaseRequest
+	122, // 182: orbiopanel.agent.v1.AgentService.StopApp:input_type -> orbiopanel.agent.v1.StopAppRequest
+	126, // 183: orbiopanel.agent.v1.AgentService.PruneReleases:input_type -> orbiopanel.agent.v1.PruneReleasesRequest
+	124, // 184: orbiopanel.agent.v1.AgentService.RemoveApp:input_type -> orbiopanel.agent.v1.RemoveAppRequest
+	60,  // 185: orbiopanel.agent.v1.AgentService.SystemInfo:output_type -> orbiopanel.agent.v1.SystemInfoResponse
+	51,  // 186: orbiopanel.agent.v1.AgentService.EnsureAccount:output_type -> orbiopanel.agent.v1.EnsureAccountResponse
+	53,  // 187: orbiopanel.agent.v1.AgentService.DeleteAccount:output_type -> orbiopanel.agent.v1.DeleteAccountResponse
+	55,  // 188: orbiopanel.agent.v1.AgentService.SetAccountSuspended:output_type -> orbiopanel.agent.v1.SetAccountSuspendedResponse
+	57,  // 189: orbiopanel.agent.v1.AgentService.ListAccounts:output_type -> orbiopanel.agent.v1.ListAccountsResponse
+	46,  // 190: orbiopanel.agent.v1.AgentService.EnsureAccountRuntime:output_type -> orbiopanel.agent.v1.EnsureAccountRuntimeResponse
+	48,  // 191: orbiopanel.agent.v1.AgentService.RemoveAccountRuntime:output_type -> orbiopanel.agent.v1.RemoveAccountRuntimeResponse
+	42,  // 192: orbiopanel.agent.v1.AgentService.ApplyEdge:output_type -> orbiopanel.agent.v1.ApplyEdgeResponse
+	8,   // 193: orbiopanel.agent.v1.AgentService.ListDir:output_type -> orbiopanel.agent.v1.ListDirResponse
+	10,  // 194: orbiopanel.agent.v1.AgentService.ReadFile:output_type -> orbiopanel.agent.v1.ReadFileResponse
+	12,  // 195: orbiopanel.agent.v1.AgentService.WriteFile:output_type -> orbiopanel.agent.v1.WriteFileResponse
+	14,  // 196: orbiopanel.agent.v1.AgentService.UploadChunk:output_type -> orbiopanel.agent.v1.UploadChunkResponse
+	16,  // 197: orbiopanel.agent.v1.AgentService.FinishUpload:output_type -> orbiopanel.agent.v1.FinishUploadResponse
+	18,  // 198: orbiopanel.agent.v1.AgentService.AbortUpload:output_type -> orbiopanel.agent.v1.AbortUploadResponse
+	20,  // 199: orbiopanel.agent.v1.AgentService.MakeDir:output_type -> orbiopanel.agent.v1.MakeDirResponse
+	22,  // 200: orbiopanel.agent.v1.AgentService.MovePath:output_type -> orbiopanel.agent.v1.MovePathResponse
+	24,  // 201: orbiopanel.agent.v1.AgentService.ChmodPath:output_type -> orbiopanel.agent.v1.ChmodPathResponse
+	26,  // 202: orbiopanel.agent.v1.AgentService.TrashPaths:output_type -> orbiopanel.agent.v1.TrashPathsResponse
+	29,  // 203: orbiopanel.agent.v1.AgentService.ListTrash:output_type -> orbiopanel.agent.v1.ListTrashResponse
+	31,  // 204: orbiopanel.agent.v1.AgentService.RestoreTrash:output_type -> orbiopanel.agent.v1.RestoreTrashResponse
+	33,  // 205: orbiopanel.agent.v1.AgentService.DeleteTrash:output_type -> orbiopanel.agent.v1.DeleteTrashResponse
+	35,  // 206: orbiopanel.agent.v1.AgentService.PurgeFiles:output_type -> orbiopanel.agent.v1.PurgeFilesResponse
+	37,  // 207: orbiopanel.agent.v1.AgentService.ArchivePaths:output_type -> orbiopanel.agent.v1.ArchivePathsResponse
+	39,  // 208: orbiopanel.agent.v1.AgentService.ExtractArchive:output_type -> orbiopanel.agent.v1.ExtractArchiveResponse
+	62,  // 209: orbiopanel.agent.v1.AgentService.CreateDatabase:output_type -> orbiopanel.agent.v1.CreateDatabaseResponse
+	64,  // 210: orbiopanel.agent.v1.AgentService.DropDatabase:output_type -> orbiopanel.agent.v1.DropDatabaseResponse
+	66,  // 211: orbiopanel.agent.v1.AgentService.CreateDbUser:output_type -> orbiopanel.agent.v1.CreateDbUserResponse
+	68,  // 212: orbiopanel.agent.v1.AgentService.ResetDbUserPassword:output_type -> orbiopanel.agent.v1.ResetDbUserPasswordResponse
+	70,  // 213: orbiopanel.agent.v1.AgentService.DropDbUser:output_type -> orbiopanel.agent.v1.DropDbUserResponse
+	72,  // 214: orbiopanel.agent.v1.AgentService.SetDbAccess:output_type -> orbiopanel.agent.v1.SetDbAccessResponse
+	75,  // 215: orbiopanel.agent.v1.AgentService.ListDatabases:output_type -> orbiopanel.agent.v1.ListDatabasesResponse
+	77,  // 216: orbiopanel.agent.v1.AgentService.PurgeDatabases:output_type -> orbiopanel.agent.v1.PurgeDatabasesResponse
+	79,  // 217: orbiopanel.agent.v1.AgentService.ExportDatabase:output_type -> orbiopanel.agent.v1.ExportDatabaseResponse
+	81,  // 218: orbiopanel.agent.v1.AgentService.ImportDatabase:output_type -> orbiopanel.agent.v1.ImportDatabaseResponse
+	84,  // 219: orbiopanel.agent.v1.AgentService.WpInstall:output_type -> orbiopanel.agent.v1.WpInstallResponse
+	88,  // 220: orbiopanel.agent.v1.AgentService.WpList:output_type -> orbiopanel.agent.v1.WpListResponse
+	90,  // 221: orbiopanel.agent.v1.AgentService.WpUpdate:output_type -> orbiopanel.agent.v1.WpUpdateResponse
+	92,  // 222: orbiopanel.agent.v1.AgentService.WpLsCache:output_type -> orbiopanel.agent.v1.WpLsCacheResponse
+	97,  // 223: orbiopanel.agent.v1.AgentService.OpenShell:output_type -> orbiopanel.agent.v1.OpenShellResponse
+	100, // 224: orbiopanel.agent.v1.AgentService.WriteCrontab:output_type -> orbiopanel.agent.v1.WriteCrontabResponse
+	103, // 225: orbiopanel.agent.v1.AgentService.CronRunResults:output_type -> orbiopanel.agent.v1.CronRunResultsResponse
+	105, // 226: orbiopanel.agent.v1.AgentService.HostMetrics:output_type -> orbiopanel.agent.v1.HostMetricsResponse
+	108, // 227: orbiopanel.agent.v1.AgentService.AccountMetrics:output_type -> orbiopanel.agent.v1.AccountMetricsResponse
+	110, // 228: orbiopanel.agent.v1.AgentService.DiskUsage:output_type -> orbiopanel.agent.v1.DiskUsageResponse
+	113, // 229: orbiopanel.agent.v1.AgentService.EdgeTraffic:output_type -> orbiopanel.agent.v1.EdgeTrafficResponse
+	119, // 230: orbiopanel.agent.v1.AgentService.BuildRelease:output_type -> orbiopanel.agent.v1.BuildReleaseResponse
+	121, // 231: orbiopanel.agent.v1.AgentService.StartAppRelease:output_type -> orbiopanel.agent.v1.StartAppReleaseResponse
+	123, // 232: orbiopanel.agent.v1.AgentService.StopApp:output_type -> orbiopanel.agent.v1.StopAppResponse
+	127, // 233: orbiopanel.agent.v1.AgentService.PruneReleases:output_type -> orbiopanel.agent.v1.PruneReleasesResponse
+	125, // 234: orbiopanel.agent.v1.AgentService.RemoveApp:output_type -> orbiopanel.agent.v1.RemoveAppResponse
+	185, // [185:235] is the sub-list for method output_type
+	135, // [135:185] is the sub-list for method input_type
+	135, // [135:135] is the sub-list for extension type_name
+	135, // [135:135] is the sub-list for extension extendee
+	0,   // [0:135] is the sub-list for field type_name
 }
 
 func init() { file_orbiopanel_agent_v1_agent_proto_init() }
@@ -8813,7 +9021,7 @@ func file_orbiopanel_agent_v1_agent_proto_init() {
 		(*OpenShellResponse_Data)(nil),
 		(*OpenShellResponse_Exit)(nil),
 	}
-	file_orbiopanel_agent_v1_agent_proto_msgTypes[113].OneofWrappers = []any{
+	file_orbiopanel_agent_v1_agent_proto_msgTypes[114].OneofWrappers = []any{
 		(*BuildReleaseResponse_Line)(nil),
 		(*BuildReleaseResponse_Result)(nil),
 	}
@@ -8823,7 +9031,7 @@ func file_orbiopanel_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orbiopanel_agent_v1_agent_proto_rawDesc), len(file_orbiopanel_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   120,
+			NumMessages:   123,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

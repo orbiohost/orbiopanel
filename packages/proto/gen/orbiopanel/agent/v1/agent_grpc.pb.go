@@ -71,6 +71,7 @@ const (
 	AgentService_BuildRelease_FullMethodName         = "/orbiopanel.agent.v1.AgentService/BuildRelease"
 	AgentService_StartAppRelease_FullMethodName      = "/orbiopanel.agent.v1.AgentService/StartAppRelease"
 	AgentService_StopApp_FullMethodName              = "/orbiopanel.agent.v1.AgentService/StopApp"
+	AgentService_PruneReleases_FullMethodName        = "/orbiopanel.agent.v1.AgentService/PruneReleases"
 	AgentService_RemoveApp_FullMethodName            = "/orbiopanel.agent.v1.AgentService/RemoveApp"
 )
 
@@ -230,11 +231,17 @@ type AgentServiceClient interface {
 	// Starts a built release in a new container published on host_port
 	// (127.0.0.1 only) and requests health_path until it answers 2xx or 3xx
 	// (60 s). An unhealthy container is removed and its last log lines
-	// returned; other containers of the app are not touched.
+	// returned; other containers of the app are not touched. The container
+	// is named after the release and the port, so a release can start again
+	// next to itself (rollback, restart). "release_missing" if the release
+	// folder is gone.
 	StartAppRelease(ctx context.Context, in *StartAppReleaseRequest, opts ...grpc.CallOption) (*StartAppReleaseResponse, error)
 	// Removes the app's containers, except the one running keep_release_id
-	// if set. Succeeds if there are none.
+	// (on keep_port, if set). Succeeds if there are none.
 	StopApp(ctx context.Context, in *StopAppRequest, opts ...grpc.CallOption) (*StopAppResponse, error)
+	// Removes the app's release folders whose ids are not in keep (as the
+	// account's user, never following links). Other names are left alone.
+	PruneReleases(ctx context.Context, in *PruneReleasesRequest, opts ...grpc.CallOption) (*PruneReleasesResponse, error)
 	// Removes every container of the app and its folder in the home (as the
 	// account's user). Succeeds if they are already gone.
 	RemoveApp(ctx context.Context, in *RemoveAppRequest, opts ...grpc.CallOption) (*RemoveAppResponse, error)
@@ -749,6 +756,16 @@ func (c *agentServiceClient) StopApp(ctx context.Context, in *StopAppRequest, op
 	return out, nil
 }
 
+func (c *agentServiceClient) PruneReleases(ctx context.Context, in *PruneReleasesRequest, opts ...grpc.CallOption) (*PruneReleasesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PruneReleasesResponse)
+	err := c.cc.Invoke(ctx, AgentService_PruneReleases_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) RemoveApp(ctx context.Context, in *RemoveAppRequest, opts ...grpc.CallOption) (*RemoveAppResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RemoveAppResponse)
@@ -915,11 +932,17 @@ type AgentServiceServer interface {
 	// Starts a built release in a new container published on host_port
 	// (127.0.0.1 only) and requests health_path until it answers 2xx or 3xx
 	// (60 s). An unhealthy container is removed and its last log lines
-	// returned; other containers of the app are not touched.
+	// returned; other containers of the app are not touched. The container
+	// is named after the release and the port, so a release can start again
+	// next to itself (rollback, restart). "release_missing" if the release
+	// folder is gone.
 	StartAppRelease(context.Context, *StartAppReleaseRequest) (*StartAppReleaseResponse, error)
 	// Removes the app's containers, except the one running keep_release_id
-	// if set. Succeeds if there are none.
+	// (on keep_port, if set). Succeeds if there are none.
 	StopApp(context.Context, *StopAppRequest) (*StopAppResponse, error)
+	// Removes the app's release folders whose ids are not in keep (as the
+	// account's user, never following links). Other names are left alone.
+	PruneReleases(context.Context, *PruneReleasesRequest) (*PruneReleasesResponse, error)
 	// Removes every container of the app and its folder in the home (as the
 	// account's user). Succeeds if they are already gone.
 	RemoveApp(context.Context, *RemoveAppRequest) (*RemoveAppResponse, error)
@@ -1076,6 +1099,9 @@ func (UnimplementedAgentServiceServer) StartAppRelease(context.Context, *StartAp
 }
 func (UnimplementedAgentServiceServer) StopApp(context.Context, *StopAppRequest) (*StopAppResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StopApp not implemented")
+}
+func (UnimplementedAgentServiceServer) PruneReleases(context.Context, *PruneReleasesRequest) (*PruneReleasesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PruneReleases not implemented")
 }
 func (UnimplementedAgentServiceServer) RemoveApp(context.Context, *RemoveAppRequest) (*RemoveAppResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveApp not implemented")
@@ -1940,6 +1966,24 @@ func _AgentService_StopApp_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_PruneReleases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PruneReleasesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PruneReleases(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PruneReleases_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PruneReleases(ctx, req.(*PruneReleasesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_RemoveApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RemoveAppRequest)
 	if err := dec(in); err != nil {
@@ -2144,6 +2188,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "StopApp",
 			Handler:    _AgentService_StopApp_Handler,
+		},
+		{
+			MethodName: "PruneReleases",
+			Handler:    _AgentService_PruneReleases_Handler,
 		},
 		{
 			MethodName: "RemoveApp",

@@ -1377,6 +1377,46 @@
         ],
         "type": "object"
       },
+      "EnvOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Names only; values are never returned",
+            "items": {
+              "$ref": "#/components/schemas/EnvVarBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobBody",
+            "description": "The restart that applies the change, if the app was running and not deploying"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "EnvVarBody": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "updated_at"
+        ],
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "properties": {
@@ -2683,6 +2723,26 @@
         ],
         "type": "object"
       },
+      "PutInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "vars": {
+            "description": "The whole set: names left out are removed",
+            "items": {
+              "$ref": "#/components/schemas/VarIn"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "vars"
+        ],
+        "type": "object"
+      },
       "PwInBody": {
         "additionalProperties": false,
         "properties": {
@@ -2821,12 +2881,14 @@
             ]
           },
           "status": {
+            "description": "retired: kept for rollback; pruned: its folder was removed",
             "enum": [
               "building",
               "ready",
               "failed",
               "live",
-              "retired"
+              "retired",
+              "pruned"
             ],
             "type": "string"
           }
@@ -3588,6 +3650,25 @@
         "required": [
           "received",
           "size"
+        ],
+        "type": "object"
+      },
+      "VarIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "value": {
+            "description": "Leave out to keep the saved value",
+            "maxLength": 8192,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -5881,6 +5962,107 @@
         ]
       }
     },
+    "/api/v1/apps/{id}/env": {
+      "get": {
+        "operationId": "listAppEnv",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The names of an app's environment variables",
+        "tags": [
+          "apps"
+        ]
+      },
+      "put": {
+        "operationId": "setAppEnv",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Replace an app's environment variables",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
     "/api/v1/apps/{id}/releases": {
       "get": {
         "operationId": "listAppReleases",
@@ -5922,6 +6104,61 @@
           }
         ],
         "summary": "An app's releases",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/releases/{release_id}/rollback": {
+      "post": {
+        "operationId": "rollbackApp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppJobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Start a kept release again and switch to it when healthy",
         "tags": [
           "apps"
         ]

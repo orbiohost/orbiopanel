@@ -526,6 +526,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/{id}/env": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The names of an app's environment variables */
+        get: operations["listAppEnv"];
+        /** Replace an app's environment variables */
+        put: operations["setAppEnv"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/{id}/releases": {
         parameters: {
             query?: never;
@@ -537,6 +555,23 @@ export interface paths {
         get: operations["listAppReleases"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/releases/{release_id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a kept release again and switch to it when healthy */
+        post: operations["rollbackApp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2060,6 +2095,17 @@ export interface components {
             /** Format: int32 */
             deleted: number;
         };
+        EnvOutBody: {
+            /** @description Names only; values are never returned */
+            items: components["schemas"]["EnvVarBody"][] | null;
+            /** @description The restart that applies the change, if the app was running and not deploying */
+            job?: components["schemas"]["JobBody"];
+        };
+        EnvVarBody: {
+            name: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
             location?: string;
@@ -2469,6 +2515,10 @@ export interface components {
             /** @description As it will be stored: names become numbers */
             schedule: string;
         };
+        PutInBody: {
+            /** @description The whole set: names left out are removed */
+            vars: components["schemas"]["VarIn"][] | null;
+        };
         PwInBody: {
             current_password?: string;
             new_password: string;
@@ -2513,8 +2563,11 @@ export interface components {
              * @description When it went live
              */
             started_at: string | null;
-            /** @enum {string} */
-            status: "building" | "ready" | "failed" | "live" | "retired";
+            /**
+             * @description retired: kept for rollback; pruned: its folder was removed
+             * @enum {string}
+             */
+            status: "building" | "ready" | "failed" | "live" | "retired" | "pruned";
         };
         ReleasesOutBody: {
             /** @description Newest first, at most 50 */
@@ -2733,6 +2786,11 @@ export interface components {
             /** Format: int64 */
             size: number;
         };
+        VarIn: {
+            name: string;
+            /** @description Leave out to keep the saved value */
+            value?: string;
+        };
         WpBody: {
             admin_email: string;
             admin_user: string;
@@ -2815,6 +2873,8 @@ export type DomainPatchInBody = components['schemas']['DomainPatchInBody'];
 export type DomainsOutBody = components['schemas']['DomainsOutBody'];
 export type EmptyInBody = components['schemas']['EmptyInBody'];
 export type EmptyOutBody = components['schemas']['EmptyOutBody'];
+export type EnvOutBody = components['schemas']['EnvOutBody'];
+export type EnvVarBody = components['schemas']['EnvVarBody'];
 export type ErrorDetail = components['schemas']['ErrorDetail'];
 export type ErrorModel = components['schemas']['ErrorModel'];
 export type ExtractInBody = components['schemas']['ExtractInBody'];
@@ -2865,6 +2925,7 @@ export type PathsInBody = components['schemas']['PathsInBody'];
 export type PresetsOutBody = components['schemas']['PresetsOutBody'];
 export type PreviewInBody = components['schemas']['PreviewInBody'];
 export type PreviewOutBody = components['schemas']['PreviewOutBody'];
+export type PutInBody = components['schemas']['PutInBody'];
 export type PwInBody = components['schemas']['PwInBody'];
 export type ReadInBody = components['schemas']['ReadInBody'];
 export type ReadyOutBody = components['schemas']['ReadyOutBody'];
@@ -2900,6 +2961,7 @@ export type UploadInBody = components['schemas']['UploadInBody'];
 export type UploadInBody1 = components['schemas']['UploadInBody1'];
 export type UploadOutBody = components['schemas']['UploadOutBody'];
 export type UploadStatusOutBody = components['schemas']['UploadStatusOutBody'];
+export type VarIn = components['schemas']['VarIn'];
 export type WpBody = components['schemas']['WpBody'];
 export type WpComponent = components['schemas']['WpComponent'];
 export type $defs = Record<string, never>;
@@ -4284,6 +4346,72 @@ export interface operations {
             };
         };
     };
+    listAppEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setAppEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     listAppReleases: {
         parameters: {
             query?: never;
@@ -4302,6 +4430,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReleasesOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    rollbackApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppJobOutBody"];
                 };
             };
             /** @description Error */

@@ -6,6 +6,7 @@ import {
   changePasswordSchema,
   codePointLength,
   domainInput,
+  envVarsSchema,
   isValidDocRoot,
   loginSchema,
   passwordStrength,
@@ -159,5 +160,33 @@ describe("passwordStrength", () => {
     expect(passwordStrength("abcdefghijkl")).toBe(2)
     expect(passwordStrength("Abcdefghij1k")).toBe(3)
     expect(passwordStrength("correct horse battery staple")).toBe(4)
+  })
+})
+
+describe("envVarsSchema", () => {
+  const one = (name: string, value = "x", saved = false) =>
+    envVarsSchema.safeParse({ vars: [{ name, value, saved }] })
+  it("takes ordinary names and keeps values as given", () => {
+    for (const n of ["DATABASE_URL", "_x", "node_env", "A1"]) expect(one(n).success).toBe(true)
+    const r = envVarsSchema.parse({ vars: [{ name: "  KEY ", value: " a\nb ", saved: false }] })
+    expect(r.vars[0]).toEqual({ name: "KEY", value: " a\nb ", saved: false })
+  })
+  it("refuses bad and reserved names, NUL and long values", () => {
+    for (const n of ["", "1A", "A-B", "A B", "A=B", "x".repeat(129)]) expect(one(n).success).toBe(false)
+    for (const n of ["PORT", "home", "Path", "ORBIO_CMD", "orbio_x"]) {
+      expect(one(n).error?.issues[0]?.message).toBe("env_reserved")
+    }
+    expect(one("A", "a\u0000b").success).toBe(false)
+    expect(one("A", "x".repeat(8193)).success).toBe(false)
+  })
+  it("refuses a name used twice", () => {
+    const r = envVarsSchema.safeParse({
+      vars: [
+        { name: "A", value: "1", saved: true },
+        { name: "A", value: "2", saved: false },
+      ],
+    })
+    expect(r.error?.issues[0]?.path).toEqual(["vars", 1, "name"])
+    expect(r.error?.issues[0]?.message).toBe("env_duplicate")
   })
 })
