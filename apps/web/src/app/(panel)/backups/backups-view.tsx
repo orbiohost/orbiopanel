@@ -31,7 +31,7 @@ import {
 } from "@orbiopanel/ui/components/select"
 import { Skeleton } from "@orbiopanel/ui/components/skeleton"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Archive, ArrowUp, File, Folder, History, Play } from "lucide-react"
+import { Archive, ArrowUp, Database, File, Folder, History, Play } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { useMemo, useState } from "react"
@@ -49,8 +49,10 @@ import { useErrorMessage } from "@/hooks/use-error-message"
 import { api } from "@/lib/api/client"
 import { call } from "@/lib/api/errors"
 import { formatBytes } from "@/lib/format"
-import { keys, type BackupSettings, type BackupSnapshot, type HostingAccount } from "@/lib/queries"
+import { keys, useMeData, type BackupSettings, type BackupSnapshot, type HostingAccount } from "@/lib/queries"
 import { backupSettingsSchema } from "@/lib/schemas"
+
+import { DestinationCard, ElsewhereNote, RestoreDatabaseDialog } from "./backups-extras"
 
 function readOnly(a: HostingAccount): boolean {
   return a.status === "suspended" || a.desired_status === "suspended"
@@ -70,10 +72,16 @@ export function BackupsView() {
     [accounts.data],
   )
   const account = usable.find((a) => a.id === params.get("account")) ?? usable[0]
+  const me = useMeData()
 
   return (
     <>
       <PageHeader title={tn("backups")} description={td("backups")} />
+      {me.role === "admin" ? (
+        <div className="mb-4">
+          <DestinationCard />
+        </div>
+      ) : null}
       {accounts.isSuccess && !account ? (
         <div className="bg-card rounded-xl border">
           <Empty className="py-16">
@@ -126,6 +134,7 @@ function AccountBackups({ account }: { account: HostingAccount }) {
   const ro = readOnly(account)
   const [job, setJob] = useState<{ id: string; title: string } | null>(null)
   const [browsing, setBrowsing] = useState<BackupSnapshot | null>(null)
+  const [restoringDB, setRestoringDB] = useState<BackupSnapshot | null>(null)
   const query = useQuery({
     queryKey: keys.backups(account.id),
     queryFn: () => call(api.GET("/api/v1/accounts/{id}/backups", { params: { path: { id: account.id } } })),
@@ -172,19 +181,32 @@ function AccountBackups({ account }: { account: HostingAccount }) {
       h.display({
         id: "actions",
         cell: (c) => (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={off}
-            onClick={() => setBrowsing(c.row.original)}
-            data-testid="browse-snapshot"
-          >
-            <History /> {t("browse")}
-          </Button>
+          <div className="flex justify-end gap-2">
+            {(c.row.original.databases ?? []).length > 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={off || ro}
+                onClick={() => setRestoringDB(c.row.original)}
+                data-testid="restore-database"
+              >
+                <Database /> {t("db_restore")}
+              </Button>
+            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={off}
+              onClick={() => setBrowsing(c.row.original)}
+              data-testid="browse-snapshot"
+            >
+              <History /> {t("browse")}
+            </Button>
+          </div>
         ),
       }),
     ])
-  }, [t, locale, off])
+  }, [t, locale, off, ro])
 
   if (!query.data) return <Skeleton className="h-64 w-full" />
   const s = query.data.settings
@@ -198,6 +220,7 @@ function AccountBackups({ account }: { account: HostingAccount }) {
           <AlertDescription>{t("off_desc")}</AlertDescription>
         </Alert>
       ) : null}
+      <ElsewhereNote count={s.elsewhere} />
       <div className="grid gap-4 lg:grid-cols-2">
         <StatusCard
           settings={s}
@@ -244,6 +267,17 @@ function AccountBackups({ account }: { account: HostingAccount }) {
         isLoading={false}
         empty={{ title: t("empty_title"), description: t("empty_desc"), icon: <Archive /> }}
       />
+      {restoringDB ? (
+        <RestoreDatabaseDialog
+          snapshot={restoringDB}
+          accountName={account.name}
+          onClose={() => setRestoringDB(null)}
+          onStarted={(id) => {
+            setRestoringDB(null)
+            setJob({ id, title: t("job_db_restore") })
+          }}
+        />
+      ) : null}
       {browsing ? (
         <BrowseDialog
           snapshot={browsing}

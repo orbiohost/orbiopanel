@@ -1297,6 +1297,27 @@ message BackupAccountRequest {
   // Only remove the staging folder (.orbio-backup in the home, where the
   // database dumps for the snapshot are written); make no snapshot.
   bool cleanup_only = 4;
+  // Where the repository is; unset: the server's local backup folder.
+  BackupS3 s3 = 5;
+  // The account's panel settings (JSON, at most 4 MiB), written to
+  // .orbio-backup/manifest.json as the account before the snapshot.
+  bytes manifest = 6;
+}
+
+// An S3-compatible bucket holding the repositories: each account's is
+// <prefix>/<account> in the bucket. The backup container gets a network
+// only for this.
+message BackupS3 {
+  // host or host:port, no scheme.
+  string endpoint = 1;
+  string bucket = 2;
+  // Folder in the bucket; may be empty.
+  string prefix = 3;
+  string region = 4;
+  string access_key_id = 5;
+  string secret_access_key = 6;
+  // Plain HTTP; the agent refuses it unless started with --backup-allow-http.
+  bool insecure_http = 7;
 }
 
 message BackupAccountResponse {
@@ -1315,6 +1336,7 @@ message ListBackupFilesRequest {
   string snapshot_id = 4;
   // A folder relative to the home ("." for the home itself).
   string path = 5;
+  BackupS3 s3 = 6;
 }
 
 message ListBackupFilesResponse {
@@ -1334,6 +1356,10 @@ message RestoreBackupRequest {
   // False: into restored-<snapshot>/ in the home. True: over the current
   // files (files that exist only now are left alone).
   bool overwrite = 6;
+  BackupS3 s3 = 7;
+  // With overwrite false: restore into .orbio-backup/restore in the home
+  // instead (for a database restore; removed with the staging folder).
+  bool into_staging = 8;
 }
 
 message RestoreBackupResponse {
@@ -1349,6 +1375,7 @@ message ForgetBackupsRequest {
   uint32 keep_daily = 4;
   uint32 keep_weekly = 5;
   uint32 keep_monthly = 6;
+  BackupS3 s3 = 7;
 }
 
 message ForgetBackupsResponse {
@@ -1358,6 +1385,10 @@ message ForgetBackupsResponse {
 message RemoveBackupsRequest {
   RequestMeta meta = 1;
   AccountRef account = 2;
+  // With s3: every snapshot in the bucket's repository is forgotten and
+  // pruned too (the local folder is always removed).
+  BackupS3 s3 = 3;
+  string password = 4;
 }
 
 message RemoveBackupsResponse {

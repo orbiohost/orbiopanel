@@ -46,18 +46,33 @@ ORDER BY b.run_minute
 LIMIT 200;
 
 -- name: ListBackupSnapshots :many
-SELECT * FROM backup_snapshots WHERE account_id = @account_id ORDER BY created_at DESC LIMIT 500;
+SELECT * FROM backup_snapshots WHERE account_id = @account_id AND destination = @destination
+ORDER BY created_at DESC LIMIT 500;
+
+-- name: CountOtherDestinationSnapshots :one
+SELECT count(*) FROM backup_snapshots WHERE account_id = @account_id AND destination <> @destination;
 
 -- name: GetBackupSnapshot :one
 SELECT * FROM backup_snapshots WHERE id = @id;
 
 -- name: CreateBackupSnapshot :one
-INSERT INTO backup_snapshots (account_id, snapshot_id, files, total_bytes, added_bytes, databases, trigger)
-VALUES (@account_id, @snapshot_id, @files, @total_bytes, @added_bytes, @databases, @trigger)
+INSERT INTO backup_snapshots (account_id, snapshot_id, files, total_bytes, added_bytes, databases, trigger, destination)
+VALUES (@account_id, @snapshot_id, @files, @total_bytes, @added_bytes, @databases, @trigger, @destination)
 ON CONFLICT (account_id, snapshot_id) DO UPDATE SET files = EXCLUDED.files
 RETURNING *;
 
 -- DeleteForgottenSnapshots removes the rows of snapshots retention dropped.
 -- name: DeleteForgottenSnapshots :execrows
 DELETE FROM backup_snapshots
-WHERE account_id = @account_id AND NOT (snapshot_id = ANY(@kept::text[]));
+WHERE account_id = @account_id AND destination = @destination AND NOT (snapshot_id = ANY(@kept::text[]));
+
+-- name: GetBackupDestination :one
+SELECT * FROM backup_destination WHERE id;
+
+-- name: UpdateBackupDestination :one
+UPDATE backup_destination
+SET kind = @kind, s3_endpoint = @s3_endpoint, s3_bucket = @s3_bucket, s3_prefix = @s3_prefix,
+    s3_region = @s3_region, s3_access_key_id = @s3_access_key_id, s3_secret_sealed = @s3_secret_sealed,
+    s3_insecure_http = @s3_insecure_http, updated_at = now()
+WHERE id
+RETURNING *;

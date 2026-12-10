@@ -724,12 +724,85 @@
         ],
         "type": "object"
       },
+      "BackupDestinationBody": {
+        "additionalProperties": false,
+        "properties": {
+          "access_key_id": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "endpoint": {
+            "description": "Host name, or host:port; HTTPS",
+            "examples": [
+              "s3.eu-central-003.backblazeb2.com"
+            ],
+            "type": "string"
+          },
+          "has_secret": {
+            "description": "A secret key is stored (it is never shown)",
+            "type": "boolean"
+          },
+          "insecure_http": {
+            "description": "Plain HTTP (development servers only)",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "How snapshots name this destination",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "local",
+              "s3"
+            ],
+            "type": "string"
+          },
+          "prefix": {
+            "description": "Folder in the bucket; each account's repository is \u003cprefix\u003e/\u003caccount\u003e",
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "endpoint",
+          "bucket",
+          "prefix",
+          "region",
+          "access_key_id",
+          "has_secret",
+          "insecure_http",
+          "key",
+          "updated_at"
+        ],
+        "type": "object"
+      },
       "BackupSettingsBody": {
         "additionalProperties": false,
         "properties": {
           "available": {
             "description": "False when the server has no backup tool; the rest is still shown",
             "type": "boolean"
+          },
+          "destination": {
+            "description": "Where backups go now: local, or s3:\u003cendpoint\u003e/\u003cbucket\u003e[/\u003cprefix\u003e]",
+            "examples": [
+              "local"
+            ],
+            "type": "string"
+          },
+          "elsewhere": {
+            "description": "Snapshots kept at an earlier destination; listed again if it is chosen again",
+            "format": "int64",
+            "type": "integer"
           },
           "enabled": {
             "description": "Back up every day at run_time",
@@ -784,7 +857,9 @@
           "keep_daily",
           "keep_weekly",
           "keep_monthly",
-          "running"
+          "running",
+          "destination",
+          "elsewhere"
         ],
         "type": "object"
       },
@@ -3873,6 +3948,50 @@
         ],
         "type": "object"
       },
+      "PutInBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "access_key_id": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "bucket": {
+            "maxLength": 63,
+            "type": "string"
+          },
+          "endpoint": {
+            "maxLength": 260,
+            "type": "string"
+          },
+          "insecure_http": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "local",
+              "s3"
+            ],
+            "type": "string"
+          },
+          "prefix": {
+            "maxLength": 520,
+            "type": "string"
+          },
+          "region": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "secret_access_key": {
+            "description": "Empty keeps the stored one",
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
       "PwInBody": {
         "additionalProperties": false,
         "properties": {
@@ -4084,6 +4203,21 @@
         "required": [
           "token",
           "new_password"
+        ],
+        "type": "object"
+      },
+      "RestoreDBInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "database": {
+            "description": "One of the snapshot's databases (without the account prefix)",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "database"
         ],
         "type": "object"
       },
@@ -8907,6 +9041,87 @@
         ]
       }
     },
+    "/api/v1/backups/destination": {
+      "get": {
+        "operationId": "getBackupDestination",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupDestinationBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Where the server's backups go (admins)",
+        "tags": [
+          "backups"
+        ]
+      },
+      "put": {
+        "operationId": "setBackupDestination",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutInBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupDestinationBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Choose where the server's backups go (admins; needs a recent sign-in)",
+        "tags": [
+          "backups"
+        ]
+      }
+    },
     "/api/v1/backups/{id}/files": {
       "get": {
         "operationId": "listBackupFiles",
@@ -9016,6 +9231,63 @@
           }
         ],
         "summary": "Restore a file, a folder or everything from a snapshot",
+        "tags": [
+          "backups"
+        ]
+      }
+    },
+    "/api/v1/backups/{id}/restore-database": {
+      "post": {
+        "operationId": "restoreBackupDatabase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreDBInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Load a database's dump from a snapshot over the database (needs a recent sign-in)",
         "tags": [
           "backups"
         ]

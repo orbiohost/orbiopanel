@@ -249,3 +249,119 @@ func TestBackupStagingAndRemove(t *testing.T) {
 		t.Fatal("second remove:", r, err)
 	}
 }
+
+func testS3() *agentv1.BackupS3 {
+	return &agentv1.BackupS3{Endpoint: "s3.example.com", Bucket: "orbio-backups", Prefix: "server1", Region: "eu-west-1", AccessKeyId: "AKIAEXAMPLE", SecretAccessKey: "s3cret/Key+value"}
+}
+
+func TestBackupS3(t *testing.T) {
+	s, d := newBackupService(t)
+	var manifest []byte
+	d.execFn = func(_ string, spec execSpec) (execResult, error) {
+		switch spec.Cmd[2] {
+		case "cat":
+			return execResult{ExitCode: 10}, nil // no repository yet
+		case "backup":
+			var err error
+			if manifest, err = os.ReadFile(filepath.Join(s.host.(*fakeHost).homeDir, BackupStaging, "manifest.json")); err != nil {
+				t.Log("read manifest:", err)
+			}
+			return execResult{Stdout: []byte(`{"message_type":"summary","snapshot_id":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}` + "\n")}, nil
+		}
+		return execResult{}, nil
+	}
+	ctx := context.Background()
+	acct := ref("shop", 20010)
+	req := &agentv1.BackupAccountRequest{Meta: meta(), Account: acct, Password: testRepoPW, S3: testS3(), Manifest: []byte(`{"account":"shop"}`)}
+	if _, err := s.BackupAccount(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	if string(manifest) != `{"account":"shop"}` {
+		t.Errorf("manifest during backup = %q", manifest)
+	}
+	if _, err := os.Lstat(filepath.Join(s.host.(*fakeHost).homeDir, BackupStaging)); !errors.Is(err, os.ErrNotExist) {
+		t.Error("staging left behind")
+	}
+	if args := resticArgs(d); len(args) != 3 || args[0][0] != "cat" || args[1][0] != "init" || args[2][0] != "backup" {
+		t.Fatalf("restic calls = %v", args)
+	}
+	for _, e := range d.execs {
+		for _, want := range []string{"RESTIC_REPOSITORY=s3:https://s3.example.com/orbio-backups/server1/shop", "AWS_ACCESS_KEY_ID=AKIAEXAMPLE", "AWS_SECRET_ACCESS_KEY=s3cret/Key+value", "AWS_DEFAULT_REGION=eu-west-1"} {
+			if !slices.Contains(e.Env, want) {
+				t.Errorf("env lacks %s: %v", want, e.Env)
+			}
+		}
+	}
+	c := d.created[len(d.created)-1]
+	if c.Network != "bridge" || len(c.Binds) != 1 || c.Binds[0].Target != "/data" {
+		t.Errorf("S3 container: network %q binds %v", c.Network, c.Binds)
+	}
+
+	// The keys being refused is its own error; bad destinations are refused first.
+	d.execFn = func(string, execSpec) (execResult, error) { return execResult{ExitCode: 1}, nil }
+	if _, err := s.BackupAccount(ctx, req); !errors.Is(err, errDestination) {
+		t.Errorf("bad keys: %v", err)
+	}
+	for _, mod := range []func(*agentv1.BackupS3){
+		func(d *agentv1.BackupS3) { d.Endpoint = "https://s3.example.com" },
+		func(d *agentv1.BackupS3) { d.Endpoint = "s3.example.com/x" },
+		func(d *agentv1.BackupS3) { d.Bucket = "A_B" },
+		func(d *agentv1.BackupS3) { d.Prefix = "../x" },
+		func(d *agentv1.BackupS3) { d.Prefix = "a//b" },
+		func(d *agentv1.BackupS3) { d.SecretAccessKey = "has space" },
+		func(d *agentv1.BackupS3) { d.AccessKeyId = "" },
+		func(d *agentv1.BackupS3) { d.InsecureHttp = true },
+	} {
+		bad := testS3()
+		mod(bad)
+		if _, err := s.BackupAccount(ctx, &agentv1.BackupAccountRequest{Meta: meta(), Account: acct, Password: testRepoPW, S3: bad}); !errors.Is(err, errBadDestination) {
+			t.Errorf("%+v: %v", bad, err)
+		}
+	}
+	s.Backups.AllowHTTP = true
+	d.execs = nil
+	d.execFn = func(string, execSpec) (execResult, error) { return execResult{ExitCode: 10}, nil }
+	h := testS3()
+	h.InsecureHttp = true
+	_, _ = s.BackupAccount(ctx, &agentv1.BackupAccountRequest{Meta: meta(), Account: acct, Password: testRepoPW, S3: h})
+	if len(d.execs) == 0 || !slices.Contains(d.execs[0].Env, "RESTIC_REPOSITORY=s3:http://s3.example.com/orbio-backups/server1/shop") {
+		t.Errorf("http with AllowHTTP: %v", d.execs)
+	}
+	for _, m := range [][]byte{[]byte("not json"), make([]byte, maxManifest+1)} {
+		if _, err := s.BackupAccount(ctx, &agentv1.BackupAccountRequest{Meta: meta(), Account: acct, Password: testRepoPW, Manifest: m}); !errors.Is(err, errInvalidBackup) {
+			t.Errorf("manifest refused: %v", err)
+		}
+	}
+}
+
+func TestRestoreIntoStagingAndRemoveS3(t *testing.T) {
+	s, d := newBackupService(t)
+	const id = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	d.execFn = func(_ string, spec execSpec) (execResult, error) {
+		if spec.Cmd[2] == "snapshots" {
+			return execResult{Stdout: []byte(`[{"id":"` + id + `"},{"id":"bad id"}]` + "\n")}, nil
+		}
+		return execResult{}, nil
+	}
+	ctx := context.Background()
+	acct := ref("shop", 20010)
+	res, err := s.RestoreBackup(ctx, &agentv1.RestoreBackupRequest{Meta: meta(), Account: acct, Password: testRepoPW, SnapshotId: id, Path: ".orbio-backup/databases/wp.sql.gz", IntoStaging: true, S3: testS3()})
+	if err != nil || res.GetRestoredTo() != ".orbio-backup/restore" {
+		t.Fatalf("restore into staging: %v %v", res, err)
+	}
+	args := resticArgs(d)
+	if r := args[len(args)-1]; r[0] != "restore" || r[2] != "/data/.orbio-backup/restore" {
+		t.Errorf("restore args %v", r)
+	}
+	if _, err := s.RestoreBackup(ctx, &agentv1.RestoreBackupRequest{Meta: meta(), Account: acct, Password: testRepoPW, SnapshotId: id, Path: ".", IntoStaging: true, Overwrite: true}); !errors.Is(err, errInvalidBackup) {
+		t.Errorf("staging and overwrite: %v", err)
+	}
+	d.execs = nil
+	if _, err := s.RemoveBackups(ctx, &agentv1.RemoveBackupsRequest{Meta: meta(), Account: acct, Password: testRepoPW, S3: testS3()}); err != nil {
+		t.Fatal(err)
+	}
+	args = resticArgs(d)
+	if f := args[len(args)-1]; len(f) != 4 || f[0] != "forget" || f[1] != "--prune" || f[3] != id {
+		t.Errorf("remove from S3: %v", args)
+	}
+}

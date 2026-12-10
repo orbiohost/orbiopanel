@@ -90,3 +90,68 @@ test("an account is backed up, browsed and restored", async ({ page, user }) => 
     await deleteAccount(page, account, user.password)
   }
 })
+
+// Phase 3 step 4: a snapshot carries the panel-settings manifest and the
+// database dumps; one database is restored from it, with a safety copy.
+test("a database is restored from a snapshot", async ({ page, user }) => {
+  test.setTimeout(240_000)
+  const account = `e2bd${Date.now().toString(36)}`.slice(0, 16)
+
+  await signIn(page, user)
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await createAccount(page, account)
+  try {
+    const id = await accountId(page, account)
+    await page.goto(`/databases?account=${id}`)
+    await page.getByTestId("new-database").click()
+    await page.getByRole("dialog").getByLabel("Name").fill("wp")
+    await page.getByRole("dialog").getByRole("button", { name: "Create", exact: true }).click()
+    await expect(page.getByRole("row").filter({ hasText: `${account}_wp` })).toHaveCount(1, {
+      timeout: 30_000,
+    })
+
+    await page.goto(`/backups?account=${id}`)
+    await page.getByTestId("backup-now").click()
+    await expect(page.getByText("Finished", { exact: true })).toBeVisible({ timeout: 120_000 })
+    const row = page.getByRole("row").filter({ hasText: "You" })
+    await expect(row).toContainText("wp")
+
+    // The manifest is in the snapshot, next to the dump.
+    await row.getByTestId("browse-snapshot").click()
+    const browse = page.getByRole("dialog", { name: "Browse snapshot" })
+    await browse.getByRole("button", { name: ".orbio-backup", exact: true }).click()
+    await expect(browse.getByRole("listitem").filter({ hasText: "manifest.json" })).toBeVisible({
+      timeout: 30_000,
+    })
+    await page.keyboard.press("Escape")
+
+    await row.getByTestId("restore-database").click()
+    const dialog = page.getByRole("dialog", { name: "Restore a database" })
+    await axe(page, "restore database dialog")
+    const run = dialog.getByRole("button", { name: "Restore database" })
+    await expect(run).toBeDisabled()
+    await dialog.getByLabel(`Type ${account}_wp to confirm`).fill(`${account}_wp`)
+    await run.click()
+    const reauth = page.getByRole("dialog", { name: "Confirm it's you" })
+    if (
+      await reauth.waitFor({ state: "visible", timeout: 3_000 }).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      await reauth.getByLabel("Password", { exact: true }).fill(user.password)
+      await reauth.getByRole("button", { name: "Confirm" }).click()
+    }
+    await expect(page.getByText("Database restore started")).toBeVisible()
+    await expect(page.getByText("Finished", { exact: true })).toBeVisible({ timeout: 120_000 })
+    await expect(page.getByText(/Restored database wp from snapshot/)).toBeVisible()
+
+    // The database as it was before the restore is kept in backups/.
+    const list = (await (await page.request.get(`/api/v1/accounts/${id}/files?path=backups`)).json()) as {
+      entries: { name: string }[]
+    }
+    expect(list.entries.some((e) => /^before-restore-wp-\d{8}-\d{6}\.sql\.gz$/.test(e.name))).toBe(true)
+  } finally {
+    await deleteAccount(page, account, user.password)
+  }
+})

@@ -46,6 +46,7 @@ type backupPayload struct {
 	SnapshotID uuid.UUID `json:"snapshot_id,omitzero"` // backup_snapshots.id, for a restore
 	Path       string    `json:"path,omitempty"`
 	Overwrite  bool      `json:"overwrite,omitempty"`
+	Database   string    `json:"database,omitempty"` // restore this database (short name) from its dump
 }
 
 // BackupAAD binds an account's sealed repository password to the account.
@@ -77,6 +78,11 @@ func EnsureBackupSettings(ctx context.Context, q *sqlc.Queries, keys *crypto.Key
 // EnqueueBackupRun queues a backup of an account.
 func (c *Client) EnqueueBackupRun(ctx context.Context, owner, accountID uuid.UUID, trigger string) (sqlc.Job, error) {
 	return c.enqueue(ctx, owner, TypeBackupRun, jobPayload{AccountID: accountID, Backup: &backupPayload{Trigger: trigger}}, backupJobTimeout)
+}
+
+// EnqueueDatabaseRestore queues loading a database's dump from a snapshot.
+func (c *Client) EnqueueDatabaseRestore(ctx context.Context, owner, accountID, snapshotID uuid.UUID, database string) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeBackupRestore, jobPayload{AccountID: accountID, Backup: &backupPayload{SnapshotID: snapshotID, Database: database}}, backupJobTimeout)
 }
 
 // EnqueueBackupRestore queues restoring path from a snapshot.
@@ -141,6 +147,9 @@ func (w *Worker) backupJob(ctx context.Context, t *asynq.Task) error {
 	meta := map[string]any{"account": a.Name, "job_id": job.ID.String(), "trigger": p.Backup.Trigger}
 	if restore {
 		meta = map[string]any{"account": a.Name, "job_id": job.ID.String(), "path": p.Backup.Path, "overwrite": p.Backup.Overwrite}
+		if p.Backup.Database != "" {
+			meta = map[string]any{"account": a.Name, "job_id": job.ID.String(), "database": p.Backup.Database}
+		}
 	}
 	if err != nil {
 		meta["error"] = err.Error()
@@ -186,7 +195,7 @@ func humanBytes(n uint64) string {
 }
 
 func (w *Worker) runBackup(ctx context.Context, rec *Recorder, a sqlc.HostingAccount, trigger string) (string, error) {
-	b, pw, err := w.backupPassword(ctx, a.ID)
+	b, repo, dest, err := w.backupRepo(ctx, a.ID)
 	if err != nil {
 		return "", err
 	}
@@ -211,15 +220,23 @@ func (w *Worker) runBackup(ctx context.Context, rec *Recorder, a sqlc.HostingAcc
 		rec.Progress(ctx, int32(5+25*(i+1)/len(dbs))) // #nosec G115 -- 5..30
 	}
 	rec.Progress(ctx, 30)
-	rec.Log(ctx, "info", "Making a snapshot of the home folder")
-	res, err := w.Agent.BackupAccount(ctx, ag, pw)
+	man, err := BuildBackupManifest(ctx, w.Q, a, time.Now())
+	if err != nil {
+		return "", err
+	}
+	if repo.S3 != nil {
+		rec.Log(ctx, "info", "Making a snapshot of the home folder in %s", dest)
+	} else {
+		rec.Log(ctx, "info", "Making a snapshot of the home folder")
+	}
+	res, err := w.Agent.BackupAccount(ctx, ag, repo, man)
 	if err != nil {
 		return "", agentFailure(err)
 	}
 	snap, err := w.Q.CreateBackupSnapshot(ctx, sqlc.CreateBackupSnapshotParams{
 		AccountID: a.ID, SnapshotID: res.GetSnapshotId(),
 		Files: int64(min(res.GetFiles(), 1<<62)), TotalBytes: int64(min(res.GetTotalBytes(), 1<<62)), AddedBytes: int64(min(res.GetAddedBytes(), 1<<62)), // #nosec G115 -- capped
-		Databases: names, Trigger: trigger,
+		Databases: names, Trigger: trigger, Destination: dest,
 	})
 	if err != nil {
 		return "", err
@@ -231,14 +248,14 @@ func (w *Worker) runBackup(ctx context.Context, rec *Recorder, a sqlc.HostingAcc
 	}
 	rec.Progress(ctx, 85)
 	rec.Log(ctx, "info", "Keeping %d daily, %d weekly and %d monthly snapshots", b.KeepDaily, b.KeepWeekly, b.KeepMonthly)
-	kept, err := w.Agent.ForgetBackups(ctx, ag, pw, uint32(b.KeepDaily), uint32(b.KeepWeekly), uint32(b.KeepMonthly)) // #nosec G115 -- CHECK constraints keep these small and positive
+	kept, err := w.Agent.ForgetBackups(ctx, ag, repo, uint32(b.KeepDaily), uint32(b.KeepWeekly), uint32(b.KeepMonthly)) // #nosec G115 -- CHECK constraints keep these small and positive
 	if err != nil {
 		// The snapshot is safe; old ones stay until the next run.
 		rec.Log(ctx, "warn", "Old snapshots were not pruned: %s", agentclient.ErrorCode(err))
 		return done, nil
 	}
 	if ids := kept.GetKeptSnapshotIds(); len(ids) > 0 {
-		if n, err := w.Q.DeleteForgottenSnapshots(ctx, sqlc.DeleteForgottenSnapshotsParams{AccountID: a.ID, Kept: ids}); err == nil && n > 0 {
+		if n, err := w.Q.DeleteForgottenSnapshots(ctx, sqlc.DeleteForgottenSnapshotsParams{AccountID: a.ID, Destination: dest, Kept: ids}); err == nil && n > 0 {
 			rec.Log(ctx, "info", "✓ Removed %d old snapshot(s)", n)
 		}
 	}
@@ -250,9 +267,15 @@ func (w *Worker) runRestore(ctx context.Context, rec *Recorder, a sqlc.HostingAc
 	if err != nil || snap.AccountID != a.ID {
 		return "", errors.New("the snapshot no longer exists")
 	}
-	_, pw, err := w.backupPassword(ctx, a.ID)
+	_, repo, dest, err := w.backupRepo(ctx, a.ID)
 	if err != nil {
 		return "", err
+	}
+	if snap.Destination != dest {
+		return "", errors.New("the snapshot is at another backup destination than the current one")
+	}
+	if p.Database != "" {
+		return w.runDatabaseRestore(ctx, rec, a, snap, repo, p.Database)
 	}
 	what := p.Path
 	if what == "." {
@@ -264,7 +287,7 @@ func (w *Worker) runRestore(ctx context.Context, rec *Recorder, a sqlc.HostingAc
 		rec.Log(ctx, "info", "Restoring %s from snapshot %s into a new folder", what, snap.SnapshotID[:8])
 	}
 	rec.Progress(ctx, 10)
-	res, err := w.Agent.RestoreBackup(ctx, agentAccount(a), pw, snap.SnapshotID, p.Path, p.Overwrite)
+	res, err := w.Agent.RestoreBackup(ctx, agentAccount(a), repo, snap.SnapshotID, p.Path, p.Overwrite, false)
 	if err != nil {
 		return "", agentFailure(err)
 	}

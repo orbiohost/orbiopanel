@@ -108,16 +108,30 @@ type BackupCode struct {
 	CreatedAt time.Time
 }
 
+type BackupDestination struct {
+	ID             bool
+	Kind           string
+	S3Endpoint     string
+	S3Bucket       string
+	S3Prefix       string
+	S3Region       string
+	S3AccessKeyID  string
+	S3SecretSealed []byte
+	S3InsecureHttp bool
+	UpdatedAt      time.Time
+}
+
 type BackupSnapshot struct {
-	ID         uuid.UUID
-	AccountID  uuid.UUID
-	SnapshotID string
-	Files      int64
-	TotalBytes int64
-	AddedBytes int64
-	Databases  []string
-	Trigger    string
-	CreatedAt  time.Time
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	SnapshotID  string
+	Files       int64
+	TotalBytes  int64
+	AddedBytes  int64
+	Databases   []string
+	Trigger     string
+	CreatedAt   time.Time
+	Destination string
 }
 
 type Certificate struct {

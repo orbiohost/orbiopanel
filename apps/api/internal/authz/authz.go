@@ -67,6 +67,8 @@ const (
 	// Backups of a hosting account: settings, back up now, browse, restore.
 	BackupRead  Action = "backup.read"
 	BackupWrite Action = "backup.write"
+	// BackupAdmin sets where the server's backups go (admins).
+	BackupAdmin Action = "backup.admin"
 	// The security centre: checklist, firewall, sign-in activity (admins).
 	SecurityRead  Action = "security.read"
 	SecurityWrite Action = "security.write"
@@ -142,6 +144,7 @@ var policy = map[Action]rule{
 	DNSWrite:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	BackupRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	BackupWrite:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	BackupAdmin:   {roles: roles(RoleAdmin)},
 	SecurityRead:  {roles: roles(RoleAdmin)},
 	SecurityWrite: {roles: roles(RoleAdmin)},
 	MalwareRead:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},

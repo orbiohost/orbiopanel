@@ -41,6 +41,8 @@ type BackupConfig struct {
 	// Root holds one repository folder per account, owned by the account's
 	// user. Absolute.
 	Root string
+	// AllowHTTP lets an S3 destination use plain HTTP (development only).
+	AllowHTTP bool
 }
 
 var (
@@ -50,6 +52,9 @@ var (
 	errInvalidBackup   = status.Error(codes.InvalidArgument, "invalid_backup_request")
 	errRestoreExists   = status.Error(codes.FailedPrecondition, "restore_target_exists")
 	errSnapshotMissing = status.Error(codes.NotFound, "snapshot_missing")
+	errBadDestination  = status.Error(codes.InvalidArgument, "invalid_backup_destination")
+	// errDestination: the bucket could not be reached or refused the keys.
+	errDestination = status.Error(codes.Unavailable, "backup_destination_failed")
 )
 
 const (
@@ -70,7 +75,38 @@ var (
 	snapshotRe = regexp.MustCompile(`^[0-9a-f]{8,64}$`)
 	// The repository password: made by the API, printable ASCII.
 	backupPasswordRe = regexp.MustCompile(`^[\x21-\x7e]{16,128}$`)
+	s3EndpointRe     = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$`)
+	s3BucketRe       = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
+	s3PrefixRe       = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}(/[A-Za-z0-9._-]{1,64}){0,7}$`)
+	s3RegionRe       = regexp.MustCompile(`^[a-z0-9-]{0,32}$`)
+	s3KeyRe          = regexp.MustCompile(`^[\x21-\x7e]{1,256}$`)
 )
+
+// maxManifest bounds the panel-settings manifest written before a backup.
+const maxManifest = 4 << 20
+
+func isS3(d *agentv1.BackupS3) bool { return d != nil && d.GetEndpoint() != "" }
+
+// s3Repository checks an S3 destination and returns restic's repository
+// for the account in it.
+func (s *Service) s3Repository(d *agentv1.BackupS3, acct string) (string, error) {
+	prefix := d.GetPrefix()
+	if !s3EndpointRe.MatchString(d.GetEndpoint()) || !s3BucketRe.MatchString(d.GetBucket()) ||
+		(prefix != "" && (!s3PrefixRe.MatchString(prefix) || slices.Contains(strings.Split(prefix, "/"), "..") || slices.Contains(strings.Split(prefix, "/"), "."))) ||
+		!s3RegionRe.MatchString(d.GetRegion()) || !s3KeyRe.MatchString(d.GetAccessKeyId()) || !s3KeyRe.MatchString(d.GetSecretAccessKey()) ||
+		(d.GetInsecureHttp() && !s.Backups.AllowHTTP) {
+		return "", errBadDestination
+	}
+	scheme := "https"
+	if d.GetInsecureHttp() {
+		scheme = "http"
+	}
+	repo := "s3:" + scheme + "://" + d.GetEndpoint() + "/" + d.GetBucket() + "/"
+	if prefix != "" {
+		repo += prefix + "/"
+	}
+	return repo + acct, nil
+}
 
 // Folders of the home a backup leaves out: caches and the agent's own
 // scratch space and trash.
@@ -120,7 +156,7 @@ type backupSession struct {
 
 // openBackup checks the request, takes the account's lock and starts the
 // container. The caller must call close.
-func (s *Service) openBackup(ctx context.Context, ref *agentv1.AccountRef, password string) (*backupSession, func(), error) {
+func (s *Service) openBackup(ctx context.Context, ref *agentv1.AccountRef, password string, dest *agentv1.BackupS3) (*backupSession, func(), error) {
 	acct, uid, err := s.checkRef(ref)
 	if err != nil {
 		return nil, nil, err
@@ -130,6 +166,17 @@ func (s *Service) openBackup(ctx context.Context, ref *agentv1.AccountRef, passw
 	}
 	if !backupPasswordRe.MatchString(password) {
 		return nil, nil, errInvalidBackup
+	}
+	repoEnv := []string{"RESTIC_REPOSITORY=" + ctrRepo}
+	if isS3(dest) {
+		r, err := s.s3Repository(dest, acct)
+		if err != nil {
+			return nil, nil, err
+		}
+		repoEnv = []string{"RESTIC_REPOSITORY=" + r, "AWS_ACCESS_KEY_ID=" + dest.GetAccessKeyId(), "AWS_SECRET_ACCESS_KEY=" + dest.GetSecretAccessKey()}
+		if dest.GetRegion() != "" {
+			repoEnv = append(repoEnv, "AWS_DEFAULT_REGION="+dest.GetRegion())
+		}
 	}
 	e, err := s.appUser(acct, uid)
 	if err != nil {
@@ -146,6 +193,12 @@ func (s *Service) openBackup(ctx context.Context, ref *agentv1.AccountRef, passw
 		return nil, nil, errBackupFailed
 	}
 	_, cfgErr := os.Lstat(path.Join(repo, "config"))
+	network, binds := "none", []bindMount{{Source: s.home(acct), Target: ctrData}, {Source: repo, Target: ctrRepo}}
+	if isS3(dest) {
+		// The bucket is reached over the network; the local repository is
+		// not mounted.
+		network, binds = "bridge", binds[:1]
+	}
 	imageID, err := s.docker.imageID(ctx, s.Backups.Image)
 	if err != nil {
 		unlock()
@@ -154,11 +207,8 @@ func (s *Service) openBackup(ctx context.Context, ref *agentv1.AccountRef, passw
 	name := backupContainer(acct)
 	spec := ctrSpec{
 		Name: name, ImageRef: s.Backups.Image, ImageID: imageID, User: userSpec(e),
-		Network: "none", MemoryBytes: backupMemoryBytes, NanoCPUs: backupNanoCPUs, Pids: backupPids,
-		Binds: []bindMount{
-			{Source: s.home(acct), Target: ctrData},
-			{Source: repo, Target: ctrRepo},
-		},
+		Network: network, MemoryBytes: backupMemoryBytes, NanoCPUs: backupNanoCPUs, Pids: backupPids,
+		Binds:       binds,
 		Tmpfs:       map[string]string{"/tmp": "rw,nosuid,nodev,size=512m,mode=1777"},
 		ReadOnly:    true,
 		CapDrop:     []string{"ALL"},
@@ -187,13 +237,27 @@ func (s *Service) openBackup(ctx context.Context, ref *agentv1.AccountRef, passw
 		closeFn()
 		return nil, nil, dockerFailure(err, "start backup container")
 	}
-	return &backupSession{
+	b := &backupSession{
 		s: s, name: name, user: userSpec(e), fresh: errors.Is(cfgErr, fs.ErrNotExist),
-		env: []string{
-			"RESTIC_REPOSITORY=" + ctrRepo, "RESTIC_PASSWORD=" + password,
-			"RESTIC_CACHE_DIR=/tmp/restic-cache", "HOME=/tmp", "TMPDIR=/tmp",
-		},
-	}, closeFn, nil
+		env: append(repoEnv, "RESTIC_PASSWORD="+password, "RESTIC_CACHE_DIR=/tmp/restic-cache", "HOME=/tmp", "TMPDIR=/tmp"),
+	}
+	if isS3(dest) {
+		// restic exits 10 when there is no repository at the location.
+		_, code, err := b.restic(ctx, 4096, "cat", "config")
+		switch {
+		case err != nil:
+			closeFn()
+			return nil, nil, dockerFailure(err, "check backup repository")
+		case code == 10:
+			b.fresh = true
+		case code != 0:
+			closeFn()
+			return nil, nil, errDestination
+		default:
+			b.fresh = false
+		}
+	}
+	return b, closeFn, nil
 }
 
 // tailBuffer keeps the last max bytes written to it.
@@ -279,11 +343,19 @@ func (s *Service) BackupAccount(ctx context.Context, req *agentv1.BackupAccountR
 		}
 		return &agentv1.BackupAccountResponse{}, s.removeStaging(ctx, req.GetAccount())
 	}
+	if m := req.GetManifest(); len(m) > maxManifest || (len(m) > 0 && !json.Valid(m)) {
+		return nil, errInvalidBackup
+	}
 	ctx, cancel := context.WithTimeout(ctx, backupTimeout)
 	defer cancel()
 	// The dumps are in the snapshot; they need not stay in the home.
 	defer func() { _ = s.removeStaging(context.WithoutCancel(ctx), req.GetAccount()) }()
-	b, done, err := s.openBackup(ctx, req.GetAccount(), req.GetPassword())
+	if m := req.GetManifest(); len(m) > 0 {
+		if err := s.writeManifest(ctx, req.GetAccount(), m); err != nil {
+			return nil, err
+		}
+	}
+	b, done, err := s.openBackup(ctx, req.GetAccount(), req.GetPassword(), req.GetS3())
 	if err != nil {
 		return nil, err
 	}
@@ -313,6 +385,29 @@ func (s *Service) BackupAccount(ctx context.Context, req *agentv1.BackupAccountR
 	return &agentv1.BackupAccountResponse{SnapshotId: sum.SnapshotID, Files: sum.Files, TotalBytes: sum.Bytes, AddedBytes: sum.Added}, nil
 }
 
+// writeManifest puts the panel settings in the staging folder, as the
+// account (a file the customer left there is replaced, never written through).
+func (s *Service) writeManifest(ctx context.Context, ref *agentv1.AccountRef, m []byte) error {
+	return s.inHome(ctx, ref, func(r *os.Root) error {
+		if err := mkdirAll(r, BackupStaging); err != nil {
+			return err
+		}
+		name := BackupStaging + "/manifest.json"
+		if err := r.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		f, err := r.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			return err
+		}
+		if _, err := f.Write(m); err != nil {
+			_ = f.Close()
+			return err
+		}
+		return f.Close()
+	})
+}
+
 // snapshotPath checks a snapshot ID and a path in the home and returns the
 // path inside the container.
 func snapshotPath(id, rel string) (string, string, error) {
@@ -337,7 +432,7 @@ func (s *Service) ListBackupFiles(ctx context.Context, req *agentv1.ListBackupFi
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	b, done, err := s.openBackup(ctx, req.GetAccount(), req.GetPassword())
+	b, done, err := s.openBackup(ctx, req.GetAccount(), req.GetPassword(), req.GetS3())
 	if err != nil {
 		return nil, err
 	}
@@ -395,8 +490,14 @@ func (s *Service) RestoreBackup(ctx context.Context, req *agentv1.RestoreBackupR
 	}
 	id := req.GetSnapshotId()
 	target, restoredTo := ctrData, "."
+	if req.GetOverwrite() && req.GetIntoStaging() {
+		return nil, errInvalidBackup
+	}
 	if !req.GetOverwrite() {
 		restoredTo = "restored-" + id[:8]
+		if req.GetIntoStaging() {
+			restoredTo = BackupStaging + "/restore"
+		}
 		target = ctrData + "/" + restoredTo
 		// A fresh folder each time: never write through something that is
 		// already there (it could be a link the customer made).
@@ -414,7 +515,7 @@ func (s *Service) RestoreBackup(ctx context.Context, req *agentv1.RestoreBackupR
 	}
 	ctx, cancel := context.WithTimeout(ctx, backupTimeout)
 	defer cancel()
-	b, done, err := s.openBackup(ctx, req.GetAccount(), req.GetPassword())
+	b, done, err := s.openBackup(ctx, req.GetAccount(), req.GetPassword(), req.GetS3())
 	if err != nil {
 		return nil, err
 	}
@@ -463,7 +564,7 @@ func (s *Service) ForgetBackups(ctx context.Context, req *agentv1.ForgetBackupsR
 	}
 	ctx, cancel := context.WithTimeout(ctx, backupTimeout)
 	defer cancel()
-	b, done, err := s.openBackup(ctx, req.GetAccount(), req.GetPassword())
+	b, done, err := s.openBackup(ctx, req.GetAccount(), req.GetPassword(), req.GetS3())
 	if err != nil {
 		return nil, err
 	}
@@ -505,14 +606,22 @@ func (s *Service) ForgetBackups(ctx context.Context, req *agentv1.ForgetBackupsR
 	return nil, errBackupFailed
 }
 
-// RemoveBackups deletes the account's repository.
-func (s *Service) RemoveBackups(_ context.Context, req *agentv1.RemoveBackupsRequest) (*agentv1.RemoveBackupsResponse, error) {
+// RemoveBackups deletes the account's repository: the local folder, and
+// with an S3 destination every snapshot there (restic cannot delete a
+// repository; forgetting and pruning everything leaves only its small,
+// encrypted config and keys).
+func (s *Service) RemoveBackups(ctx context.Context, req *agentv1.RemoveBackupsRequest) (*agentv1.RemoveBackupsResponse, error) {
 	acct, _, err := s.checkRef(req.GetAccount())
 	if err != nil {
 		return nil, err
 	}
 	if s.Backups.Root == "" {
 		return &agentv1.RemoveBackupsResponse{}, nil
+	}
+	if isS3(req.GetS3()) {
+		if err := s.forgetAll(ctx, req); err != nil {
+			return nil, err
+		}
 	}
 	if _, busy := backupLocks.LoadOrStore(acct, true); busy {
 		return nil, errBackupBusy
@@ -527,4 +636,45 @@ func (s *Service) RemoveBackups(_ context.Context, req *agentv1.RemoveBackupsReq
 		return nil, errBackupFailed
 	}
 	return &agentv1.RemoveBackupsResponse{Removed: true}, nil
+}
+
+func (s *Service) forgetAll(ctx context.Context, req *agentv1.RemoveBackupsRequest) error {
+	ctx, cancel := context.WithTimeout(ctx, backupTimeout)
+	defer cancel()
+	b, done, err := s.openBackup(ctx, req.GetAccount(), req.GetPassword(), req.GetS3())
+	if err != nil {
+		return err
+	}
+	defer done()
+	if b.fresh {
+		return nil
+	}
+	out, code, err := b.restic(ctx, 16<<20, "snapshots")
+	if err != nil {
+		return dockerFailure(err, "list snapshots")
+	}
+	if code != 0 {
+		return errBackupFailed
+	}
+	var snaps []struct {
+		ID string `json:"id"`
+	}
+	ids := []string{}
+	for _, l := range bytes.Split(out, []byte("\n")) {
+		if l = bytes.TrimSpace(l); len(l) > 0 && l[0] == '[' && json.Unmarshal(l, &snaps) == nil {
+			for _, sn := range snaps {
+				if snapshotRe.MatchString(sn.ID) {
+					ids = append(ids, sn.ID)
+				}
+			}
+			break
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	if _, code, err := b.restic(ctx, 64<<10, append([]string{"forget", "--prune", "--"}, ids...)...); err != nil || code != 0 {
+		return errBackupFailed
+	}
+	return nil
 }

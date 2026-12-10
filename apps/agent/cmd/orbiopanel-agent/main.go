@@ -59,6 +59,7 @@ func run() error {
 	acmeCARoot := flag.String("acme-ca-root", "", "PEM file Caddy trusts for --acme-ca's HTTPS")
 	edgeLogDir := flag.String("edge-log-dir", "", "directory for the panel's access log (e.g. /var/log/caddy)")
 	backupImage := flag.String("backup-image", "", "restic image for backups (pin by digest in production); empty turns backups off")
+	backupAllowHTTP := flag.Bool("backup-allow-http", false, "let an S3 backup destination use plain HTTP (development only)")
 	malwareImage := flag.String("malware-image", "", "ClamAV image for malware scans (pin by digest in production); empty turns scans off")
 	malwareDB := flag.String("malware-db", "", "host folder freshclam keeps signatures in, mounted over the image's own; empty uses the image's")
 	firewall := flag.String("firewall", "", `nftables firewall: "host" manages the host's table "inet orbiopanel"; "container:<name>" uses that container's network namespace (development); empty turns it off`)
@@ -161,7 +162,7 @@ func run() error {
 		if !filepath.IsAbs(root) || root == "/" || root == accounts.Root || root == rt.Root {
 			return fmt.Errorf("backup root %q must be an absolute directory of its own", *backupRoot)
 		}
-		svc.Backups = commands.BackupConfig{Image: *backupImage, Root: root}
+		svc.Backups = commands.BackupConfig{Image: *backupImage, Root: root, AllowHTTP: *backupAllowHTTP}
 	} else {
 		log.Warn("agent.backups_off", "reason", "no --backup-image")
 	}

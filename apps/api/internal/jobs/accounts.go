@@ -78,7 +78,11 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		if err := w.purgeDNSZones(ctx, rec, a); err != nil {
 			return a, false, err
 		}
-		if removed, err := w.Agent.RemoveBackups(ctx, ag); err != nil {
+		repo, err := w.removalRepo(ctx, a.ID)
+		if err != nil {
+			return a, false, err
+		}
+		if removed, err := w.Agent.RemoveBackups(ctx, ag, repo); err != nil {
 			return a, false, agentFailure(err)
 		} else if removed {
 			rec.Log(ctx, "info", "✓ Backups removed")

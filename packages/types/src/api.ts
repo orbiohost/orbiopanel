@@ -973,6 +973,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backups/destination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the server's backups go (admins) */
+        get: operations["getBackupDestination"];
+        /** Choose where the server's backups go (admins; needs a recent sign-in) */
+        put: operations["setBackupDestination"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backups/{id}/files": {
         parameters: {
             query?: never;
@@ -1001,6 +1019,23 @@ export interface paths {
         put?: never;
         /** Restore a file, a folder or everything from a snapshot */
         post: operations["restoreBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{id}/restore-database": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Load a database's dump from a snapshot over the database (needs a recent sign-in) */
+        post: operations["restoreBackupDatabase"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2309,9 +2344,41 @@ export interface components {
             /** @description Shown once. Each code works one time. */
             codes: string[] | null;
         };
+        BackupDestinationBody: {
+            access_key_id: string;
+            bucket: string;
+            /**
+             * @description Host name, or host:port; HTTPS
+             * @example s3.eu-central-003.backblazeb2.com
+             */
+            endpoint: string;
+            /** @description A secret key is stored (it is never shown) */
+            has_secret: boolean;
+            /** @description Plain HTTP (development servers only) */
+            insecure_http: boolean;
+            /** @description How snapshots name this destination */
+            key: string;
+            /** @enum {string} */
+            kind: "local" | "s3";
+            /** @description Folder in the bucket; each account's repository is <prefix>/<account> */
+            prefix: string;
+            region: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
         BackupSettingsBody: {
             /** @description False when the server has no backup tool; the rest is still shown */
             available: boolean;
+            /**
+             * @description Where backups go now: local, or s3:<endpoint>/<bucket>[/<prefix>]
+             * @example local
+             */
+            destination: string;
+            /**
+             * Format: int64
+             * @description Snapshots kept at an earlier destination; listed again if it is chosen again
+             */
+            elsewhere: number;
             /** @description Back up every day at run_time */
             enabled: boolean;
             /** Format: int32 */
@@ -3340,6 +3407,18 @@ export interface components {
             /** @description The whole set: names left out are removed */
             vars: components["schemas"]["VarIn"][] | null;
         };
+        PutInBody1: {
+            access_key_id?: string;
+            bucket?: string;
+            endpoint?: string;
+            insecure_http?: boolean;
+            /** @enum {string} */
+            kind: "local" | "s3";
+            prefix?: string;
+            region?: string;
+            /** @description Empty keeps the stored one */
+            secret_access_key?: string;
+        };
         PwInBody: {
             current_password?: string;
             new_password: string;
@@ -3400,6 +3479,10 @@ export interface components {
         ResetInputBody: {
             new_password: string;
             token: string;
+        };
+        RestoreDBInBody: {
+            /** @description One of the snapshot's databases (without the account prefix) */
+            database: string;
         };
         RestoreInBody: {
             /** @description Restore here instead of the original path */
@@ -3786,6 +3869,7 @@ export type AppPreset = components['schemas']['AppPreset'];
 export type ArchiveInBody = components['schemas']['ArchiveInBody'];
 export type ArchiveOutBody = components['schemas']['ArchiveOutBody'];
 export type BackupCodesOutBody = components['schemas']['BackupCodesOutBody'];
+export type BackupDestinationBody = components['schemas']['BackupDestinationBody'];
 export type BackupSettingsBody = components['schemas']['BackupSettingsBody'];
 export type BackupSnapshotBody = components['schemas']['BackupSnapshotBody'];
 export type BlockInBody = components['schemas']['BlockInBody'];
@@ -3891,6 +3975,7 @@ export type PresetsOutBody = components['schemas']['PresetsOutBody'];
 export type PreviewInBody = components['schemas']['PreviewInBody'];
 export type PreviewOutBody = components['schemas']['PreviewOutBody'];
 export type PutInBody = components['schemas']['PutInBody'];
+export type PutInBody1 = components['schemas']['PutInBody1'];
 export type PwInBody = components['schemas']['PwInBody'];
 export type ReadInBody = components['schemas']['ReadInBody'];
 export type ReadyOutBody = components['schemas']['ReadyOutBody'];
@@ -3900,6 +3985,7 @@ export type ReleaseBody = components['schemas']['ReleaseBody'];
 export type ReleasesOutBody = components['schemas']['ReleasesOutBody'];
 export type RenameInBody = components['schemas']['RenameInBody'];
 export type ResetInputBody = components['schemas']['ResetInputBody'];
+export type RestoreDbInBody = components['schemas']['RestoreDBInBody'];
 export type RestoreInBody = components['schemas']['RestoreInBody'];
 export type RestoreInBody1 = components['schemas']['RestoreInBody1'];
 export type RestoreOutBody = components['schemas']['RestoreOutBody'];
@@ -6298,6 +6384,68 @@ export interface operations {
             };
         };
     };
+    getBackupDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupDestinationBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setBackupDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutInBody1"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupDestinationBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     listBackupFiles: {
         parameters: {
             query?: {
@@ -6344,6 +6492,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RestoreInBody1"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    restoreBackupDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreDBInBody"];
             };
         };
         responses: {

@@ -323,7 +323,12 @@
     "dns_import_managed": "SOA and the zone's own NS records are made by the panel.",
     "dns_import_type": "The panel does not manage this record type.",
     "dns_import_class": "Only class IN records are imported.",
-    "dns_import_duplicate": "Repeats an earlier line."
+    "dns_import_duplicate": "Repeats an earlier line.",
+    "invalid_backup_destination": "Check the endpoint, bucket, folder and keys.",
+    "backup_destination_failed": "The bucket could not be reached, or it refused the keys.",
+    "snapshot_elsewhere": "This snapshot is at an earlier backup destination.",
+    "snapshot_has_no_database": "This snapshot has no dump of that database.",
+    "database_missing": "That database no longer exists. Create it again with the same name first."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -622,7 +627,9 @@
     "security.crowdsec.delete": "CrowdSec decision lifted",
     "dns.dnssec.on": "DNSSEC turned on",
     "dns.dnssec.off": "DNSSEC turned off",
-    "dns.zone.import": "DNS zone imported"
+    "dns.zone.import": "DNS zone imported",
+    "backup.destination": "Backup destination changed",
+    "backup.restore_database": "Database restore started"
   },
   "settings": {
     "title": "Settings",
@@ -1671,7 +1678,36 @@
     "mode_overwrite_desc": "Current files with the same names are replaced. Files added since are kept. You may be asked to sign in again.",
     "restore_started": "Restore started",
     "close": "Close",
-    "back": "Back"
+    "back": "Back",
+    "dest_title": "Backup destination",
+    "dest_desc": "Where every hosting account's backups are stored. Keep a copy off this server: local backups do not survive a failed disk.",
+    "dest_kind": "Store backups in",
+    "dest_kind_local": "This server",
+    "dest_kind_s3": "S3-compatible storage",
+    "dest_change": "Change",
+    "dest_dialog_desc": "AWS S3, Backblaze B2, Wasabi, MinIO and other S3-compatible services work. Backups are encrypted before they leave this server.",
+    "dest_endpoint": "Endpoint",
+    "dest_endpoint_help": "Host name without https://, e.g. s3.eu-west-1.amazonaws.com",
+    "dest_bucket": "Bucket",
+    "dest_region": "Region",
+    "dest_prefix": "Folder in the bucket",
+    "dest_prefix_help": "Optional. Each account's backups go into a folder named after the account inside it.",
+    "dest_key_id": "Access key ID",
+    "dest_secret": "Secret access key",
+    "dest_secret_kept": "Leave empty to keep the stored key",
+    "dest_switch_note": "Backups made before the change stay where they are. They are listed again if you switch back.",
+    "dest_save": "Save destination",
+    "dest_saved": "Backup destination saved",
+    "elsewhere_title": "{count, plural, =1 {# snapshot is} other {# snapshots are}} at an earlier destination",
+    "elsewhere_desc": "An administrator changed where backups are stored. Earlier snapshots are not lost; they are listed again if that destination is chosen again.",
+    "db_restore": "Restore database",
+    "db_restore_title": "Restore a database",
+    "db_restore_desc": "The database's dump from this snapshot is loaded over the database. Its current contents are saved first to backups/ in the home. Tables added since the snapshot are kept.",
+    "db_restore_database": "Database",
+    "db_restore_confirm": "Type {name} to confirm",
+    "db_restore_run": "Restore database",
+    "db_restore_started": "Database restore started",
+    "job_db_restore": "Restoring a database"
   },
   "security_centre": {
     "admins_only": "Only administrators can see the rest of the security centre: the checklist, the firewall and sign-in activity.",

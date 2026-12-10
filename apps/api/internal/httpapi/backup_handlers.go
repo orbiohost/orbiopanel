@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -42,6 +43,8 @@ type backupSettingsBody struct {
 	LastFinished *time.Time `json:"last_finished_at,omitempty"`
 	LastStatus   string     `json:"last_status,omitempty" enum:"succeeded,failed"`
 	LastError    string     `json:"last_error,omitempty"`
+	Destination  string     `json:"destination" example:"local" doc:"Where backups go now: local, or s3:<endpoint>/<bucket>[/<prefix>]"`
+	Elsewhere    int64      `json:"elsewhere" doc:"Snapshots kept at an earlier destination; listed again if it is chosen again"`
 }
 
 type backupSnapshotBody struct {
@@ -162,6 +165,7 @@ func backupPath(p string) (string, error) {
 var backupErrorStatus = map[string]int{
 	"backups_unavailable": http.StatusServiceUnavailable, "backup_busy": http.StatusConflict,
 	"snapshot_missing": http.StatusNotFound, "invalid_backup_request": http.StatusUnprocessableEntity,
+	"invalid_backup_destination": http.StatusUnprocessableEntity, "backup_destination_failed": http.StatusBadGateway,
 	"path_not_found": http.StatusNotFound, "not_a_directory": http.StatusUnprocessableEntity,
 }
 
@@ -201,12 +205,22 @@ func (s *Server) registerBackups() {
 		if err != nil {
 			return nil, errInternal()
 		}
-		snaps, err := s.Q.ListBackupSnapshots(ctx, a.ID)
+		_, dest, err := jobs.OpenBackupDestination(ctx, s.Q, s.Keys)
+		if err != nil {
+			s.Log.Warn("backup.destination", "err", err)
+			return nil, errInternal()
+		}
+		snaps, err := s.Q.ListBackupSnapshots(ctx, sqlc.ListBackupSnapshotsParams{AccountID: a.ID, Destination: dest})
+		if err != nil {
+			return nil, errInternal()
+		}
+		elsewhere, err := s.Q.CountOtherDestinationSnapshots(ctx, sqlc.CountOtherDestinationSnapshotsParams{AccountID: a.ID, Destination: dest})
 		if err != nil {
 			return nil, errInternal()
 		}
 		o := &settingsOut{}
 		o.Body.Settings = toBackupSettings(b, s.backupsAvailable(ctx), s.now())
+		o.Body.Settings.Destination, o.Body.Settings.Elsewhere = dest, elsewhere
 		o.Body.Snapshots = make([]backupSnapshotBody, 0, len(snaps))
 		for _, sn := range snaps {
 			o.Body.Snapshots = append(o.Body.Snapshots, toBackupSnapshot(sn))
@@ -324,15 +338,11 @@ func (s *Server) registerBackups() {
 			if err := s.limit(ctx, ratelimit.BackupPerUser, p.UserID.String()); err != nil {
 				return nil, err
 			}
-			b, err := s.Q.GetAccountBackups(ctx, a.ID)
+			repo, err := s.snapshotRepo(ctx, a, snap)
 			if err != nil {
-				return nil, errInternal()
+				return nil, err
 			}
-			pw, err := s.Keys.Open(b.PasswordSealed, jobs.BackupAAD(a.ID))
-			if err != nil {
-				return nil, errInternal()
-			}
-			res, err := s.Agent.ListBackupFiles(ctx, agentAccount(a), string(pw), snap.SnapshotID, rel)
+			res, err := s.Agent.ListBackupFiles(ctx, agentAccount(a), repo, snap.SnapshotID, rel)
 			if err != nil {
 				return nil, s.backupErr(err)
 			}
@@ -373,6 +383,9 @@ func (s *Server) registerBackups() {
 			if !s.backupsAvailable(ctx) {
 				return nil, apiErr(http.StatusServiceUnavailable, "backups_unavailable")
 			}
+			if _, err := s.snapshotRepo(ctx, a, snap); err != nil {
+				return nil, err
+			}
 			job, err := s.Jobs.EnqueueBackupRestore(ctx, p.UserID, a.ID, snap.ID, rel, in.Body.Overwrite)
 			if err != nil {
 				return nil, errInternal()
@@ -384,4 +397,72 @@ func (s *Server) registerBackups() {
 			o.Body.Job = toJobBody(job)
 			return o, nil
 		})
+
+	type restoreDBIn struct {
+		ID   uuid.UUID `path:"id"`
+		Body struct {
+			Database string `json:"database" minLength:"1" maxLength:"64" doc:"One of the snapshot's databases (without the account prefix)"`
+		}
+	}
+	huma.Register(s.api, accepted("restoreBackupDatabase", http.MethodPost, "/api/v1/backups/{id}/restore-database", "Load a database's dump from a snapshot over the database (needs a recent sign-in)"),
+		func(ctx context.Context, in *restoreDBIn) (*jobOut, error) {
+			snap, a, p, err := s.loadSnapshotFor(ctx, in.ID, true)
+			if err != nil {
+				return nil, err
+			}
+			if !slices.Contains(snap.Databases, in.Body.Database) {
+				return nil, apiErr(http.StatusUnprocessableEntity, "snapshot_has_no_database")
+			}
+			if err := s.requireReauth(p); err != nil {
+				return nil, err
+			}
+			dbs, err := s.Q.ListCustomerDatabases(ctx, a.ID)
+			if err != nil {
+				return nil, errInternal()
+			}
+			if !slices.ContainsFunc(dbs, func(d sqlc.CustomerDatabase) bool { return d.Name == a.Name+"_"+in.Body.Database }) {
+				return nil, apiErr(http.StatusConflict, "database_missing")
+			}
+			if !s.backupsAvailable(ctx) {
+				return nil, apiErr(http.StatusServiceUnavailable, "backups_unavailable")
+			}
+			if _, err := s.snapshotRepo(ctx, a, snap); err != nil {
+				return nil, err
+			}
+			job, err := s.Jobs.EnqueueDatabaseRestore(ctx, p.UserID, a.ID, snap.ID, in.Body.Database)
+			if err != nil {
+				return nil, errInternal()
+			}
+			s.auditDB(ctx, a, "backup.restore_database", "hosting_account", a.ID, nil, map[string]any{
+				"account": a.Name, "snapshot": snap.SnapshotID, "database": in.Body.Database, "job_id": job.ID.String(),
+			})
+			o := &jobOut{}
+			o.Body.Job = toJobBody(job)
+			return o, nil
+		})
+
+	s.registerBackupDestination(tags)
+}
+
+// snapshotRepo is the repository a snapshot is in; refused (409
+// snapshot_elsewhere) when the snapshot is at another destination than the
+// current one.
+func (s *Server) snapshotRepo(ctx context.Context, a sqlc.HostingAccount, snap sqlc.BackupSnapshot) (agentclient.BackupRepo, error) {
+	s3, dest, err := jobs.OpenBackupDestination(ctx, s.Q, s.Keys)
+	if err != nil {
+		s.Log.Warn("backup.destination", "err", err)
+		return agentclient.BackupRepo{}, errInternal()
+	}
+	if snap.Destination != dest {
+		return agentclient.BackupRepo{}, apiErr(http.StatusConflict, "snapshot_elsewhere")
+	}
+	b, err := s.Q.GetAccountBackups(ctx, a.ID)
+	if err != nil {
+		return agentclient.BackupRepo{}, errInternal()
+	}
+	pw, err := s.Keys.Open(b.PasswordSealed, jobs.BackupAAD(a.ID))
+	if err != nil {
+		return agentclient.BackupRepo{}, errInternal()
+	}
+	return agentclient.BackupRepo{Password: string(pw), S3: s3}, nil
 }

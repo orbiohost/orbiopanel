@@ -39,6 +39,22 @@ func (q *Queries) ActiveAccountsWithoutBackups(ctx context.Context) ([]uuid.UUID
 	return items, nil
 }
 
+const countOtherDestinationSnapshots = `-- name: CountOtherDestinationSnapshots :one
+SELECT count(*) FROM backup_snapshots WHERE account_id = $1 AND destination <> $2
+`
+
+type CountOtherDestinationSnapshotsParams struct {
+	AccountID   uuid.UUID
+	Destination string
+}
+
+func (q *Queries) CountOtherDestinationSnapshots(ctx context.Context, arg CountOtherDestinationSnapshotsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countOtherDestinationSnapshots, arg.AccountID, arg.Destination)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAccountBackups = `-- name: CreateAccountBackups :one
 INSERT INTO account_backups (account_id, password_sealed, run_minute)
 VALUES ($1, $2, $3)
@@ -74,20 +90,21 @@ func (q *Queries) CreateAccountBackups(ctx context.Context, arg CreateAccountBac
 }
 
 const createBackupSnapshot = `-- name: CreateBackupSnapshot :one
-INSERT INTO backup_snapshots (account_id, snapshot_id, files, total_bytes, added_bytes, databases, trigger)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO backup_snapshots (account_id, snapshot_id, files, total_bytes, added_bytes, databases, trigger, destination)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (account_id, snapshot_id) DO UPDATE SET files = EXCLUDED.files
-RETURNING id, account_id, snapshot_id, files, total_bytes, added_bytes, databases, trigger, created_at
+RETURNING id, account_id, snapshot_id, files, total_bytes, added_bytes, databases, trigger, created_at, destination
 `
 
 type CreateBackupSnapshotParams struct {
-	AccountID  uuid.UUID
-	SnapshotID string
-	Files      int64
-	TotalBytes int64
-	AddedBytes int64
-	Databases  []string
-	Trigger    string
+	AccountID   uuid.UUID
+	SnapshotID  string
+	Files       int64
+	TotalBytes  int64
+	AddedBytes  int64
+	Databases   []string
+	Trigger     string
+	Destination string
 }
 
 func (q *Queries) CreateBackupSnapshot(ctx context.Context, arg CreateBackupSnapshotParams) (BackupSnapshot, error) {
@@ -99,6 +116,7 @@ func (q *Queries) CreateBackupSnapshot(ctx context.Context, arg CreateBackupSnap
 		arg.AddedBytes,
 		arg.Databases,
 		arg.Trigger,
+		arg.Destination,
 	)
 	var i BackupSnapshot
 	err := row.Scan(
@@ -111,23 +129,25 @@ func (q *Queries) CreateBackupSnapshot(ctx context.Context, arg CreateBackupSnap
 		&i.Databases,
 		&i.Trigger,
 		&i.CreatedAt,
+		&i.Destination,
 	)
 	return i, err
 }
 
 const deleteForgottenSnapshots = `-- name: DeleteForgottenSnapshots :execrows
 DELETE FROM backup_snapshots
-WHERE account_id = $1 AND NOT (snapshot_id = ANY($2::text[]))
+WHERE account_id = $1 AND destination = $2 AND NOT (snapshot_id = ANY($3::text[]))
 `
 
 type DeleteForgottenSnapshotsParams struct {
-	AccountID uuid.UUID
-	Kept      []string
+	AccountID   uuid.UUID
+	Destination string
+	Kept        []string
 }
 
 // DeleteForgottenSnapshots removes the rows of snapshots retention dropped.
 func (q *Queries) DeleteForgottenSnapshots(ctx context.Context, arg DeleteForgottenSnapshotsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteForgottenSnapshots, arg.AccountID, arg.Kept)
+	result, err := q.db.Exec(ctx, deleteForgottenSnapshots, arg.AccountID, arg.Destination, arg.Kept)
 	if err != nil {
 		return 0, err
 	}
@@ -213,8 +233,30 @@ func (q *Queries) GetAccountBackups(ctx context.Context, accountID uuid.UUID) (A
 	return i, err
 }
 
+const getBackupDestination = `-- name: GetBackupDestination :one
+SELECT id, kind, s3_endpoint, s3_bucket, s3_prefix, s3_region, s3_access_key_id, s3_secret_sealed, s3_insecure_http, updated_at FROM backup_destination WHERE id
+`
+
+func (q *Queries) GetBackupDestination(ctx context.Context) (BackupDestination, error) {
+	row := q.db.QueryRow(ctx, getBackupDestination)
+	var i BackupDestination
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.S3Endpoint,
+		&i.S3Bucket,
+		&i.S3Prefix,
+		&i.S3Region,
+		&i.S3AccessKeyID,
+		&i.S3SecretSealed,
+		&i.S3InsecureHttp,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getBackupSnapshot = `-- name: GetBackupSnapshot :one
-SELECT id, account_id, snapshot_id, files, total_bytes, added_bytes, databases, trigger, created_at FROM backup_snapshots WHERE id = $1
+SELECT id, account_id, snapshot_id, files, total_bytes, added_bytes, databases, trigger, created_at, destination FROM backup_snapshots WHERE id = $1
 `
 
 func (q *Queries) GetBackupSnapshot(ctx context.Context, id uuid.UUID) (BackupSnapshot, error) {
@@ -230,16 +272,23 @@ func (q *Queries) GetBackupSnapshot(ctx context.Context, id uuid.UUID) (BackupSn
 		&i.Databases,
 		&i.Trigger,
 		&i.CreatedAt,
+		&i.Destination,
 	)
 	return i, err
 }
 
 const listBackupSnapshots = `-- name: ListBackupSnapshots :many
-SELECT id, account_id, snapshot_id, files, total_bytes, added_bytes, databases, trigger, created_at FROM backup_snapshots WHERE account_id = $1 ORDER BY created_at DESC LIMIT 500
+SELECT id, account_id, snapshot_id, files, total_bytes, added_bytes, databases, trigger, created_at, destination FROM backup_snapshots WHERE account_id = $1 AND destination = $2
+ORDER BY created_at DESC LIMIT 500
 `
 
-func (q *Queries) ListBackupSnapshots(ctx context.Context, accountID uuid.UUID) ([]BackupSnapshot, error) {
-	rows, err := q.db.Query(ctx, listBackupSnapshots, accountID)
+type ListBackupSnapshotsParams struct {
+	AccountID   uuid.UUID
+	Destination string
+}
+
+func (q *Queries) ListBackupSnapshots(ctx context.Context, arg ListBackupSnapshotsParams) ([]BackupSnapshot, error) {
+	rows, err := q.db.Query(ctx, listBackupSnapshots, arg.AccountID, arg.Destination)
 	if err != nil {
 		return nil, err
 	}
@@ -257,6 +306,7 @@ func (q *Queries) ListBackupSnapshots(ctx context.Context, accountID uuid.UUID) 
 			&i.Databases,
 			&i.Trigger,
 			&i.CreatedAt,
+			&i.Destination,
 		); err != nil {
 			return nil, err
 		}
@@ -324,6 +374,53 @@ func (q *Queries) UpdateAccountBackups(ctx context.Context, arg UpdateAccountBac
 		&i.LastStatus,
 		&i.LastError,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateBackupDestination = `-- name: UpdateBackupDestination :one
+UPDATE backup_destination
+SET kind = $1, s3_endpoint = $2, s3_bucket = $3, s3_prefix = $4,
+    s3_region = $5, s3_access_key_id = $6, s3_secret_sealed = $7,
+    s3_insecure_http = $8, updated_at = now()
+WHERE id
+RETURNING id, kind, s3_endpoint, s3_bucket, s3_prefix, s3_region, s3_access_key_id, s3_secret_sealed, s3_insecure_http, updated_at
+`
+
+type UpdateBackupDestinationParams struct {
+	Kind           string
+	S3Endpoint     string
+	S3Bucket       string
+	S3Prefix       string
+	S3Region       string
+	S3AccessKeyID  string
+	S3SecretSealed []byte
+	S3InsecureHttp bool
+}
+
+func (q *Queries) UpdateBackupDestination(ctx context.Context, arg UpdateBackupDestinationParams) (BackupDestination, error) {
+	row := q.db.QueryRow(ctx, updateBackupDestination,
+		arg.Kind,
+		arg.S3Endpoint,
+		arg.S3Bucket,
+		arg.S3Prefix,
+		arg.S3Region,
+		arg.S3AccessKeyID,
+		arg.S3SecretSealed,
+		arg.S3InsecureHttp,
+	)
+	var i BackupDestination
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.S3Endpoint,
+		&i.S3Bucket,
+		&i.S3Prefix,
+		&i.S3Region,
+		&i.S3AccessKeyID,
+		&i.S3SecretSealed,
+		&i.S3InsecureHttp,
 		&i.UpdatedAt,
 	)
 	return i, err
