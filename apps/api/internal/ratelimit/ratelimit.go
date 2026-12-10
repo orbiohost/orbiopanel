@@ -45,6 +45,9 @@ var (
 	// TerminalPerUser bounds terminal opens (each starts a process in a
 	// container); one terminal per user per account is open at a time.
 	TerminalPerUser = Rule{"terminal_user", 10, time.Minute}
+	// CronPerUser bounds cron job changes; each one rewrites the account's
+	// crontab through the agent.
+	CronPerUser = Rule{"cron_user", 60, time.Minute}
 )
 
 // Limiter checks rules against Redis.

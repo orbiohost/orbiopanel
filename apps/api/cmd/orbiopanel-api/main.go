@@ -253,6 +253,13 @@ func worker(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		srv.Shutdown()
 		return err
 	}
+	// Cron runs: every minute, so no retention (a kept result would block
+	// the next run's task ID).
+	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.CronCollectEvery), asynq.NewTask(jobs.TypeCronCollect, nil),
+		asynq.TaskID(jobs.TypeCronCollect), asynq.MaxRetry(0), asynq.Timeout(5*time.Minute)); err != nil {
+		srv.Shutdown()
+		return err
+	}
 	if err := sched.Start(); err != nil {
 		srv.Shutdown()
 		return err

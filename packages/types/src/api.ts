@@ -40,6 +40,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/cron": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's cron jobs with their last run and next run times */
+        get: operations["listCronJobs"];
+        put?: never;
+        /** Add a cron job to a hosting account */
+        post: operations["createCronJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/databases": {
         parameters: {
             query?: never;
@@ -600,6 +618,58 @@ export interface paths {
         put?: never;
         /** Finish passkey re-authentication */
         post: operations["passkeyReauthVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a schedule and show its next run times */
+        post: operations["previewCronSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a cron job and its run history */
+        delete: operations["deleteCronJob"];
+        options?: never;
+        head?: never;
+        /** Change a cron job, or turn it on or off */
+        patch: operations["updateCronJob"];
+        trace?: never;
+    };
+    "/api/v1/cron/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A cron job's recent runs with their output */
+        get: operations["listCronRuns"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1493,6 +1563,59 @@ export interface components {
              */
             php_version?: string;
         };
+        CreateInBody2: {
+            /**
+             * @description Run with bash in the account's home, as its user, inside its container
+             * @example wp cron event run --due-now
+             */
+            command: string;
+            /** @description Default true */
+            enabled?: boolean;
+            notify_on_failure?: boolean;
+            /**
+             * @description Five fields (minute hour day month weekday) or @hourly, @daily, @weekly, @monthly, @yearly; UTC
+             * @example *\/15 * * * *
+             */
+            schedule: string;
+        };
+        CronJobBody: {
+            account_id: string;
+            /** @example wp cron event run --due-now */
+            command: string;
+            /** Format: date-time */
+            created_at: string;
+            enabled: boolean;
+            id: string;
+            last_run?: components["schemas"]["CronRunBody"];
+            /** @description The next few run times; empty when the job is off */
+            next_runs: string[] | null;
+            notify_on_failure: boolean;
+            /**
+             * @description Five fields or an @macro, in UTC
+             * @example *\/15 * * * *
+             */
+            schedule: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CronRunBody: {
+            /** Format: int32 */
+            exit_code?: number;
+            /** Format: date-time */
+            finished_at?: string;
+            /** Format: int64 */
+            id: number;
+            /** @description stdout and stderr together, the first 64 KiB; written by the job, so plain text only */
+            output?: string;
+            output_truncated: boolean;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * @description interrupted: no result, most likely because the container stopped during the run
+             * @enum {string}
+             */
+            status: "running" | "succeeded" | "failed" | "interrupted";
+        };
         CsrfBody: {
             /** @description Send as X-CSRF-Token on every state-changing request. */
             csrf_token: string;
@@ -1796,6 +1919,19 @@ export interface components {
             /** @description The folder holds more than 10,000 entries; only the first are listed */
             truncated: boolean;
         };
+        ListOutBody4: {
+            items: components["schemas"]["CronJobBody"][] | null;
+            /**
+             * Format: int64
+             * @description How many jobs this account may have
+             */
+            limit: number;
+            /**
+             * @description The time zone schedules are read in
+             * @example UTC
+             */
+            timezone: string;
+        };
         ListUsersOutBody: {
             items: components["schemas"]["DbUserBody"][] | null;
         };
@@ -1930,6 +2066,15 @@ export interface components {
         PathsInBody: {
             paths: string[] | null;
         };
+        PreviewInBody: {
+            /** @example 0 3 * * mon-fri */
+            schedule: string;
+        };
+        PreviewOutBody: {
+            next_runs: string[] | null;
+            /** @description As it will be stored: names become numbers */
+            schedule: string;
+        };
         PwInBody: {
             current_password?: string;
             new_password: string;
@@ -1983,6 +2128,10 @@ export interface components {
         RevokedOutBody: {
             /** Format: int64 */
             revoked: number;
+        };
+        RunsOutBody: {
+            /** @description The newest 20 runs, newest first */
+            items: components["schemas"]["CronRunBody"][] | null;
         };
         SaveInBody: {
             /** @description The whole file, at most 5 MiB of UTF-8 */
@@ -2099,6 +2248,12 @@ export interface components {
             /** @description Theme slugs to update */
             themes?: string[] | null;
         };
+        UpdateInBody2: {
+            command?: string;
+            enabled?: boolean;
+            notify_on_failure?: boolean;
+            schedule?: string;
+        };
         UploadInBody: {
             /** @description PEM certificate chain, the domain's certificate first */
             certificate: string;
@@ -2188,6 +2343,9 @@ export type CodeInputBody = components['schemas']['CodeInputBody'];
 export type ContentOutBody = components['schemas']['ContentOutBody'];
 export type CreateInBody = components['schemas']['CreateInBody'];
 export type CreateInBody1 = components['schemas']['CreateInBody1'];
+export type CreateInBody2 = components['schemas']['CreateInBody2'];
+export type CronJobBody = components['schemas']['CronJobBody'];
+export type CronRunBody = components['schemas']['CronRunBody'];
 export type CsrfBody = components['schemas']['CsrfBody'];
 export type DatabaseBody = components['schemas']['DatabaseBody'];
 export type DbGrantBody = components['schemas']['DbGrantBody'];
@@ -2223,6 +2381,7 @@ export type ListOutBody = components['schemas']['ListOutBody'];
 export type ListOutBody1 = components['schemas']['ListOutBody1'];
 export type ListOutBody2 = components['schemas']['ListOutBody2'];
 export type ListOutBody3 = components['schemas']['ListOutBody3'];
+export type ListOutBody4 = components['schemas']['ListOutBody4'];
 export type ListUsersOutBody = components['schemas']['ListUsersOutBody'];
 export type LogLine = components['schemas']['LogLine'];
 export type LoginInputBody = components['schemas']['LoginInputBody'];
@@ -2244,6 +2403,8 @@ export type PasskeyVerifyInBody = components['schemas']['PasskeyVerifyInBody'];
 export type PatchInBody = components['schemas']['PatchInBody'];
 export type PathInBody = components['schemas']['PathInBody'];
 export type PathsInBody = components['schemas']['PathsInBody'];
+export type PreviewInBody = components['schemas']['PreviewInBody'];
+export type PreviewOutBody = components['schemas']['PreviewOutBody'];
 export type PwInBody = components['schemas']['PwInBody'];
 export type ReadInBody = components['schemas']['ReadInBody'];
 export type ReadyOutBody = components['schemas']['ReadyOutBody'];
@@ -2255,6 +2416,7 @@ export type RestoreInBody = components['schemas']['RestoreInBody'];
 export type RestoreOutBody = components['schemas']['RestoreOutBody'];
 export type Result = components['schemas']['Result'];
 export type RevokedOutBody = components['schemas']['RevokedOutBody'];
+export type RunsOutBody = components['schemas']['RunsOutBody'];
 export type SaveInBody = components['schemas']['SaveInBody'];
 export type SessionBody = components['schemas']['SessionBody'];
 export type SessionItem = components['schemas']['SessionItem'];
@@ -2269,6 +2431,7 @@ export type TrashListOutBody = components['schemas']['TrashListOutBody'];
 export type TrashOutBody = components['schemas']['TrashOutBody'];
 export type UpdateInBody = components['schemas']['UpdateInBody'];
 export type UpdateInBody1 = components['schemas']['UpdateInBody1'];
+export type UpdateInBody2 = components['schemas']['UpdateInBody2'];
 export type UploadInBody = components['schemas']['UploadInBody'];
 export type UploadInBody1 = components['schemas']['UploadInBody1'];
 export type UploadOutBody = components['schemas']['UploadOutBody'];
@@ -2392,6 +2555,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listCronJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody4"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody2"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobBody"];
                 };
             };
             /** @description Error */
@@ -3623,6 +3852,134 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    previewCronSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody2"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listCronRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunsOutBody"];
+                };
             };
             /** @description Error */
             default: {

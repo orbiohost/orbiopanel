@@ -50,6 +50,29 @@ type Certificate struct {
 	UpdatedAt   time.Time
 }
 
+type CronJob struct {
+	ID              uuid.UUID
+	AccountID       uuid.UUID
+	Schedule        string
+	Command         string
+	Enabled         bool
+	NotifyOnFailure bool
+	LastNotifiedAt  *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type CronRun struct {
+	ID              int64
+	CronJobID       uuid.UUID
+	StartedNs       int64
+	StartedAt       time.Time
+	FinishedAt      *time.Time
+	ExitCode        *int32
+	Output          string
+	OutputTruncated bool
+}
+
 type CustomerDatabase struct {
 	ID            uuid.UUID
 	AccountID     uuid.UUID

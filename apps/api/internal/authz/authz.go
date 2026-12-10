@@ -57,6 +57,10 @@ const (
 	// TerminalOpen opens a shell in the account's container (also needs a
 	// step-up sign-in confirmation).
 	TerminalOpen Action = "terminal.open"
+
+	// Cron jobs run in the account's container, as its Linux user.
+	CronRead  Action = "cron.read"
+	CronWrite Action = "cron.write" // create, change, delete
 )
 
 // Resource identifies what an action targets. OwnerID is nil for
@@ -110,6 +114,8 @@ var policy = map[Action]rule{
 	WpRead:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	WpWrite:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	TerminalOpen: {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	CronRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	CronWrite:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 }
 
 // Can reports whether p may perform action on res. Unknown actions, missing

@@ -108,6 +108,9 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		if _, err := w.applyRuntime(ctx, rec, a); err != nil {
 			return a, false, err
 		}
+		if err := w.applyCron(ctx, rec, a); err != nil {
+			return a, false, err
+		}
 		if err := w.finishSites(ctx, rec, a); err != nil {
 			return a, false, err
 		}

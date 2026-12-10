@@ -155,6 +155,8 @@ var knownCodes = map[string]bool{
 	"wp_docroot_missing": true, "wp_docroot_not_empty": true, "wp_not_installed": true, "wp_bad_output": true,
 	// Terminal.
 	"invalid_shell_request": true, "shell_busy": true, "runtime_not_running": true,
+	// Cron.
+	"invalid_cron_request": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

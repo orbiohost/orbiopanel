@@ -438,6 +438,150 @@
         ],
         "type": "object"
       },
+      "CreateInBody2": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "description": "Run with bash in the account's home, as its user, inside its container",
+            "examples": [
+              "wp cron event run --due-now"
+            ],
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Default true",
+            "type": "boolean"
+          },
+          "notify_on_failure": {
+            "type": "boolean"
+          },
+          "schedule": {
+            "description": "Five fields (minute hour day month weekday) or @hourly, @daily, @weekly, @monthly, @yearly; UTC",
+            "examples": [
+              "*/15 * * * *"
+            ],
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "schedule",
+          "command"
+        ],
+        "type": "object"
+      },
+      "CronJobBody": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "command": {
+            "examples": [
+              "wp cron event run --due-now"
+            ],
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_run": {
+            "$ref": "#/components/schemas/CronRunBody"
+          },
+          "next_runs": {
+            "description": "The next few run times; empty when the job is off",
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "notify_on_failure": {
+            "type": "boolean"
+          },
+          "schedule": {
+            "description": "Five fields or an @macro, in UTC",
+            "examples": [
+              "*/15 * * * *"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "schedule",
+          "command",
+          "enabled",
+          "notify_on_failure",
+          "next_runs",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "CronRunBody": {
+        "additionalProperties": false,
+        "properties": {
+          "exit_code": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "output": {
+            "description": "stdout and stderr together, the first 64 KiB; written by the job, so plain text only",
+            "type": "string"
+          },
+          "output_truncated": {
+            "type": "boolean"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "description": "interrupted: no result, most likely because the container stopped during the run",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "interrupted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "started_at",
+          "status",
+          "output_truncated"
+        ],
+        "type": "object"
+      },
       "CsrfBody": {
         "additionalProperties": false,
         "properties": {
@@ -1344,6 +1488,38 @@
         ],
         "type": "object"
       },
+      "ListOutBody4": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CronJobBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "limit": {
+            "description": "How many jobs this account may have",
+            "format": "int64",
+            "type": "integer"
+          },
+          "timezone": {
+            "description": "The time zone schedules are read in",
+            "examples": [
+              "UTC"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "limit",
+          "timezone"
+        ],
+        "type": "object"
+      },
       "ListUsersOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -1862,6 +2038,47 @@
         ],
         "type": "object"
       },
+      "PreviewInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "schedule": {
+            "examples": [
+              "0 3 * * mon-fri"
+            ],
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "schedule"
+        ],
+        "type": "object"
+      },
+      "PreviewOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "next_runs": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "schedule": {
+            "description": "As it will be stored: names become numbers",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schedule",
+          "next_runs"
+        ],
+        "type": "object"
+      },
       "PwInBody": {
         "additionalProperties": false,
         "properties": {
@@ -2076,6 +2293,25 @@
         },
         "required": [
           "revoked"
+        ],
+        "type": "object"
+      },
+      "RunsOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The newest 20 runs, newest first",
+            "items": {
+              "$ref": "#/components/schemas/CronRunBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -2492,6 +2728,28 @@
         },
         "type": "object"
       },
+      "UpdateInBody2": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "notify_on_failure": {
+            "type": "boolean"
+          },
+          "schedule": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "UploadInBody": {
         "additionalProperties": false,
         "properties": {
@@ -2895,6 +3153,107 @@
         "summary": "Get a hosting account",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/cron": {
+      "get": {
+        "operationId": "listCronJobs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutBody4"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List a hosting account's cron jobs with their last run and next run times",
+        "tags": [
+          "cron"
+        ]
+      },
+      "post": {
+        "operationId": "createCronJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInBody2"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CronJobBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Add a cron job to a hosting account",
+        "tags": [
+          "cron"
         ]
       }
     },
@@ -4731,6 +5090,194 @@
         "summary": "Finish passkey re-authentication",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/cron/preview": {
+      "post": {
+        "operationId": "previewCronSchedule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Check a schedule and show its next run times",
+        "tags": [
+          "cron"
+        ]
+      }
+    },
+    "/api/v1/cron/{id}": {
+      "delete": {
+        "operationId": "deleteCronJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete a cron job and its run history",
+        "tags": [
+          "cron"
+        ]
+      },
+      "patch": {
+        "operationId": "updateCronJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInBody2"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CronJobBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Change a cron job, or turn it on or off",
+        "tags": [
+          "cron"
+        ]
+      }
+    },
+    "/api/v1/cron/{id}/runs": {
+      "get": {
+        "operationId": "listCronRuns",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunsOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A cron job's recent runs with their output",
+        "tags": [
+          "cron"
         ]
       }
     },
