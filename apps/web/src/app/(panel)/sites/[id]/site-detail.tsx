@@ -52,6 +52,7 @@ import { columnHelper, DataTable } from "@/components/data-table/data-table"
 import { CheckboxField, SelectField, TextareaField, TextField } from "@/components/form-field"
 import { JobProgress } from "@/components/job-progress/job-progress"
 import { PageHeader } from "@/components/page-header"
+import { SiteTrafficCard } from "@/components/stats/cards"
 import { SideSheetForm } from "@/components/side-sheet-form"
 import { useErrorMessage } from "@/hooks/use-error-message"
 import { api } from "@/lib/api/client"
@@ -234,6 +235,7 @@ export function SiteDetailView({ id, initialJob }: { id: string; initialJob?: st
       />
 
       <SettingsCard data={data} busy={busy} onStarted={started(t("job_settings"))} />
+      <SiteTrafficCard siteId={site.id} />
 
       <Card className="border-destructive/40">
         <CardHeader>

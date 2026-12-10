@@ -29,6 +29,11 @@ export type WordPress = components["schemas"]["WpBody"]
 export type WpComponent = components["schemas"]["WpComponent"]
 export type CronJob = components["schemas"]["CronJobBody"]
 export type CronRun = components["schemas"]["CronRunBody"]
+export type HostPoint = components["schemas"]["HostPoint"]
+export type AccountPoint = components["schemas"]["AccountPoint"]
+export type AccountDisk = components["schemas"]["AccountDisk"]
+export type SitePoint = components["schemas"]["SitePoint"]
+export type StatsRange = "1h" | "24h" | "7d" | "30d"
 
 export const keys = {
   me: ["me"] as const,
@@ -54,6 +59,9 @@ export const keys = {
   cron: (accountId: string) => ["cron", accountId] as const,
   cronRuns: (jobId: string) => ["cron", "runs", jobId] as const,
   cronPreview: (schedule: string) => ["cron", "preview", schedule] as const,
+  hostStats: (range: string) => ["stats", "host", range] as const,
+  accountStats: (id: string, range: string) => ["stats", "account", id, range] as const,
+  siteStats: (id: string, range: string) => ["stats", "site", id, range] as const,
 }
 
 export function useMe(initial?: Me) {
