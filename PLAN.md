@@ -688,3 +688,116 @@ Each step ships with its tests, as in Phase 0: authz table rows for every new ac
 | P1-C64 | **The worker turns counters into rates.** The agent returns cumulative counters with their read time; the worker keeps the last read in `metric_counters` and stores a rate only when the previous read is 10 s to 5 min old. Each point goes in the minute the agent read it. Ranges: 1h reads one-minute points, 24h five-minute points, 7d and 30d hourly points; gaps are not filled (the charts break the line).                                                                                                                                                                                                                                                                                                             |
 | P1-C65 | **Disk use is a walk of the home as the account's uid** (`DiskUsage`, hourly), kept inside the home by `os.Root`, never following symlinks, counting allocated blocks and each hard-linked file once, stopped at 2 million entries or 3 minutes (then reported as a lower bound). At 90% of `limits.disk_mb` the owner gets an in-panel notice, at most once a day.                                                                                                                                                                                                                                                                                                                                                               |
 | P1-C66 | **The worker re-sends the edge config once after it starts**, so an upgraded agent's Caddy config (with the metrics above) is loaded without waiting for an account change. The agent leaves an unchanged config as it is.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+---
+
+## 15. Phase 2 plan: apps
+
+Scope from the brief: **Node.js, Python, Django, Ruby/Rails, Git deploy, logs, rollback.**
+
+Phase 1 hosts PHP sites, which OpenLiteSpeed runs per request. An app is different: a long-running process the customer's own code starts (`node server.js`, `gunicorn`, `puma`), built from a Git repository. Most of the design below is about running customer builds and processes with the same isolation as PHP sites, and about deploys that can be undone.
+
+### 15.1 Decisions I need from you
+
+Same as §1: reply "approve all", or change any by number.
+
+| #      | Decision                              | Recommendation                                                                                                                                                                                                                                                                                                                                                                                                                   | Alternatives                                                                | Why                                                                                                                                                                                                          |
+| ------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P2-D1  | **Where an app runs**                 | **One container per app**, from our runtime image for its language, as the account's uid, with the same hardening as the site container (P1-D2: no capabilities, read-only root, `no-new-privileges`, limits) on the **account's own network**. Caddy proxies the app's domains to it on a loopback port, exactly like a site.                                                                                                   | Inside the account's OpenLiteSpeed container (OLS can proxy to app servers) | An app crash, restart or deploy touches only that app; each app can use a different language version; limits apply per app. Reuses the Phase 1 edge, network and container code.                             |
+| P2-D2  | **Runtime images**                    | Our own images, **one per language family** (Node.js, Python, Ruby), each with **every version that still gets security fixes on build day** (as P1-D6), built from Dockerfiles in this repo, pinned by digest, scanned by Trivy in CI. The app picks its version.                                                                                                                                                               | Official `node`/`python`/`ruby` images; one image per version               | We control what is inside and can scan it; one image per family keeps the number of images small (as P1-C1 did for PHP).                                                                                     |
+| P2-D3  | **Build and release model**           | **Build, then release, never in place.** A deploy clones the commit and runs the build (`npm ci && npm run build`, `pip install` into a venv, `bundle install`) in a **separate, short-lived build container** as the account's uid, into `apps/<app>/releases/<id>/` in the home. An optional **release command** (`python manage.py migrate`, `rails db:migrate`) runs next. Only then does the app switch to the new release. | Build inside the running app container; Heroku/Paketo buildpacks            | A failed build or migration leaves the running release untouched. Builds get network access (package registries) and higher limits than the app, and never run on the host. Buildpacks are large and opaque. |
+| P2-D4  | **Zero-downtime switch and rollback** | The new release starts in a **new container** on a new port; when its **health check** passes (HTTP path, default `/`, 60 s), Caddy's route switches to it and the old container stops. The last **5 releases** are kept; **rollback** starts a kept release the same way (no rebuild). A failed health check leaves the old release serving.                                                                                    | Restart in place (a few seconds down)                                       | Deploys and rollbacks become boring: either the new version is healthy and takes over, or nothing changes.                                                                                                   |
+| P2-D5  | **Git access**                        | Deploy from a Git URL and branch. Public HTTPS repositories need nothing; private ones use a **per-app deploy key** (Ed25519) the panel generates and shows the public half of, sealed with the keyring at rest. Git runs **in the build container**, never on the host; the first SSH host key seen is pinned per app. Upload of a zip instead of Git is not in Phase 2.                                                        | Personal access tokens; GitHub/GitLab OAuth apps                            | Deploy keys are read-only and scoped to one repository; tokens usually grant much more. OAuth apps need a public callback URL and registration per panel.                                                    |
+| P2-D6  | **Push to deploy**                    | A **webhook URL per app** with a secret; the API verifies **GitHub's HMAC signature** (`X-Hub-Signature-256`) or **GitLab's token**, accepts only pushes to the app's branch, rate-limits, and queues a deploy. Manual "Deploy now" and "Deploy this commit" in the panel.                                                                                                                                                       | Polling the repository                                                      | Standard and instant; signature checks mean a leaked URL alone cannot trigger deploys.                                                                                                                       |
+| P2-D7  | **Frameworks**                        | **Presets** fill in the build, release and start commands and the health path, all editable: **Node.js** (npm, pnpm or yarn from the lockfile; `npm start`), **Python** (WSGI/ASGI with gunicorn or uvicorn), **Django** (`collectstatic` at build, `migrate` at release), **Ruby/Rack** and **Rails** (`assets:precompile`, `db:migrate`, puma). The app gets `PORT` and listens on it.                                         | Auto-detection only                                                         | Presets cover the brief's frameworks without guessing; every command stays visible and editable.                                                                                                             |
+| P2-D8  | **Environment variables and secrets** | Stored in PostgreSQL **sealed with the keyring**, passed to the containers as environment variables, **never shown again after saving** (only names; values can be replaced). Changing them restarts the app (same zero-downtime switch).                                                                                                                                                                                        | Values readable in the panel                                                | The usual place for API keys and database passwords; a stolen panel session should not reveal them.                                                                                                          |
+| P2-D9  | **Logs**                              | App stdout/stderr go to Docker's log driver with **size-capped rotation** (10 MB × 5 per app); the panel **streams them live** (WebSocket, as the terminal) and shows the recent lines. **Build and release logs** are the deploy job's log (already streamed and stored). Searching, retention beyond the cap and shipping logs elsewhere are later.                                                                            | Logs as files in the home                                                   | Nothing new to install; the cap bounds disk use; the customer cannot fill the host's disk with logs.                                                                                                         |
+| P2-D10 | **Databases for apps**                | Apps use the **Phase 1 MariaDB** (Django and Rails both support it), connecting over its socket mounted into the app and build containers. **Customer PostgreSQL is not in Phase 2.**                                                                                                                                                                                                                                            | Add customer PostgreSQL now                                                 | Many Django and Rails apps prefer PostgreSQL, but a second customer database server is a large addition (backups, users, limits). Tell me if you want it in Phase 2; it would be its own step.               |
+| P2-D11 | **Limits**                            | Each app has its own memory, CPU and process limits (defaults from the account's limits); a build gets up to **2 GB, 2 CPUs, 15 minutes**, one build per account at a time. At most **10 apps per account** (or `limits.apps`).                                                                                                                                                                                                  | Builds inside the app's limits                                              | Builds (npm, bundler) need far more memory than the app itself for a short time; one at a time stops a customer from monopolising the server.                                                                |
+| P2-D12 | **Delivery: split into 2a and 2b**    | **2a**: runtime images, apps, Git deploy (manual), builds and releases, zero-downtime switch, rollback, env vars, logs — for **Node.js** first. **Stop for review.** **2b**: Python and Django, Ruby and Rails, webhooks, deploy keys for private repositories. **Stop for review.**                                                                                                                                             | One big Phase 2                                                             | 2a builds the whole pipeline end to end with one language; 2b adds the others on top of it.                                                                                                                  |
+
+Still open from earlier phases and **not** blocking Phase 2 work: pushing `phase-1a` so CI runs (P1-D19 isolation test, Semgrep, Trivy), Node.js 26 for the panel itself (§13).
+
+### 15.2 Architecture additions
+
+```
+Browser ─HTTPS─► Caddy :443 ─┬─ site domains ─► ols-<account> container (Phase 1)
+                             └─ app domains ──► app-<account>-<app>-<release> container (one per app)
+                                                 runtime image (node | python | ruby), uid h_<account>,
+                                                 apps/<app>/releases/<id> mounted read-only, PORT set
+
+deploy job (worker) ─gRPC─► agent ─► build container (same image + git, network on, higher limits,
+                                       writes apps/<app>/releases/<id>/ as the account's uid)
+                                   ─► release command container ─► new app container ─► health check
+                                   ─► Caddy route switch ─► old container stopped
+```
+
+- **An app is a site with a process.** It reuses domains, certificates, DNS checks and the edge from Phase 1: a domain points either to a site or to an app.
+- **Every deploy is a job** with a live log (clone, build, release, start, health, switch), as in Phase 1. One deploy per app at a time; a new one queues behind it.
+- **Releases are immutable folders** in the home, owned by the account; the app container mounts its release read-only and gets a writable `tmp` and the app's `shared/` folder (uploads, `.env`-style files the customer manages).
+
+### 15.3 Data model additions
+
+```sql
+apps         id, account_id, name, runtime (node|python|ruby), runtime_version, preset,
+             git_url, git_branch, build_cmd, release_cmd, start_cmd, health_path,
+             limits jsonb, current_release_id, status, deploy_key_pub, deploy_key_sealed,
+             webhook_secret_sealed, created_at, updated_at
+app_env      app_id, name, value_sealed, updated_at              -- values never returned
+app_releases id, app_id, number, commit_sha, commit_message, status (building|ready|failed|live|retired),
+             job_id, created_at, started_at
+domains      + app_id (exactly one of site_id / app_id)
+```
+
+### 15.4 Agent contract additions
+
+| Area   | RPCs                                                                                                                                           |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Builds | `BuildRelease` (stream: clone, build, release command; typed commands run as argv through a fixed shell entry point inside the container only) |
+| Apps   | `StartAppRelease` (new container, health check), `StopApp`, `RemoveApp`, `PruneReleases`                                                       |
+| Logs   | `AppLogs` (server stream, follow or tail)                                                                                                      |
+| Keys   | `GenerateDeployKey` is done in the API (keyring), not the agent                                                                                |
+
+Customer commands (build, release, start) are the customer's own code and run only inside their containers, like cron commands (P1-C56): the agent validates their shape (one line, size, no control characters), never their meaning.
+
+### 15.5 API additions
+
+- `GET/POST /accounts/{id}/apps`, `GET/PATCH/DELETE /apps/{id}`, `GET /apps/presets`
+- `POST /apps/{id}/deploy` (`{commit?}`), `GET /apps/{id}/releases`, `POST /apps/{id}/releases/{rid}/rollback`
+- `GET/PUT /apps/{id}/env` (names only out; values in), `POST /apps/{id}/restart`
+- `GET /ws/v1/apps/{id}/logs` (ticket, as the terminal), `POST /hooks/apps/{id}` (public, signature-checked)
+- New authz actions `app.read`, `app.write`, `app.deploy`; rate limits `app_user`, `deploy_user`, `webhook_ip`.
+
+### 15.6 Front end
+
+An **Apps** section (in the sidebar since Phase 0, now live): list with status and current release; create wizard (runtime, preset, Git URL, domain); app page with tabs **Overview** (status, domains, deploy button), **Deploys** (releases, live build log, rollback), **Environment**, **Logs** (live), **Settings**. Same patterns, translations and accessibility checks as Phase 1.
+
+### 15.7 Security additions
+
+- Builds and apps run only in containers, as the account's uid, with the P1-D2 hardening; builds are the only containers with more than the app's limits.
+- Webhooks: signature or token required, constant-time compare, body size cap, per-IP and per-app rate limits, replay of the same delivery id ignored.
+- Deploy keys and env values sealed at rest, never logged or audited (names only).
+- Git URLs: `https://` or `ssh://`/scp-style only; no `file://`, `ext::` or local paths; Git runs with `protocol.allow` restricted inside the build container.
+- New STRIDE rows, fuzzing for Git URLs, preset commands, webhook payload parsing and env names.
+
+### 15.8 Delivery order
+
+**Phase 2a**
+
+1. Node.js runtime image (+ CI build and scan); `apps`, `app_releases`, `app_env`; Apps list and create (no deploy yet).
+2. `BuildRelease` and `StartAppRelease`: Git clone (public HTTPS), build, start, health check, Caddy route; deploy job with live log.
+3. Releases, zero-downtime switch, rollback, pruning; environment variables.
+4. Live logs; app stats on the existing charts.
+5. Tests completed, SECURITY.md, README and the checklist. **Stop for your review.**
+
+**Phase 2b**
+
+6. Python image, Python and Django presets.
+7. Ruby image, Rack and Rails presets.
+8. Deploy keys for private repositories; webhooks (GitHub, GitLab).
+9. Tests completed, SECURITY.md, README and the checklist. **Stop for your review.**
+
+### 15.9 Commands that will change this machine
+
+- Build the runtime images locally (`make images`), as for the site image.
+- Nothing else new: builds and apps use the Docker Engine, MariaDB and Caddy already set up for Phase 1.
