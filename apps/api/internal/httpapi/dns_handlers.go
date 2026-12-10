@@ -332,11 +332,11 @@ func (s *Server) registerDNS() {
 	created := op("createDNSZone", http.MethodPost, "/api/v1/accounts/{id}/dns/zones", "Add a DNS zone to a hosting account", tags, false)
 	created.DefaultStatus = http.StatusCreated
 	huma.Register(s.api, created, func(ctx context.Context, in *createIn) (*detailOut, error) {
-		name, err := s.checkZoneName(in.Body.Name)
+		a, err := s.dnsAccount(ctx, in.AccountID, true)
 		if err != nil {
 			return nil, err
 		}
-		a, err := s.dnsAccount(ctx, in.AccountID, true)
+		name, err := s.checkZoneName(in.Body.Name)
 		if err != nil {
 			return nil, err
 		}
