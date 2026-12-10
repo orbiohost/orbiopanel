@@ -98,7 +98,7 @@ func (s *Server) registerAppDeploys() {
 			if err != nil {
 				return nil, err
 			}
-			if err := s.checkNodeVersion(ctx, app.RuntimeVersion); err != nil {
+			if err := s.checkRuntimeVersion(ctx, app.Runtime, app.RuntimeVersion); err != nil {
 				return nil, err
 			}
 			row, err := s.Q.StartAppDeploy(ctx, app.ID)
@@ -142,7 +142,7 @@ func (s *Server) registerAppDeploys() {
 			if rel.Status != "retired" {
 				return nil, apiErr(http.StatusConflict, "release_not_available")
 			}
-			if err := s.checkNodeVersion(ctx, app.RuntimeVersion); err != nil {
+			if err := s.checkRuntimeVersion(ctx, app.Runtime, app.RuntimeVersion); err != nil {
 				return nil, err
 			}
 			row, err := s.Q.StartAppDeploy(ctx, app.ID)

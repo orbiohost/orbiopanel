@@ -115,7 +115,8 @@ func (s *Service) SystemInfo(_ context.Context, _ *agentv1.SystemInfoRequest) (*
 		AgentVersion:         version.Version,
 		ServerTime:           timestamppb.New(time.Now()),
 		PhpVersions:          s.phpVersions(),
-		NodeVersions:         s.nodeVersions(),
+		NodeVersions:         s.appVersions("node"),
+		PythonVersions:       s.appVersions("python"),
 	}, nil
 }
 
@@ -126,11 +127,12 @@ func (s *Service) phpVersions() []string {
 	return s.Runtime.PHPVersions
 }
 
-func (s *Service) nodeVersions() []string {
-	if s.docker == nil || s.Runtime.NodeImage == "" {
+func (s *Service) appVersions(runtime string) []string {
+	rt, ok := s.Runtime.appRuntime(runtime)
+	if s.docker == nil || !ok {
 		return nil
 	}
-	return s.Runtime.NodeVersions
+	return rt.versions
 }
 
 func readCapped(path string) ([]byte, error) {

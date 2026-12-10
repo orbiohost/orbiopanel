@@ -372,7 +372,8 @@
           },
           "runtime": {
             "enum": [
-              "node"
+              "node",
+              "python"
             ],
             "type": "string"
           },
@@ -468,7 +469,7 @@
             "type": "string"
           },
           "runtime_version": {
-            "description": "A Node.js major version from /apps/presets",
+            "description": "A version of the app's runtime from /apps/presets",
             "examples": [
               "24"
             ],
@@ -615,7 +616,8 @@
           },
           "runtime": {
             "enum": [
-              "node"
+              "node",
+              "python"
             ],
             "type": "string"
           },
@@ -966,13 +968,15 @@
             "type": "string"
           },
           "runtime": {
+            "description": "Cannot change later",
             "enum": [
-              "node"
+              "node",
+              "python"
             ],
             "type": "string"
           },
           "runtime_version": {
-            "description": "A Node.js major version from /apps/presets",
+            "description": "A version of the app's runtime from /apps/presets",
             "examples": [
               "24"
             ],
@@ -2741,7 +2745,7 @@
         "additionalProperties": false,
         "properties": {
           "node_versions": {
-            "description": "Node.js major versions this server offers; empty when apps are off",
+            "description": "Node.js major versions this server offers; empty when apps are off (also in runtimes)",
             "items": {
               "type": "string"
             },
@@ -2758,10 +2762,20 @@
               "array",
               "null"
             ]
+          },
+          "runtimes": {
+            "items": {
+              "$ref": "#/components/schemas/RuntimeOut"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
           "presets",
+          "runtimes",
           "node_versions"
         ],
         "type": "object"
@@ -3152,6 +3166,33 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "RuntimeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "runtime": {
+            "enum": [
+              "node",
+              "python"
+            ],
+            "type": "string"
+          },
+          "versions": {
+            "description": "Versions this server offers, newest last; empty when the runtime is off here",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "runtime",
+          "versions"
         ],
         "type": "object"
       },

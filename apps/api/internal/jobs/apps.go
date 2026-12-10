@@ -303,10 +303,20 @@ func (w *Worker) runAppDeploy(ctx context.Context, rec *Recorder, job sqlc.Job, 
 		port = app.PortB
 	}
 	lim := appLimits(a, app)
-	rec.Log(ctx, "info", "Starting release %d on 127.0.0.1:%d and checking %s", rel.Number, port, app.HealthPath)
+	// The health check asks as the app's first domain, so an app that
+	// accepts only its own names (Django's ALLOWED_HOSTS) passes it.
+	healthHost := ""
+	if ds, err := w.Q.ListAppDomains(ctx, &app.ID); err == nil && len(ds) > 0 {
+		healthHost = ds[0].Name
+	}
+	checked := app.HealthPath
+	if healthHost != "" {
+		checked = healthHost + app.HealthPath
+	}
+	rec.Log(ctx, "info", "Starting release %d on 127.0.0.1:%d and checking %s", rel.Number, port, checked)
 	st, err := w.Agent.StartAppRelease(ctx, ag, agentclient.Start{
 		ReleaseID: rel.ID.String(), Runtime: app.Runtime, RuntimeVersion: app.RuntimeVersion,
-		StartCmd: app.StartCmd, HealthPath: app.HealthPath, Port: uint32(port), //nolint:gosec // CHECK keeps it in 30000..59999
+		StartCmd: app.StartCmd, HealthPath: app.HealthPath, HealthHost: healthHost, Port: uint32(port), //nolint:gosec // CHECK keeps it in 30000..59999
 		MemoryMB: lim.MemoryMB, CPUMillis: lim.CPUMillis, Pids: lim.Pids, Env: env,
 	})
 	if err != nil {

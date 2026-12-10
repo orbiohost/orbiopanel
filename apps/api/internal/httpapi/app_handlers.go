@@ -31,21 +31,37 @@ const MaxAppsPerAccount = 10
 // appPreset fills in an app's commands; every field stays editable.
 type appPreset struct {
 	Key        string `json:"key" example:"node-npm"`
-	Runtime    string `json:"runtime" enum:"node"`
+	Runtime    string `json:"runtime" enum:"node,python"`
 	BuildCmd   string `json:"build_cmd"`
 	ReleaseCmd string `json:"release_cmd"`
 	StartCmd   string `json:"start_cmd"`
 	HealthPath string `json:"health_path"`
 }
 
-// appPresets are the Phase 2a presets (P2-D7): Node.js with the package
-// manager its lockfile names. The app listens on $PORT.
+// appPresets (P2-D7): Node.js with the package manager its lockfile names;
+// Python with gunicorn (WSGI) or uvicorn (ASGI), and Django. The app listens
+// on $PORT (gunicorn reads it itself). Python commands run inside the
+// release's own virtual environment, which the image makes.
 var appPresets = []appPreset{
 	{Key: "node-npm", Runtime: "node", BuildCmd: "npm ci && npm run build --if-present", StartCmd: "npm start", HealthPath: "/"},
 	{Key: "node-pnpm", Runtime: "node", BuildCmd: "pnpm install --frozen-lockfile && pnpm run --if-present build", StartCmd: "pnpm start", HealthPath: "/"},
 	{Key: "node-yarn", Runtime: "node", BuildCmd: "yarn install --immutable && yarn run build", StartCmd: "yarn start", HealthPath: "/"},
 	{Key: "custom", Runtime: "node", StartCmd: "node server.js", HealthPath: "/"},
+	{Key: "python-gunicorn", Runtime: "python", BuildCmd: "pip install -r requirements.txt", StartCmd: "gunicorn app:app", HealthPath: "/"},
+	{Key: "python-uvicorn", Runtime: "python", BuildCmd: "pip install -r requirements.txt", StartCmd: `uvicorn main:app --host 0.0.0.0 --port "$PORT"`, HealthPath: "/"},
+	{
+		Key: "django", Runtime: "python",
+		BuildCmd:   "pip install -r requirements.txt && python manage.py collectstatic --noinput",
+		ReleaseCmd: "python manage.py migrate --noinput",
+		// The project folder is the one holding wsgi.py.
+		StartCmd:   `gunicorn "$(dirname */wsgi.py | head -n 1).wsgi"`,
+		HealthPath: "/",
+	},
+	{Key: "custom", Runtime: "python", BuildCmd: "pip install -r requirements.txt", StartCmd: "python app.py", HealthPath: "/"},
 }
+
+// appRuntimes are the runtimes in the order the panel offers them.
+var appRuntimes = []string{"node", "python"}
 
 func presetKnown(runtime, key string) bool {
 	return slices.ContainsFunc(appPresets, func(p appPreset) bool { return p.Key == key && p.Runtime == runtime })
@@ -55,7 +71,7 @@ type appBody struct {
 	ID             uuid.UUID  `json:"id"`
 	AccountID      uuid.UUID  `json:"account_id"`
 	Name           string     `json:"name" example:"shop-api"`
-	Runtime        string     `json:"runtime" enum:"node"`
+	Runtime        string     `json:"runtime" enum:"node,python"`
 	RuntimeVersion string     `json:"runtime_version" example:"24"`
 	Preset         string     `json:"preset"`
 	GitURL         string     `json:"git_url" example:"https://github.com/acme/shop-api.git"`
@@ -83,10 +99,10 @@ type appInput struct {
 	RuntimeVersion, Preset, GitURL, GitBranch, BuildCmd, ReleaseCmd, StartCmd, HealthPath string
 }
 
-func (in *appInput) check() error {
+func (in *appInput) check(runtime string) error {
 	var err error
 	bad := func(code string) error { return apiErr(http.StatusUnprocessableEntity, code) }
-	if !presetKnown("node", in.Preset) {
+	if !presetKnown(runtime, in.Preset) {
 		return bad("invalid_app_preset")
 	}
 	if in.GitURL, err = validate.GitURL(in.GitURL); err != nil {
@@ -110,22 +126,23 @@ func (in *appInput) check() error {
 	return nil
 }
 
-// nodeVersions returns the Node.js majors the agent's app image offers;
-// empty when apps are off on this server.
-func (s *Server) nodeVersions(ctx context.Context) ([]string, error) {
+// runtimeVersions returns the versions each runtime's app image offers on
+// this server; a runtime without an image has none.
+func (s *Server) runtimeVersions(ctx context.Context) (map[string][]string, error) {
 	si, err := s.Agent.SystemInfo(ctx)
 	if err != nil {
 		s.Log.Warn("agent.system_info", "err", err)
 		return nil, apiErr(http.StatusBadGateway, "agent_unavailable")
 	}
-	return si.GetNodeVersions(), nil
+	return map[string][]string{"node": si.GetNodeVersions(), "python": si.GetPythonVersions()}, nil
 }
 
-func (s *Server) checkNodeVersion(ctx context.Context, v string) error {
-	versions, err := s.nodeVersions(ctx)
+func (s *Server) checkRuntimeVersion(ctx context.Context, runtime, v string) error {
+	all, err := s.runtimeVersions(ctx)
 	if err != nil {
 		return err
 	}
+	versions := all[runtime]
 	if len(versions) == 0 {
 		return apiErr(http.StatusConflict, "apps_unavailable")
 	}
@@ -254,10 +271,15 @@ func (s *Server) auditApp(ctx context.Context, a sqlc.HostingAccount, action str
 func (s *Server) registerApps() {
 	tags := []string{"apps"}
 
+	type runtimeOut struct {
+		Runtime  string   `json:"runtime" enum:"node,python"`
+		Versions []string `json:"versions" doc:"Versions this server offers, newest last; empty when the runtime is off here"`
+	}
 	type presetsOut struct {
 		Body struct {
-			Presets      []appPreset `json:"presets"`
-			NodeVersions []string    `json:"node_versions" doc:"Node.js major versions this server offers; empty when apps are off"`
+			Presets      []appPreset  `json:"presets"`
+			Runtimes     []runtimeOut `json:"runtimes"`
+			NodeVersions []string     `json:"node_versions" doc:"Node.js major versions this server offers; empty when apps are off (also in runtimes)"`
 		}
 	}
 	huma.Register(s.api, op("getAppPresets", http.MethodGet, "/api/v1/apps/presets", "Presets and runtime versions for new apps", tags, false),
@@ -265,13 +287,16 @@ func (s *Server) registerApps() {
 			if _, err := s.active(ctx); err != nil {
 				return nil, err
 			}
-			versions, err := s.nodeVersions(ctx)
+			all, err := s.runtimeVersions(ctx)
 			if err != nil {
 				return nil, err
 			}
 			o := &presetsOut{}
 			o.Body.Presets = appPresets
-			o.Body.NodeVersions = append([]string{}, versions...)
+			for _, rt := range appRuntimes {
+				o.Body.Runtimes = append(o.Body.Runtimes, runtimeOut{Runtime: rt, Versions: append([]string{}, all[rt]...)})
+			}
+			o.Body.NodeVersions = append([]string{}, all["node"]...)
 			return o, nil
 		})
 
@@ -304,7 +329,7 @@ func (s *Server) registerApps() {
 
 	type appOut struct{ Body appBody }
 	type AppFields struct {
-		RuntimeVersion string `json:"runtime_version" minLength:"1" maxLength:"5" example:"24" doc:"A Node.js major version from /apps/presets"`
+		RuntimeVersion string `json:"runtime_version" minLength:"1" maxLength:"5" example:"24" doc:"A version of the app's runtime from /apps/presets"`
 		Preset         string `json:"preset" minLength:"1" maxLength:"32" example:"node-npm"`
 		GitURL         string `json:"git_url" minLength:"1" maxLength:"512" example:"https://github.com/acme/shop-api.git" doc:"https only; public repositories (deploy keys arrive later)"`
 		GitBranch      string `json:"git_branch" minLength:"1" maxLength:"100" example:"main"`
@@ -317,7 +342,7 @@ func (s *Server) registerApps() {
 		AccountID uuid.UUID `path:"id"`
 		Body      struct {
 			Name    string `json:"name" minLength:"2" maxLength:"32" example:"shop-api" doc:"a-z, 0-9 and -, starting with a letter"`
-			Runtime string `json:"runtime" enum:"node"`
+			Runtime string `json:"runtime" enum:"node,python" doc:"Cannot change later"`
 			AppFields
 		}
 	}
@@ -329,14 +354,14 @@ func (s *Server) registerApps() {
 			return nil, apiErr(http.StatusUnprocessableEntity, "invalid_app_name")
 		}
 		f := appInput(in.Body.AppFields)
-		if err := f.check(); err != nil {
+		if err := f.check(in.Body.Runtime); err != nil {
 			return nil, err
 		}
 		a, err := s.appAccount(ctx, in.AccountID, true)
 		if err != nil {
 			return nil, err
 		}
-		if err := s.checkNodeVersion(ctx, f.RuntimeVersion); err != nil {
+		if err := s.checkRuntimeVersion(ctx, in.Body.Runtime, f.RuntimeVersion); err != nil {
 			return nil, err
 		}
 		var row sqlc.App
@@ -349,7 +374,7 @@ func (s *Server) registerApps() {
 				return apiErr(http.StatusConflict, "app_limit_reached")
 			}
 			row, err = q.CreateApp(ctx, sqlc.CreateAppParams{
-				AccountID: a.ID, Name: name, Runtime: "node", RuntimeVersion: f.RuntimeVersion, Preset: f.Preset,
+				AccountID: a.ID, Name: name, Runtime: in.Body.Runtime, RuntimeVersion: f.RuntimeVersion, Preset: f.Preset,
 				GitUrl: f.GitURL, GitBranch: f.GitBranch, BuildCmd: f.BuildCmd, ReleaseCmd: f.ReleaseCmd,
 				StartCmd: f.StartCmd, HealthPath: f.HealthPath,
 			})
@@ -384,15 +409,15 @@ func (s *Server) registerApps() {
 	huma.Register(s.api, op("updateApp", http.MethodPut, "/api/v1/apps/{id}", "Change an app's settings (takes effect on the next deploy)", tags, false),
 		func(ctx context.Context, in *updateIn) (*appOut, error) {
 			f := appInput(in.Body)
-			if err := f.check(); err != nil {
-				return nil, err
-			}
 			app, a, err := s.loadAppFor(ctx, in.ID, true)
 			if err != nil {
 				return nil, err
 			}
+			if err := f.check(app.Runtime); err != nil {
+				return nil, err
+			}
 			if f.RuntimeVersion != app.RuntimeVersion {
-				if err := s.checkNodeVersion(ctx, f.RuntimeVersion); err != nil {
+				if err := s.checkRuntimeVersion(ctx, app.Runtime, f.RuntimeVersion); err != nil {
 					return nil, err
 				}
 			}

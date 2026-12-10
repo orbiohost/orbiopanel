@@ -226,7 +226,7 @@ func TestBuildReleaseRefusesBadInput(t *testing.T) {
 		func(r *agentv1.BuildReleaseRequest) { r.Commit = "HEAD" },
 		func(r *agentv1.BuildReleaseRequest) { r.BuildCmd = "npm ci\nrm -rf /" },
 		func(r *agentv1.BuildReleaseRequest) { r.RuntimeVersion = "18" },
-		func(r *agentv1.BuildReleaseRequest) { r.Runtime = "python" },
+		func(r *agentv1.BuildReleaseRequest) { r.Runtime = "ruby" },
 		func(r *agentv1.BuildReleaseRequest) { r.App.Name = "../x" },
 		func(r *agentv1.BuildReleaseRequest) { r.ReleaseId = "../../etc" },
 	}
@@ -286,7 +286,7 @@ func startReq(rid string, port uint32) *agentv1.StartAppReleaseRequest {
 func stubHealth(t *testing.T, fn func(u string) (int, error)) {
 	t.Helper()
 	old, oldEvery := healthGet, healthEvery
-	healthGet = func(_ context.Context, u string) (int, error) { return fn(u) }
+	healthGet = func(_ context.Context, u, _ string) (int, error) { return fn(u) }
 	healthEvery = time.Millisecond
 	t.Cleanup(func() { healthGet, healthEvery = old, oldEvery })
 }
@@ -609,4 +609,120 @@ func FuzzAgentGitInputs(f *testing.F) {
 			t.Fatalf("accepted variable %q", b)
 		}
 	})
+}
+
+func pythonService(t *testing.T) (*Service, *fakeDocker) {
+	t.Helper()
+	s, d := newAppsService(t)
+	s.Runtime.PythonImage = "orbiopanel/python:test"
+	s.Runtime.PythonVersions = []string{"3.12", "3.13"}
+	return s, d
+}
+
+func TestBuildReleasePython(t *testing.T) {
+	s, d := pythonService(t)
+	var spec ctrSpec
+	d.execFn = func(name string, e execSpec) (execResult, error) {
+		spec = d.containers[name].spec
+		return okExec(name, e)
+	}
+	req := buildReq()
+	req.Runtime, req.RuntimeVersion = "python", "3.13"
+	req.BuildCmd, req.ReleaseCmd = "pip install -r requirements.txt", "python manage.py migrate --noinput"
+	if err := s.BuildRelease(req, &fakeBuildStream{ctx: context.Background()}); err != nil {
+		t.Fatal(err)
+	}
+	if spec.ImageRef != "orbiopanel/python:test" || !spec.ReadOnly || spec.User != "20010:20011" {
+		t.Fatalf("spec = %+v", spec)
+	}
+	var build, release *execSpec
+	for i, e := range d.execs {
+		if e.Cmd[0] == appEntry && slices.Contains(e.Env, "ORBIO_CMD=pip install -r requirements.txt") {
+			build = &d.execs[i]
+		}
+		if e.Cmd[0] == appEntry && slices.Contains(e.Env, "ORBIO_CMD=python manage.py migrate --noinput") {
+			release = &d.execs[i]
+		}
+	}
+	if build == nil || release == nil || !slices.Contains(build.Env, "ORBIO_PYTHON_VERSION=3.13") ||
+		!slices.Contains(build.Env, "PYTHONUNBUFFERED=1") || slices.ContainsFunc(build.Env, func(v string) bool {
+		return strings.HasPrefix(v, "npm_config_") || strings.HasPrefix(v, "ORBIO_NODE_VERSION=")
+	}) || !slices.Contains(release.Env, "FORWARDED_ALLOW_IPS=*") || slices.Contains(release.Env, "NODE_ENV=production") {
+		t.Fatalf("build = %+v, release = %+v", build, release)
+	}
+}
+
+func TestStartAppReleasePython(t *testing.T) {
+	s, d := pythonService(t)
+	stubHealth(t, func(string) (int, error) { return 200, nil })
+	req := startReq(relA, 40001)
+	req.Runtime, req.RuntimeVersion, req.StartCmd = "python", "3.12", "gunicorn app:app"
+	req.Env = []*agentv1.EnvVar{{Name: "FORWARDED_ALLOW_IPS", Value: "10.0.0.1"}}
+	if _, err := s.StartAppRelease(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	sp := d.containers[appContainer(relA, 40001)].spec
+	if sp.ImageRef != "orbiopanel/python:test" || !slices.Contains(sp.Env, "ORBIO_PYTHON_VERSION=3.12") ||
+		!slices.Contains(sp.Env, "PYTHONUNBUFFERED=1") || !slices.Contains(sp.Env, "FORWARDED_ALLOW_IPS=10.0.0.1") ||
+		slices.Contains(sp.Env, "FORWARDED_ALLOW_IPS=*") || slices.Contains(sp.Env, "NODE_ENV=production") {
+		t.Fatalf("spec = %+v", sp)
+	}
+}
+
+func TestAppRuntimeChoice(t *testing.T) {
+	// Python not configured: its apps are unavailable, Node.js ones work.
+	s, _ := newAppsService(t)
+	req := buildReq()
+	req.Runtime, req.RuntimeVersion = "python", "3.13"
+	wantMsg(t, s.BuildRelease(req, &fakeBuildStream{ctx: context.Background()}), "apps_unavailable")
+	// Only Python configured: Node.js apps are unavailable.
+	s, _ = pythonService(t)
+	s.Runtime.NodeImage = ""
+	wantMsg(t, s.BuildRelease(buildReq(), &fakeBuildStream{ctx: context.Background()}), "apps_unavailable")
+	// A version or runtime the agent does not offer.
+	s, _ = pythonService(t)
+	for _, rv := range [][2]string{{"python", "3.15"}, {"python", "24"}, {"node", "3.13"}, {"ruby", "3.4"}, {"", ""}} {
+		req := buildReq()
+		req.Runtime, req.RuntimeVersion = rv[0], rv[1]
+		wantMsg(t, s.BuildRelease(req, &fakeBuildStream{ctx: context.Background()}), "invalid_app_request")
+	}
+	if got := s.appVersions("python"); !slices.Equal(got, []string{"3.12", "3.13"}) {
+		t.Fatalf("python versions = %v", got)
+	}
+}
+
+func TestStartAppReleaseHealthHost(t *testing.T) {
+	s, _ := newAppsService(t)
+	old, oldEvery := healthGet, healthEvery
+	var host string
+	healthGet = func(_ context.Context, _, h string) (int, error) { host = h; return 200, nil }
+	healthEvery = time.Millisecond
+	t.Cleanup(func() { healthGet, healthEvery = old, oldEvery })
+	req := startReq(relA, 40001)
+	req.HealthHost = "shop.example.com"
+	if _, err := s.StartAppRelease(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if host != "shop.example.com" {
+		t.Fatalf("health host = %q", host)
+	}
+	for _, bad := range []string{"-bad.example.com", "shop.example.com:80", "a b", "shop.example.com\r\nX: y"} {
+		req := startReq(relB, 40002)
+		req.HealthHost = bad
+		if _, err := s.StartAppRelease(context.Background(), req); err == nil {
+			t.Errorf("health host %q accepted", bad)
+		}
+	}
+}
+
+func TestParsePythonVersions(t *testing.T) {
+	got, err := ParsePythonVersions(" 3.12, 3.13,,3.12 ")
+	if err != nil || !slices.Equal(got, []string{"3.12", "3.13"}) {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	for _, bad := range []string{"3", "3.x", "2.7", "3.13.1", "../3.13"} {
+		if _, err := ParsePythonVersions(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
 }

@@ -1292,7 +1292,7 @@
     "sheet_edit_desc": "Changes take effect on the next deploy.",
     "name_label": "Name",
     "name_help": "2 to 32 lowercase letters, digits and dashes, starting with a letter. It can't be changed later.",
-    "version_label": "Node.js version",
+    "version_label": "Version",
     "preset_label": "Preset",
     "preset_help": "Fills in the commands below for the package manager your repository uses. You can change them.",
     "preset_node_npm": "Node.js with npm",
@@ -1387,6 +1387,14 @@
     "logs_not_running": "The app is not running. Deploy it to see its output here.",
     "logs_failed": "The logs could not be read ({code}). Trying again…",
     "logs_empty": "No output yet.",
-    "logs_stderr": "Error output:"
+    "logs_stderr": "Error output:",
+    "runtime_label": "Runtime",
+    "runtime_help": "The language the app is written in. It cannot change later.",
+    "runtime_node": "Node.js",
+    "runtime_python": "Python",
+    "python_version": "Python {version}",
+    "preset_python_gunicorn": "Python with gunicorn (WSGI: Flask and others)",
+    "preset_python_uvicorn": "Python with uvicorn (ASGI: FastAPI and others)",
+    "preset_django": "Django"
   }
 }

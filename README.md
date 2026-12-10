@@ -3,8 +3,8 @@
 A secure, modern web hosting control panel: a simpler alternative to cPanel,
 built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
-> **Status: Phase 1 (core hosting) complete; Phase 2a (Node.js apps) complete,
-> under review.** Hosting accounts, sites and domains, automatic HTTPS, the file
+> **Status: Phase 1 (core hosting) and Phase 2a (Node.js apps) complete; Phase
+> 2b (Python, Ruby, private repositories, webhooks) in progress.** Hosting accounts, sites and domains, automatic HTTPS, the file
 > manager, databases, WordPress, the terminal, cron, usage charts and Node.js
 > apps deployed from Git work end to end on a development server.
 > It is not ready for production use: see the open items in
@@ -13,11 +13,13 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
 ## What works now
 
-**Apps (Phase 2a)**
+**Apps (Phase 2)**
 
-- **Node.js apps from Git:** add an app with a public HTTPS repository, a branch
-  and its Node.js version (22, 24 or 26); presets fill in the install, build and
-  start commands. Each app runs in its own container as the account's user,
+- **Node.js and Python apps from Git:** add an app with a public HTTPS
+  repository, a branch, its runtime and version (Node.js 22, 24 or 26; Python
+  3.11 to 3.15); presets fill in the install, build and start commands, for npm,
+  pnpm, Yarn, gunicorn, uvicorn and Django (static files and migrations
+  included). Each app runs in its own container as the account's user,
   under the account's limits, on a port only Caddy can reach.
 - **Deploys:** press Deploy and watch the build log live: clone, install, build,
   start, health check. The new release takes over only once it is healthy, so

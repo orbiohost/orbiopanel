@@ -69,6 +69,14 @@ runs every app and its builds. It contains, unmodified:
 Their licence texts are in the image under `/usr/share/doc` (apt packages) and
 `/opt/node/<version>/LICENSE` (Node.js and what it bundles).
 
+The Python app image (`deploy/images/python/Dockerfile`) contains, unmodified:
+
+| Component                                                        | How it gets in                                             | Licence                                                                          |
+| ---------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Ubuntu 24.04 base image                                          | `FROM`, pinned by digest                                   | Various (Ubuntu packages)                                                        |
+| Git, OpenSSH client, build-essential and development headers     | Ubuntu's apt repository                                    | GPL-2.0, BSD, GPL-3.0 with GCC exception, LGPL-2.1 and others                    |
+| CPython 3.11.18, 3.12.16, 3.13.18, 3.14.11 and 3.15.3 (with pip) | python-build-standalone 20261208 download, checksum-pinned | PSF-2.0 (bundled libraries: their own licences, in each build's `share/` folder) |
+
 The usage charts use Recharts 3 (MIT) and its d3 modules (ISC, BSD-3-Clause),
 installed from npm with their own licence files.
 

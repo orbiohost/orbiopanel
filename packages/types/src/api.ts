@@ -1774,7 +1774,7 @@ export interface components {
             preset: string;
             release_cmd: string;
             /** @enum {string} */
-            runtime: "node";
+            runtime: "node" | "python";
             /** @example 24 */
             runtime_version: string;
             start_cmd: string;
@@ -1806,7 +1806,7 @@ export interface components {
             /** @description Run before the new release starts (migrations); empty to skip */
             release_cmd: string;
             /**
-             * @description A Node.js major version from /apps/presets
+             * @description A version of the app's runtime from /apps/presets
              * @example 24
              */
             runtime_version: string;
@@ -1864,7 +1864,7 @@ export interface components {
             key: string;
             release_cmd: string;
             /** @enum {string} */
-            runtime: "node";
+            runtime: "node" | "python";
             start_cmd: string;
         };
         ArchiveInBody: {
@@ -1990,10 +1990,13 @@ export interface components {
             preset: string;
             /** @description Run before the new release starts (migrations); empty to skip */
             release_cmd: string;
-            /** @enum {string} */
-            runtime: "node";
             /**
-             * @description A Node.js major version from /apps/presets
+             * @description Cannot change later
+             * @enum {string}
+             */
+            runtime: "node" | "python";
+            /**
+             * @description A version of the app's runtime from /apps/presets
              * @example 24
              */
             runtime_version: string;
@@ -2559,9 +2562,10 @@ export interface components {
             paths: string[] | null;
         };
         PresetsOutBody: {
-            /** @description Node.js major versions this server offers; empty when apps are off */
+            /** @description Node.js major versions this server offers; empty when apps are off (also in runtimes) */
             node_versions: string[] | null;
             presets: components["schemas"]["AppPreset"][] | null;
+            runtimes: components["schemas"]["RuntimeOut"][] | null;
         };
         PreviewInBody: {
             /** @example 0 3 * * mon-fri */
@@ -2663,6 +2667,12 @@ export interface components {
         RunsOutBody: {
             /** @description The newest 20 runs, newest first */
             items: components["schemas"]["CronRunBody"][] | null;
+        };
+        RuntimeOut: {
+            /** @enum {string} */
+            runtime: "node" | "python";
+            /** @description Versions this server offers, newest last; empty when the runtime is off here */
+            versions: string[] | null;
         };
         SaveInBody: {
             /** @description The whole file, at most 5 MiB of UTF-8 */
@@ -2999,6 +3009,7 @@ export type RestoreOutBody = components['schemas']['RestoreOutBody'];
 export type Result = components['schemas']['Result'];
 export type RevokedOutBody = components['schemas']['RevokedOutBody'];
 export type RunsOutBody = components['schemas']['RunsOutBody'];
+export type RuntimeOut = components['schemas']['RuntimeOut'];
 export type SaveInBody = components['schemas']['SaveInBody'];
 export type SessionBody = components['schemas']['SessionBody'];
 export type SessionItem = components['schemas']['SessionItem'];

@@ -40,6 +40,8 @@ func run() error {
 	phpVersions := flag.String("php-versions", "8.3,8.4,8.5,8.6", "PHP versions the site image offers (its PHP_VERSIONS build argument)")
 	nodeImage := flag.String("node-image", "", "Node.js app image reference (pin by digest in production); empty turns apps off")
 	nodeVersions := flag.String("node-versions", "22,24,26", "Node.js major versions the app image offers (its node-versions label)")
+	pythonImage := flag.String("python-image", "", "Python app image reference (pin by digest in production); empty turns Python apps off")
+	pythonVersions := flag.String("python-versions", "3.11,3.12,3.13,3.14,3.15", "Python versions the Python app image offers (its python-versions label)")
 	dockerHost := flag.String("docker-host", commands.DefaultDockerHost, "Docker Engine socket")
 	edgeDir := flag.String("edge-dir", "", "directory for Caddy's config and uploaded certificates (e.g. /etc/caddy/orbiopanel); empty turns the edge off")
 	caddySocket := flag.String("caddy-admin-socket", "/run/caddy/admin.sock", "Caddy's admin API Unix socket")
@@ -102,6 +104,10 @@ func run() error {
 	}
 	rt.NodeImage = *nodeImage
 	if rt.NodeVersions, err = commands.ParseNodeVersions(*nodeVersions); err != nil {
+		return err
+	}
+	rt.PythonImage = *pythonImage
+	if rt.PythonVersions, err = commands.ParsePythonVersions(*pythonVersions); err != nil {
 		return err
 	}
 	var docker *commands.Docker

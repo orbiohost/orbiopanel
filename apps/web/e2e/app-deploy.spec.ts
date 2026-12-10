@@ -1,73 +1,13 @@
-import { execFileSync } from "node:child_process"
-import https from "node:https"
-
 import { createAccount, deleteAccount } from "./support/accounts"
+import { appContainers, containerEnv, fetchEdge } from "./support/apps"
 import { axe, setPanelTheme } from "./support/axe"
 import { expect, signIn, test } from "./support/fixtures"
 
 // Phase 2a step 2: a real deploy. The real agent clones a public repository
 // (Heroku's Node.js sample, an Express app that listens on $PORT) in a build
 // container, runs npm ci, starts the release in its own container and the
-// dev Caddy routes the domain to it (HTTPS on 127.0.0.1:8443 by SNI, with a
-// certificate from the dev Pebble CA, which is not trusted here).
+// dev Caddy routes the domain to it.
 const REPO = "https://github.com/heroku/node-js-getting-started.git"
-const EDGE_HTTPS = 8443
-
-function fetchEdgeOnce(host: string): Promise<{ status: number; body: string }> {
-  return new Promise((resolve, reject) => {
-    const req = https.get(
-      {
-        host: "127.0.0.1",
-        port: EDGE_HTTPS,
-        path: "/",
-        headers: { Host: host },
-        servername: host,
-        rejectUnauthorized: false,
-        timeout: 10_000,
-        agent: false,
-      },
-      (res) => {
-        let body = ""
-        res.on("data", (c: Buffer) => (body += c.toString()))
-        res.on("end", () => resolve({ status: res.statusCode ?? 0, body }))
-      },
-    )
-    req.on("error", reject)
-    req.on("timeout", () => req.destroy(new Error("timeout")))
-  })
-}
-
-async function fetchEdge(host: string, check: (a: { status: number; body: string }) => boolean) {
-  const until = Date.now() + 120_000
-  for (;;) {
-    const a = await fetchEdgeOnce(host).catch((e: unknown) => ({ status: 0, body: String(e) }))
-    if (check(a)) return a
-    if (Date.now() > until) throw new Error(`${host}: ${a.status} ${a.body.slice(0, 200)}`)
-    await new Promise((r) => setTimeout(r, 1_000))
-  }
-}
-
-// The app's running containers (the dev agent and this test share Docker).
-function appContainers(appId: string): string[] {
-  return execFileSync("docker", [
-    "ps",
-    "--filter",
-    `label=org.orbiopanel.app=${appId}`,
-    "--filter",
-    "label=org.orbiopanel.kind=app",
-    "--format",
-    "{{.Names}}",
-  ])
-    .toString()
-    .split("\n")
-    .filter(Boolean)
-}
-
-function containerEnv(name: string): string[] {
-  return JSON.parse(
-    execFileSync("docker", ["inspect", "-f", "{{json .Config.Env}}", name]).toString(),
-  ) as string[]
-}
 
 test("an app is deployed from Git and served on its domain", async ({ page, user }) => {
   test.setTimeout(900_000)

@@ -1292,7 +1292,7 @@
     "sheet_edit_desc": "बदलाव अगले डिप्लॉय पर लागू होंगे।",
     "name_label": "नाम",
     "name_help": "2 से 32 छोटे अक्षर, अंक और डैश, अक्षर से शुरू। बाद में बदला नहीं जा सकता।",
-    "version_label": "Node.js संस्करण",
+    "version_label": "संस्करण",
     "preset_label": "प्रीसेट",
     "preset_help": "आपकी रिपॉज़िटरी जिस पैकेज मैनेजर का उपयोग करती है, उसके लिए नीचे के कमांड भरता है। आप उन्हें बदल सकते हैं।",
     "preset_node_npm": "npm के साथ Node.js",
@@ -1387,6 +1387,14 @@
     "logs_not_running": "ऐप नहीं चल रहा है। इसका आउटपुट यहाँ देखने के लिए इसे डिप्लॉय करें।",
     "logs_failed": "लॉग नहीं पढ़े जा सके ({code})। फिर से कोशिश हो रही है…",
     "logs_empty": "अभी कोई आउटपुट नहीं।",
-    "logs_stderr": "एरर आउटपुट:"
+    "logs_stderr": "एरर आउटपुट:",
+    "runtime_label": "रनटाइम",
+    "runtime_help": "ऐप जिस भाषा में लिखा है। इसे बाद में बदला नहीं जा सकता।",
+    "runtime_node": "Node.js",
+    "runtime_python": "Python",
+    "python_version": "Python {version}",
+    "preset_python_gunicorn": "gunicorn के साथ Python (WSGI: Flask आदि)",
+    "preset_python_uvicorn": "uvicorn के साथ Python (ASGI: FastAPI आदि)",
+    "preset_django": "Django"
   }
 }

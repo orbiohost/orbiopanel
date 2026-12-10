@@ -47,7 +47,7 @@ import { SideSheetForm } from "@/components/side-sheet-form"
 import { useErrorMessage } from "@/hooks/use-error-message"
 import { api } from "@/lib/api/client"
 import { call } from "@/lib/api/errors"
-import { keys, type App, type AppPreset, type HostingAccount } from "@/lib/queries"
+import { keys, type App, type AppPreset, type HostingAccount, type AppRuntime } from "@/lib/queries"
 import { appSchema } from "@/lib/schemas"
 
 function readOnly(a: HostingAccount): boolean {
@@ -127,8 +127,9 @@ function AccountApps({ account }: { account: HostingAccount }) {
     queryKey: keys.appPresets,
     queryFn: () => call(api.GET("/api/v1/apps/presets")),
   })
-  const versions = presets.data?.node_versions ?? []
-  const off = presets.isSuccess && versions.length === 0
+  // Runtimes with at least one version: the ones this server can run.
+  const runtimes = (presets.data?.runtimes ?? []).filter((r) => r.versions && r.versions.length > 0)
+  const off = presets.isSuccess && runtimes.length === 0
   const items = apps.data?.items ?? []
   const atLimit = apps.isSuccess && items.length >= apps.data.limit
 
@@ -157,7 +158,9 @@ function AccountApps({ account }: { account: HostingAccount }) {
         id: "runtime",
         header: () => t("col_runtime"),
         cell: (c) => (
-          <Badge variant="outline">{t("node_version", { version: c.row.original.runtime_version })}</Badge>
+          <Badge variant="outline">
+            {runtimeVersion(t, c.row.original.runtime, c.row.original.runtime_version)}
+          </Badge>
         ),
       }),
       h.accessor("git_url", {
@@ -267,7 +270,7 @@ function AccountApps({ account }: { account: HostingAccount }) {
           account={account}
           app={dialog.kind === "edit" ? dialog.app : undefined}
           presets={presets.data.presets ?? []}
-          versions={versions}
+          runtimes={runtimes}
           onClose={() => setDialog(null)}
           onSaved={() => void refresh()}
         />
@@ -307,22 +310,31 @@ type FormValues = z.input<typeof appSchema>
 function AppSheet({
   account,
   app,
-  presets,
-  versions,
+  presets: allPresets,
+  runtimes,
   onClose,
   onSaved,
 }: {
   account: HostingAccount
   app?: App
   presets: AppPreset[]
-  versions: string[]
+  runtimes: AppRuntime[]
   onClose: () => void
   onSaved: () => void
 }) {
   const t = useTranslations("apps")
   const errorMessage = useErrorMessage()
+  const runtimeId = useId()
   const versionId = useId()
   const presetId = useId()
+  // The runtime is chosen once, when the app is added.
+  const [runtime, setRuntime] = useState<AppRuntime["runtime"]>(
+    app?.runtime ?? runtimes[0]?.runtime ?? "node",
+  )
+  const presets = allPresets.filter((p) => p.runtime === runtime)
+  const versionsOf = (rt: string) => runtimes.find((r) => r.runtime === rt)?.versions ?? []
+  // An existing app keeps its version listed even if this server dropped it.
+  const versions = [...new Set([...versionsOf(runtime), ...(app ? [app.runtime_version] : [])])]
   const first = presets[0]
   // The newest version this server offers is the default for a new app.
   const newest = versions.at(-1) ?? ""
@@ -359,7 +371,7 @@ function AppSheet({
       return call(
         api.POST("/api/v1/accounts/{id}/apps", {
           params: { path: { id: account.id } },
-          body: { ...body, runtime: "node" },
+          body: { ...body, runtime },
         }),
       )
     },
@@ -370,8 +382,8 @@ function AppSheet({
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
-  const applyPreset = (key: string) => {
-    const p = presets.find((x) => x.key === key)
+  const applyPreset = (key: string, list = presets) => {
+    const p = list.find((x) => x.key === key)
     if (!p) return
     form.setValue("build_cmd", p.build_cmd, { shouldValidate: true })
     form.setValue("release_cmd", p.release_cmd, { shouldValidate: true })
@@ -400,6 +412,35 @@ function AppSheet({
           autoFocus
         />
       )}
+      {app ? null : (
+        <Field>
+          <FieldLabel htmlFor={runtimeId}>{t("runtime_label")}</FieldLabel>
+          <Select
+            value={runtime}
+            onValueChange={(v) => {
+              const rt = v as AppRuntime["runtime"]
+              setRuntime(rt)
+              // A new runtime: its newest version and its first preset.
+              const list = allPresets.filter((p) => p.runtime === rt)
+              form.setValue("runtime_version", versionsOf(rt).at(-1) ?? "", { shouldValidate: true })
+              form.setValue("preset", list[0]?.key ?? "", { shouldValidate: true })
+              applyPreset(list[0]?.key ?? "", list)
+            }}
+          >
+            <SelectTrigger id={runtimeId} className="w-full" data-testid="app-runtime">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {runtimes.map((r) => (
+                <SelectItem key={r.runtime} value={r.runtime}>
+                  {r.runtime === "python" ? t("runtime_python") : t("runtime_node")}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldDescription>{t("runtime_help")}</FieldDescription>
+        </Field>
+      )}
       <Controller
         control={form.control}
         name="runtime_version"
@@ -413,7 +454,7 @@ function AppSheet({
               <SelectContent>
                 {versions.map((v) => (
                   <SelectItem key={v} value={v}>
-                    {t("node_version", { version: v })}
+                    {runtimeVersion(t, runtime, v)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -439,7 +480,7 @@ function AppSheet({
               </SelectTrigger>
               <SelectContent>
                 {presets.map((p) => (
-                  <SelectItem key={p.key} value={p.key}>
+                  <SelectItem key={`${p.runtime}-${p.key}`} value={p.key}>
                     {presetLabel(t, p.key)}
                   </SelectItem>
                 ))}
@@ -500,7 +541,22 @@ function presetLabel(t: ReturnType<typeof useTranslations<"apps">>, key: string)
       return t("preset_node_pnpm")
     case "node-yarn":
       return t("preset_node_yarn")
+    case "python-gunicorn":
+      return t("preset_python_gunicorn")
+    case "python-uvicorn":
+      return t("preset_python_uvicorn")
+    case "django":
+      return t("preset_django")
     default:
       return t("preset_custom")
   }
+}
+
+/** "Node.js 24", "Python 3.13". */
+export function runtimeVersion(
+  t: ReturnType<typeof useTranslations<"apps">>,
+  runtime: string,
+  version: string,
+): string {
+  return runtime === "python" ? t("python_version", { version }) : t("node_version", { version })
 }

@@ -35,7 +35,51 @@ type RuntimeConfig struct {
 	NodeImage string
 	// NodeVersions the app image offers, e.g. "24" (its node-versions label).
 	NodeVersions []string
+	// PythonImage is the Python app image; empty turns Python apps off.
+	PythonImage string
+	// PythonVersions the Python image offers, e.g. "3.13" (its
+	// python-versions label).
+	PythonVersions []string
 }
+
+// appRuntime is what differs between the app runtimes (PLAN P2-D2).
+type appRuntime struct {
+	image    string
+	versions []string
+	// versionEnv names the variable the image's entry point reads.
+	versionEnv string
+	// buildEnv and runEnv are defaults the app's own variables override.
+	buildEnv, runEnv []string
+}
+
+// appRuntime returns the runtime's settings; ok is false for an unknown
+// runtime or one without an image.
+func (c RuntimeConfig) appRuntime(name string) (appRuntime, bool) {
+	var rt appRuntime
+	switch name {
+	case "node":
+		rt = appRuntime{
+			image: c.NodeImage, versions: c.NodeVersions, versionEnv: "ORBIO_NODE_VERSION",
+			buildEnv: []string{"CI=true", "npm_config_update_notifier=false", "COREPACK_ENABLE_DOWNLOAD_PROMPT=0"},
+			runEnv:   []string{"NODE_ENV=production"},
+		}
+	case "python":
+		// Output unbuffered, so logs arrive as they are written; gunicorn and
+		// uvicorn trust X-Forwarded-Proto from Caddy (the app's port is
+		// published on 127.0.0.1 only), so HTTPS redirects do not loop.
+		rt = appRuntime{
+			image: c.PythonImage, versions: c.PythonVersions, versionEnv: "ORBIO_PYTHON_VERSION",
+			buildEnv: []string{"CI=true", "PYTHONUNBUFFERED=1"},
+			runEnv:   []string{"PYTHONUNBUFFERED=1", "FORWARDED_ALLOW_IPS=*"},
+		}
+	default:
+		return appRuntime{}, false
+	}
+	return rt, rt.image != ""
+}
+
+// appsConfigured reports whether any app image is set.
+func (c RuntimeConfig) appsConfigured() bool { return c.NodeImage != "" || c.PythonImage != "" }
 
 // DefaultRuntimeRoot is the production location of runtime config.
 const DefaultRuntimeRoot = "/srv/orbiopanel/runtime"
@@ -279,6 +323,27 @@ func ParseNodeVersions(s string) ([]string, error) {
 		}
 		if !nodeVerRe.MatchString(v) {
 			return nil, fmt.Errorf("invalid Node.js version %q (want a major version, e.g. 24)", v)
+		}
+		if !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+
+var pythonVerRe = regexp.MustCompile(`^3\.[0-9]{1,2}$`)
+
+// ParsePythonVersions parses a comma-separated list of Python versions
+// ("3.13").
+func ParsePythonVersions(s string) ([]string, error) {
+	var out []string
+	for v := range strings.SplitSeq(s, ",") {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		if !pythonVerRe.MatchString(v) {
+			return nil, fmt.Errorf("invalid Python version %q (want e.g. 3.13)", v)
 		}
 		if !slices.Contains(out, v) {
 			out = append(out, v)
@@ -662,7 +727,7 @@ func (s *Service) EnsureAccountRuntime(ctx context.Context, req *agentv1.EnsureA
 		}
 	}
 	// App containers follow the account: stopped while it is suspended.
-	if s.Runtime.NodeImage != "" {
+	if s.Runtime.appsConfigured() {
 		if err := s.setAppsRunning(ctx, name, !req.GetSuspended()); err != nil {
 			return nil, err
 		}

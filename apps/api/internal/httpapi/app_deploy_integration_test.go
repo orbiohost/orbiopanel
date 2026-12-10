@@ -199,7 +199,9 @@ func TestAppDeploy(t *testing.T) {
 		br.GetApp().GetAccount().GetName() != acc.Name || br.GetRuntimeVersion() != "24" {
 		t.Fatalf("build request = %v", br)
 	}
-	if agent.starts[0].GetHostPort() != uint32(portA) || agent.starts[0].GetStartCmd() != "npm start" { //nolint:gosec // test
+	// The health check asks as the app's domain (Django's ALLOWED_HOSTS).
+	if agent.starts[0].GetHostPort() != uint32(portA) || agent.starts[0].GetStartCmd() != "npm start" || //nolint:gosec // test
+		agent.starts[0].GetHealthHost() != domain {
 		t.Fatalf("start = %v", agent.starts[0])
 	}
 	if h := agent.hostFor(domain); h == nil || h.GetSuspended() || h.GetUpstreamPort() != uint32(portA) { //nolint:gosec // test

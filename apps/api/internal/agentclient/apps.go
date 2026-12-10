@@ -74,9 +74,11 @@ func (c *Client) BuildRelease(ctx context.Context, app App, b Build, onLine func
 type Start struct {
 	ReleaseID, Runtime, RuntimeVersion string
 	StartCmd, HealthPath               string
-	Port                               uint32
-	MemoryMB, CPUMillis, Pids          uint32
-	Env                                map[string]string
+	// HealthHost is the Host header of the health check ("" for 127.0.0.1).
+	HealthHost                string
+	Port                      uint32
+	MemoryMB, CPUMillis, Pids uint32
+	Env                       map[string]string
 }
 
 // StartAppRelease starts a release in a new container and waits for its
@@ -86,7 +88,7 @@ func (c *Client) StartAppRelease(ctx context.Context, app App, s Start) (*agentv
 	defer cancel()
 	return c.api.StartAppRelease(ctx, &agentv1.StartAppReleaseRequest{
 		Meta: Meta(ctx), App: app.ref(), ReleaseId: s.ReleaseID, Runtime: s.Runtime, RuntimeVersion: s.RuntimeVersion,
-		StartCmd: s.StartCmd, HealthPath: s.HealthPath, HostPort: s.Port,
+		StartCmd: s.StartCmd, HealthPath: s.HealthPath, HealthHost: s.HealthHost, HostPort: s.Port,
 		Limits: &agentv1.RuntimeLimits{MemoryMb: s.MemoryMB, CpuMillis: s.CPUMillis, Pids: s.Pids},
 		Env:    envVars(s.Env),
 	})

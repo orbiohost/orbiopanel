@@ -14,16 +14,20 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 )
 
-// fakeApps offers Node.js 22 and 24, or none when off is set.
+// fakeApps offers Node.js 22 and 24, or none when off is set, and Python
+// 3.12 and 3.13 when python is set.
 type fakeApps struct {
 	agentv1.UnimplementedAgentServiceServer
-	off bool
+	off, python bool
 }
 
 func (f *fakeApps) SystemInfo(context.Context, *agentv1.SystemInfoRequest) (*agentv1.SystemInfoResponse, error) {
 	r := &agentv1.SystemInfoResponse{Hostname: "test"}
 	if !f.off {
 		r.NodeVersions = []string{"22", "24"}
+	}
+	if f.python {
+		r.PythonVersions = []string{"3.12", "3.13"}
 	}
 	return r, nil
 }
@@ -146,4 +150,96 @@ func TestAppsOffWithoutImage(t *testing.T) {
 	if _, r := b.do("POST", "/api/v1/accounts/"+acc.ID.String()+"/apps", appBodyFor("shop")); r["detail"] != "apps_unavailable" {
 		t.Fatalf("off: %v", r)
 	}
+}
+
+func pythonAppBody(name string) map[string]any {
+	return map[string]any{
+		"name": name, "runtime": "python", "runtime_version": "3.13", "preset": "django",
+		"git_url": "https://github.com/acme/blog.git", "git_branch": "main",
+		"build_cmd":   "pip install -r requirements.txt && python manage.py collectstatic --noinput",
+		"release_cmd": "python manage.py migrate --noinput",
+		"start_cmd":   `gunicorn "$(dirname */wsgi.py | head -n 1).wsgi"`, "health_path": "/",
+	}
+}
+
+func TestPythonApps(t *testing.T) {
+	e := newEnvWith(t, &fakeApps{python: true})
+	owner, email := e.createUser(authz.RoleUser)
+	acc := e.createAccount(owner.ID)
+	b := e.browser()
+	b.login(email)
+	base := "/api/v1/accounts/" + acc.ID.String() + "/apps"
+
+	p := b.must(200, "GET", "/api/v1/apps/presets", nil)
+	if fmt.Sprint(p["runtimes"]) != "[map[runtime:node versions:[22 24]] map[runtime:python versions:[3.12 3.13]]]" {
+		t.Fatalf("runtimes = %v", p["runtimes"])
+	}
+	keys := map[string]bool{}
+	for _, x := range p["presets"].([]any) {
+		m := x.(map[string]any)
+		keys[m["runtime"].(string)+"/"+m["key"].(string)] = true
+	}
+	for _, k := range []string{"python/python-gunicorn", "python/python-uvicorn", "python/django", "python/custom", "node/custom"} {
+		if !keys[k] {
+			t.Errorf("preset %s missing from %v", k, keys)
+		}
+	}
+
+	app := b.must(201, "POST", base, pythonAppBody("blog"))
+	if app["runtime"] != "python" || app["runtime_version"] != "3.13" || app["preset"] != "django" {
+		t.Fatalf("created %v", app)
+	}
+	id := app["id"].(string)
+
+	// Presets and versions belong to their runtime; unknown runtimes are refused.
+	for _, c := range []struct{ field, val, want string }{
+		{"preset", "node-npm", "invalid_app_preset"},
+		{"runtime_version", "24", "runtime_version_unavailable"},
+		{"runtime_version", "3.11", "runtime_version_unavailable"},
+		{"runtime", "ruby", ""},
+	} {
+		body := pythonAppBody("bad")
+		body[c.field] = c.val
+		code, r := b.do("POST", base, body)
+		if code != 422 || (c.want != "" && r["detail"] != c.want) {
+			t.Errorf("%s=%s: %d %v", c.field, c.val, code, r)
+		}
+	}
+	// A Node.js app cannot take a Python preset or version.
+	node := appBodyFor("api")
+	node["preset"] = "django"
+	if _, r := b.do("POST", base, node); r["detail"] != "invalid_app_preset" {
+		t.Errorf("node with django preset: %v", r)
+	}
+
+	// The runtime stays; the version and preset can change within it.
+	upd := pythonAppBody("ignored")
+	delete(upd, "name")
+	delete(upd, "runtime")
+	upd["runtime_version"], upd["preset"] = "3.12", "python-gunicorn"
+	got := b.must(200, "PUT", "/api/v1/apps/"+id, upd)
+	if got["runtime"] != "python" || got["runtime_version"] != "3.12" || got["preset"] != "python-gunicorn" {
+		t.Fatalf("updated %v", got)
+	}
+	upd["preset"] = "node-npm"
+	if _, r := b.do("PUT", "/api/v1/apps/"+id, upd); r["detail"] != "invalid_app_preset" {
+		t.Errorf("python app with node preset: %v", r)
+	}
+}
+
+func TestPythonAppsOffWithoutImage(t *testing.T) {
+	// Node.js only: Python apps are unavailable, the presets say so.
+	e := newEnvWith(t, &fakeApps{})
+	owner, email := e.createUser(authz.RoleUser)
+	acc := e.createAccount(owner.ID)
+	b := e.browser()
+	b.login(email)
+	p := b.must(200, "GET", "/api/v1/apps/presets", nil)
+	if fmt.Sprint(p["runtimes"]) != "[map[runtime:node versions:[22 24]] map[runtime:python versions:[]]]" {
+		t.Fatalf("runtimes = %v", p["runtimes"])
+	}
+	if _, r := b.do("POST", "/api/v1/accounts/"+acc.ID.String()+"/apps", pythonAppBody("blog")); r["detail"] != "apps_unavailable" {
+		t.Fatalf("python off: %v", r)
+	}
+	b.must(201, "POST", "/api/v1/accounts/"+acc.ID.String()+"/apps", appBodyFor("api"))
 }

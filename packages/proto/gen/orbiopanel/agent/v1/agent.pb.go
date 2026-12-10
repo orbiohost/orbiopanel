@@ -3556,9 +3556,12 @@ type SystemInfoResponse struct {
 	// the agent has no runtime image configured.
 	PhpVersions []string `protobuf:"bytes,14,rep,name=php_versions,json=phpVersions,proto3" json:"php_versions,omitempty"`
 	// Node.js major versions the app image offers (empty when apps are off).
-	NodeVersions  []string `protobuf:"bytes,15,rep,name=node_versions,json=nodeVersions,proto3" json:"node_versions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	NodeVersions []string `protobuf:"bytes,15,rep,name=node_versions,json=nodeVersions,proto3" json:"node_versions,omitempty"`
+	// Python versions the Python app image offers, e.g. ["3.13"] (empty when
+	// it is not configured).
+	PythonVersions []string `protobuf:"bytes,16,rep,name=python_versions,json=pythonVersions,proto3" json:"python_versions,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SystemInfoResponse) Reset() {
@@ -3692,6 +3695,13 @@ func (x *SystemInfoResponse) GetPhpVersions() []string {
 func (x *SystemInfoResponse) GetNodeVersions() []string {
 	if x != nil {
 		return x.NodeVersions
+	}
+	return nil
+}
+
+func (x *SystemInfoResponse) GetPythonVersions() []string {
+	if x != nil {
+		return x.PythonVersions
 	}
 	return nil
 }
@@ -7253,7 +7263,7 @@ type BuildReleaseRequest struct {
 	App   *AppRef                `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`
 	// New release id (UUID): the folder apps/<name>/releases/<id>/.
 	ReleaseId string `protobuf:"bytes,3,opt,name=release_id,json=releaseId,proto3" json:"release_id,omitempty"`
-	// "node" (Phase 2a) and a version the agent offers (SystemInfo).
+	// "node" or "python" and a version the agent offers (SystemInfo).
 	Runtime        string `protobuf:"bytes,4,opt,name=runtime,proto3" json:"runtime,omitempty"`
 	RuntimeVersion string `protobuf:"bytes,5,opt,name=runtime_version,json=runtimeVersion,proto3" json:"runtime_version,omitempty"`
 	// https:// only, no credentials, no local or private hosts.
@@ -7647,9 +7657,13 @@ type StartAppReleaseRequest struct {
 	// Absolute path requested for the health check ("/" if empty).
 	HealthPath string `protobuf:"bytes,7,opt,name=health_path,json=healthPath,proto3" json:"health_path,omitempty"`
 	// Loopback port to publish the app on (1024..65535).
-	HostPort      uint32         `protobuf:"varint,8,opt,name=host_port,json=hostPort,proto3" json:"host_port,omitempty"`
-	Limits        *RuntimeLimits `protobuf:"bytes,9,opt,name=limits,proto3" json:"limits,omitempty"`
-	Env           []*EnvVar      `protobuf:"bytes,10,rep,name=env,proto3" json:"env,omitempty"`
+	HostPort uint32         `protobuf:"varint,8,opt,name=host_port,json=hostPort,proto3" json:"host_port,omitempty"`
+	Limits   *RuntimeLimits `protobuf:"bytes,9,opt,name=limits,proto3" json:"limits,omitempty"`
+	Env      []*EnvVar      `protobuf:"bytes,10,rep,name=env,proto3" json:"env,omitempty"`
+	// Host header of the health check: one of the app's domains, so an app
+	// that accepts only its own names (Django's ALLOWED_HOSTS) passes. Empty:
+	// 127.0.0.1:<port>.
+	HealthHost    string `protobuf:"bytes,11,opt,name=health_host,json=healthHost,proto3" json:"health_host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7752,6 +7766,13 @@ func (x *StartAppReleaseRequest) GetEnv() []*EnvVar {
 		return x.Env
 	}
 	return nil
+}
+
+func (x *StartAppReleaseRequest) GetHealthHost() string {
+	if x != nil {
+		return x.HealthHost
+	}
+	return ""
 }
 
 type StartAppReleaseResponse struct {
@@ -8491,7 +8512,7 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x06locked\x18\x05 \x01(\bR\x06locked\x12'\n" +
 	"\x0fcontainer_state\x18\x06 \x01(\tR\x0econtainerState\"I\n" +
 	"\x11SystemInfoRequest\x124\n" +
-	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\"\xa7\x04\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\"\xd0\x04\n" +
 	"\x12SystemInfoResponse\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12$\n" +
 	"\x0eos_pretty_name\x18\x02 \x01(\tR\fosPrettyName\x12%\n" +
@@ -8509,7 +8530,8 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\vserver_time\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"serverTime\x12!\n" +
 	"\fphp_versions\x18\x0e \x03(\tR\vphpVersions\x12#\n" +
-	"\rnode_versions\x18\x0f \x03(\tR\fnodeVersions\"\x9c\x01\n" +
+	"\rnode_versions\x18\x0f \x03(\tR\fnodeVersions\x12'\n" +
+	"\x0fpython_versions\x18\x10 \x03(\tR\x0epythonVersions\"\x9c\x01\n" +
 	"\x15CreateDatabaseRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
 	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x12\n" +
@@ -8796,7 +8818,7 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x14BuildReleaseResponse\x124\n" +
 	"\x04line\x18\x01 \x01(\v2\x1e.orbiopanel.agent.v1.BuildLineH\x00R\x04line\x12:\n" +
 	"\x06result\x18\x02 \x01(\v2 .orbiopanel.agent.v1.BuildResultH\x00R\x06resultB\x06\n" +
-	"\x04item\"\xa5\x03\n" +
+	"\x04item\"\xc6\x03\n" +
 	"\x16StartAppReleaseRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x12-\n" +
 	"\x03app\x18\x02 \x01(\v2\x1b.orbiopanel.agent.v1.AppRefR\x03app\x12\x1d\n" +
@@ -8810,7 +8832,9 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\thost_port\x18\b \x01(\rR\bhostPort\x12:\n" +
 	"\x06limits\x18\t \x01(\v2\".orbiopanel.agent.v1.RuntimeLimitsR\x06limits\x12-\n" +
 	"\x03env\x18\n" +
-	" \x03(\v2\x1b.orbiopanel.agent.v1.EnvVarR\x03env\"f\n" +
+	" \x03(\v2\x1b.orbiopanel.agent.v1.EnvVarR\x03env\x12\x1f\n" +
+	"\vhealth_host\x18\v \x01(\tR\n" +
+	"healthHost\"f\n" +
 	"\x17StartAppReleaseResponse\x12\x18\n" +
 	"\ahealthy\x18\x01 \x01(\bR\ahealthy\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x19\n" +

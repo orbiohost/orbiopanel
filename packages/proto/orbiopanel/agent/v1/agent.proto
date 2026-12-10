@@ -656,6 +656,9 @@ message SystemInfoResponse {
   repeated string php_versions = 14;
   // Node.js major versions the app image offers (empty when apps are off).
   repeated string node_versions = 15;
+  // Python versions the Python app image offers, e.g. ["3.13"] (empty when
+  // it is not configured).
+  repeated string python_versions = 16;
 }
 
 // A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.
@@ -1089,7 +1092,7 @@ message BuildReleaseRequest {
   AppRef app = 2;
   // New release id (UUID): the folder apps/<name>/releases/<id>/.
   string release_id = 3;
-  // "node" (Phase 2a) and a version the agent offers (SystemInfo).
+  // "node" or "python" and a version the agent offers (SystemInfo).
   string runtime = 4;
   string runtime_version = 5;
   // https:// only, no credentials, no local or private hosts.
@@ -1160,6 +1163,10 @@ message StartAppReleaseRequest {
   uint32 host_port = 8;
   RuntimeLimits limits = 9;
   repeated EnvVar env = 10;
+  // Host header of the health check: one of the app's domains, so an app
+  // that accepts only its own names (Django's ALLOWED_HOSTS) passes. Empty:
+  // 127.0.0.1:<port>.
+  string health_host = 11;
 }
 
 message StartAppReleaseResponse {

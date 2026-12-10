@@ -203,11 +203,20 @@ func mergeEnv(lists ...[]string) []string {
 	return out
 }
 
-func (s *Service) checkRuntime(runtime, version string) error {
-	if runtime != "node" || !slices.Contains(s.Runtime.NodeVersions, version) {
-		return errInvalidApp
+// checkRuntime returns the runtime's settings if it is configured and
+// offers the version.
+func (s *Service) checkRuntime(runtime, version string) (appRuntime, error) {
+	rt, ok := s.Runtime.appRuntime(runtime)
+	if !ok {
+		if runtime == "node" || runtime == "python" {
+			return appRuntime{}, errAppsUnavailable
+		}
+		return appRuntime{}, errInvalidApp
 	}
-	return nil
+	if !slices.Contains(rt.versions, version) {
+		return appRuntime{}, errInvalidApp
+	}
+	return rt, nil
 }
 
 // appUser looks up the account's Linux user and checks its uid.
@@ -227,7 +236,7 @@ func (s *Service) appUser(acct string, uid uint32) (PasswdEntry, error) {
 }
 
 func (s *Service) appsReady() error {
-	if s.docker == nil || s.Runtime.NodeImage == "" {
+	if s.docker == nil || !s.Runtime.appsConfigured() {
 		return errAppsUnavailable
 	}
 	if !s.host.isRoot() {
@@ -340,7 +349,8 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 		!ValidAppCommand(req.GetBuildCmd(), false) || !ValidAppCommand(req.GetReleaseCmd(), false) {
 		return errInvalidApp
 	}
-	if err := s.checkRuntime(req.GetRuntime(), req.GetRuntimeVersion()); err != nil {
+	rt, err := s.checkRuntime(req.GetRuntime(), req.GetRuntimeVersion())
+	if err != nil {
 		return err
 	}
 	appEnv, err := validEnv(req.GetEnv())
@@ -358,7 +368,7 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 
 	ctx, cancel := context.WithTimeout(stream.Context(), buildTimeout)
 	defer cancel()
-	imageID, err := s.docker.imageID(ctx, s.Runtime.NodeImage)
+	imageID, err := s.docker.imageID(ctx, rt.image)
 	if err != nil {
 		return dockerFailure(err, "inspect image")
 	}
@@ -367,7 +377,7 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 	}
 	cname := buildContainer(rid)
 	spec := ctrSpec{
-		Name: cname, ImageRef: s.Runtime.NodeImage, ImageID: imageID, User: userSpec(e),
+		Name: cname, ImageRef: rt.image, ImageID: imageID, User: userSpec(e),
 		Network: networkName(acct), MemoryBytes: buildMemoryBytes, NanoCPUs: buildNanoCPUs, Pids: buildPids,
 		Binds:       s.appBinds(acct),
 		Tmpfs:       map[string]string{"/tmp": "rw,nosuid,nodev,size=512m,mode=1777"},
@@ -489,12 +499,12 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 
 	// 2. Build and 3. release command: the customer's commands through the
 	// image's fixed entry point. HOME is the account's home, so package
-	// caches (~/.npm) survive between builds.
+	// caches (~/.npm, ~/.cache/pip) survive between builds.
 	cmdEnv := func(cmd string, defaults ...string) []string {
 		return mergeEnv(
-			append([]string{"CI=true", "npm_config_update_notifier=false", "COREPACK_ENABLE_DOWNLOAD_PROMPT=0"}, defaults...),
+			append(slices.Clone(rt.buildEnv), defaults...),
 			appEnv,
-			[]string{"HOME=" + ctrHome, "ORBIO_NODE_VERSION=" + req.GetRuntimeVersion(), "ORBIO_CMD=" + cmd},
+			[]string{"HOME=" + ctrHome, rt.versionEnv + "=" + req.GetRuntimeVersion(), "ORBIO_CMD=" + cmd},
 		)
 	}
 	steps := []struct {
@@ -505,7 +515,7 @@ func (s *Service) BuildRelease(req *agentv1.BuildReleaseRequest, stream grpc.Ser
 		failed error
 	}{
 		{agentv1.BuildStep_BUILD_STEP_BUILD, req.GetBuildCmd(), nil, "Build", errBuildFailed},
-		{agentv1.BuildStep_BUILD_STEP_RELEASE, req.GetReleaseCmd(), []string{"NODE_ENV=production"}, "Release command", errReleaseFailed},
+		{agentv1.BuildStep_BUILD_STEP_RELEASE, req.GetReleaseCmd(), rt.runEnv, "Release command", errReleaseFailed},
 	}
 	for _, st := range steps {
 		if st.cmd == "" {
@@ -546,10 +556,13 @@ func (s *Service) StartAppRelease(ctx context.Context, req *agentv1.StartAppRele
 	if hp == "" {
 		hp = "/"
 	}
-	if !uuidRe.MatchString(rid) || port < 1024 || port > 65535 || !ValidAppCommand(req.GetStartCmd(), true) || !healthRe.MatchString(hp) {
+	hh := req.GetHealthHost()
+	if !uuidRe.MatchString(rid) || port < 1024 || port > 65535 || !ValidAppCommand(req.GetStartCmd(), true) || !healthRe.MatchString(hp) ||
+		(hh != "" && !ValidHostname(hh)) {
 		return nil, errInvalidApp
 	}
-	if err := s.checkRuntime(req.GetRuntime(), req.GetRuntimeVersion()); err != nil {
+	rt, err := s.checkRuntime(req.GetRuntime(), req.GetRuntimeVersion())
+	if err != nil {
 		return nil, err
 	}
 	appEnv, err := validEnv(req.GetEnv())
@@ -572,7 +585,7 @@ func (s *Service) StartAppRelease(ctx context.Context, req *agentv1.StartAppRele
 	if err != nil {
 		return nil, err
 	}
-	imageID, err := s.docker.imageID(ctx, s.Runtime.NodeImage)
+	imageID, err := s.docker.imageID(ctx, rt.image)
 	if err != nil {
 		return nil, dockerFailure(err, "inspect image")
 	}
@@ -582,7 +595,7 @@ func (s *Service) StartAppRelease(ctx context.Context, req *agentv1.StartAppRele
 	lim := resolveLimits(req.GetLimits())
 	cname := appContainer(rid, port)
 	spec := ctrSpec{
-		Name: cname, ImageRef: s.Runtime.NodeImage, ImageID: imageID, User: userSpec(e),
+		Name: cname, ImageRef: rt.image, ImageID: imageID, User: userSpec(e),
 		Network: networkName(acct), HostPort: port,
 		MemoryBytes: int64(lim.MemoryMB) << 20, NanoCPUs: int64(lim.CPUMillis) * 1_000_000, Pids: int64(lim.Pids),
 		Binds:       s.appBinds(acct),
@@ -590,9 +603,9 @@ func (s *Service) StartAppRelease(ctx context.Context, req *agentv1.StartAppRele
 		ReadOnly:    true,
 		CapDrop:     []string{"ALL"},
 		SecurityOpt: []string{"no-new-privileges"},
-		Env: mergeEnv([]string{"NODE_ENV=production"}, appEnv, []string{
+		Env: mergeEnv(rt.runEnv, appEnv, []string{
 			"HOME=" + ctrHome, "PORT=8080",
-			"ORBIO_NODE_VERSION=" + req.GetRuntimeVersion(), "ORBIO_CMD=" + req.GetStartCmd(),
+			rt.versionEnv + "=" + req.GetRuntimeVersion(), "ORBIO_CMD=" + req.GetStartCmd(),
 		}),
 		WorkDir:  releaseDir(name, rid),
 		LogFiles: 5, // 10 MB × 5 per container (P2-D9)
@@ -611,7 +624,7 @@ func (s *Service) StartAppRelease(ctx context.Context, req *agentv1.StartAppRele
 		_, _ = s.docker.remove(context.WithoutCancel(ctx), cname)
 		return nil, dockerFailure(err, "start app container")
 	}
-	reason := s.waitHealthy(ctx, cname, port, hp)
+	reason := s.waitHealthy(ctx, cname, port, hp, hh)
 	if reason == "" {
 		return &agentv1.StartAppReleaseResponse{Healthy: true}, nil
 	}
@@ -628,11 +641,17 @@ func (s *Service) StartAppRelease(ctx context.Context, req *agentv1.StartAppRele
 }
 
 // healthGet is replaced in tests.
-var healthGet = func(ctx context.Context, u string) (int, error) {
+var healthGet = func(ctx context.Context, u, host string) (int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return 0, err
 	}
+	if host != "" {
+		req.Host = host
+	}
+	// As through Caddy, which always speaks HTTPS to visitors: an app that
+	// redirects plain HTTP still answers its health check.
+	req.Header.Set("X-Forwarded-Proto", "https")
 	req.Header.Set("User-Agent", "orbiopanel-health")
 	c := &http.Client{
 		Timeout:       5 * time.Second,
@@ -652,7 +671,7 @@ var healthEvery = time.Second
 
 // waitHealthy polls the app until it answers 2xx/3xx; "" when healthy,
 // otherwise why not.
-func (s *Service) waitHealthy(ctx context.Context, cname string, port uint32, hp string) string {
+func (s *Service) waitHealthy(ctx context.Context, cname string, port uint32, hp, host string) string {
 	ctx, cancel := context.WithTimeout(ctx, healthTimeout)
 	defer cancel()
 	u := "http://127.0.0.1:" + strconv.FormatUint(uint64(port), 10) + hp
@@ -662,7 +681,7 @@ func (s *Service) waitHealthy(ctx context.Context, cname string, port uint32, hp
 		if err == nil && (!st.Exists || st.State == "exited" || st.State == "dead") {
 			return "exited"
 		}
-		if code, err := healthGet(ctx, u); err == nil {
+		if code, err := healthGet(ctx, u, host); err == nil {
 			if code >= 200 && code < 400 {
 				return ""
 			}

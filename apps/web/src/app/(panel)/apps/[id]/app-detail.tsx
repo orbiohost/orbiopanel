@@ -50,7 +50,7 @@ import { keys, type App, type AppEnvVar, type AppRelease, type Domain } from "@/
 import { domainAddSchema, envVarsSchema } from "@/lib/schemas"
 
 import { CertBadge, DnsBadge } from "../../sites/site-ui"
-import { AppStatus } from "../apps-view"
+import { AppStatus, runtimeVersion } from "../apps-view"
 import { AppLogsCard } from "./app-logs"
 
 type Started = { job: { id: string } }
@@ -154,7 +154,7 @@ export function AppDetailView({ id, initialJob }: { id: string; initialJob?: str
         })}
         actions={
           <>
-            <Badge variant="outline">{t("node_version", { version: a.runtime_version })}</Badge>
+            <Badge variant="outline">{runtimeVersion(t, a.runtime, a.runtime_version)}</Badge>
             <AppStatus status={a.status} />
           </>
         }
