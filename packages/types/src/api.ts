@@ -368,6 +368,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get a ticket to open a terminal (step-up required) */
+        post: operations["openTerminal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -1871,6 +1888,11 @@ export interface components {
             /** @description This server's public addresses, for DNS records; empty when not configured */
             server_ips: string[] | null;
         };
+        OutBody: {
+            /** Format: date-time */
+            expires_at: string;
+            ticket: string;
+        };
         PasskeyItem: {
             /** Format: date-time */
             created_at: string;
@@ -2215,6 +2237,7 @@ export type NameInBody = components['schemas']['NameInBody'];
 export type NotifItem = components['schemas']['NotifItem'];
 export type NotifsOutBody = components['schemas']['NotifsOutBody'];
 export type OptionsOutBody = components['schemas']['OptionsOutBody'];
+export type OutBody = components['schemas']['OutBody'];
 export type PasskeyItem = components['schemas']['PasskeyItem'];
 export type PasskeyOptionsOutBody = components['schemas']['PasskeyOptionsOutBody'];
 export type PasskeyVerifyInBody = components['schemas']['PasskeyVerifyInBody'];
@@ -3167,6 +3190,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    openTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutBody"];
                 };
             };
             /** @description Error */

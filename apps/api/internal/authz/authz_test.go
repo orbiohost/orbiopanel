@@ -100,6 +100,12 @@ func TestPolicyMatrix(t *testing.T) {
 		{"admin changes any databases", admin, DbWrite, orphanJob, true},
 		{"databases need an account", user, DbRead, system, false},
 		{"database changes need an account", user, DbWrite, system, false},
+		{"owner opens a terminal in own account", user, TerminalOpen, userJob, true},
+		{"other user cannot open a terminal", other, TerminalOpen, userJob, false},
+		{"reseller opens a terminal in child's account", reseller, TerminalOpen, userJob, true},
+		{"reseller cannot open a terminal in non-child's account", reseller, TerminalOpen, orphanJob, false},
+		{"admin opens a terminal in any account", admin, TerminalOpen, orphanJob, true},
+		{"terminals need an account", user, TerminalOpen, system, false},
 
 		{"user self read", user, SelfRead, system, true},
 		{"user self write", user, SelfWrite, system, true},

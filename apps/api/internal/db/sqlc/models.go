@@ -181,6 +181,16 @@ type Site struct {
 	UpdatedAt  time.Time
 }
 
+type TerminalSession struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	UserID    uuid.UUID
+	StartedAt time.Time
+	EndedAt   *time.Time
+	EndReason *string
+	Ip        *netip.Addr
+}
+
 type User struct {
 	ID                uuid.UUID
 	Email             string

@@ -153,6 +153,8 @@ var knownCodes = map[string]bool{
 	// WordPress.
 	"invalid_wp_request": true, "wp_busy": true, "wp_runtime_not_running": true,
 	"wp_docroot_missing": true, "wp_docroot_not_empty": true, "wp_not_installed": true, "wp_bad_output": true,
+	// Terminal.
+	"invalid_shell_request": true, "shell_busy": true, "runtime_not_running": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

@@ -111,10 +111,12 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerFiles()
 	s.registerDatabases()
 	s.registerWordPress()
+	s.registerTerminal()
 	// Raw handlers: streamed downloads and upload chunks are not JSON.
 	r.Get("/api/v1/accounts/{id}/files/download", s.filesDownload)
 	r.Put("/api/v1/accounts/{id}/files/uploads/{upload_id}", s.filesUploadChunk)
 	r.Get("/ws/v1/jobs/{id}", s.wsJob)
+	r.Get("/ws/v1/accounts/{id}/terminal", s.wsTerminal)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, http.StatusNotFound, "not_found") })
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
 		writeProblem(w, http.StatusMethodNotAllowed, "method_not_allowed")

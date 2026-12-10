@@ -42,6 +42,9 @@ var (
 	// WordPressPerUser bounds WordPress jobs, which download from
 	// wordpress.org and run PHP; the agent runs one per site at a time.
 	WordPressPerUser = Rule{"wp_user", 30, time.Minute}
+	// TerminalPerUser bounds terminal opens (each starts a process in a
+	// container); one terminal per user per account is open at a time.
+	TerminalPerUser = Rule{"terminal_user", 10, time.Minute}
 )
 
 // Limiter checks rules against Redis.

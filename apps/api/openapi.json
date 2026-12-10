@@ -1720,6 +1720,23 @@
         ],
         "type": "object"
       },
+      "OutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ticket": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "PasskeyItem": {
         "additionalProperties": false,
         "properties": {
@@ -4147,6 +4164,53 @@
         "summary": "Suspend a hosting account",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/terminal": {
+      "post": {
+        "operationId": "openTerminal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Get a ticket to open a terminal (step-up required)",
+        "tags": [
+          "terminal"
         ]
       }
     },

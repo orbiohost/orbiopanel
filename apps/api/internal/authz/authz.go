@@ -53,6 +53,10 @@ const (
 	// WordPress on a site: WP-CLI in the account's container.
 	WpRead  Action = "wordpress.read"
 	WpWrite Action = "wordpress.write" // install, check, update, cache
+
+	// TerminalOpen opens a shell in the account's container (also needs a
+	// step-up sign-in confirmation).
+	TerminalOpen Action = "terminal.open"
 )
 
 // Resource identifies what an action targets. OwnerID is nil for
@@ -94,17 +98,18 @@ var policy = map[Action]rule{
 
 	// Inside an account its owner (and the owner's reseller) manage sites;
 	// the account's limits cap what that costs (P1-D14).
-	SiteCreate:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	SiteRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	SiteUpdate:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	SiteDelete:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	DomainWrite: {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	FilesRead:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	FilesWrite:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	DbRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	DbWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	WpRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	WpWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteCreate:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteUpdate:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteDelete:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DomainWrite:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	FilesRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	FilesWrite:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DbRead:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DbWrite:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	WpRead:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	WpWrite:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	TerminalOpen: {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 }
 
 // Can reports whether p may perform action on res. Unknown actions, missing
