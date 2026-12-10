@@ -65,6 +65,11 @@ const (
 	// Stats: an account's or a site's usage; on the system resource, the
 	// host's (admin only).
 	StatsRead Action = "stats.read"
+
+	// Apps (Phase 2): read; create, change and delete. Deploys get their
+	// own action with step 2.
+	AppRead  Action = "app.read"
+	AppWrite Action = "app.write"
 )
 
 // Resource identifies what an action targets. OwnerID is nil for
@@ -121,6 +126,8 @@ var policy = map[Action]rule{
 	CronRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	CronWrite:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	StatsRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	AppRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	AppWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 }
 
 // Can reports whether p may perform action on res. Unknown actions, missing

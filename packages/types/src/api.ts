@@ -40,6 +40,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's apps */
+        get: operations["listApps"];
+        put?: never;
+        /** Add an app to a hosting account (not deployed yet) */
+        post: operations["createApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/cron": {
         parameters: {
             query?: never;
@@ -415,6 +433,42 @@ export interface paths {
         /** Get a ticket to open a terminal (step-up required) */
         post: operations["openTerminal"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Presets and runtime versions for new apps */
+        get: operations["getAppPresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app */
+        get: operations["getApp"];
+        /** Change an app's settings (takes effect on the next deploy) */
+        put: operations["updateApp"];
+        post?: never;
+        /** Delete an app */
+        delete: operations["deleteApp"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1575,6 +1629,71 @@ export interface components {
             /** @example shop.example.com */
             name: string;
         };
+        AppBody: {
+            account_id: string;
+            build_cmd: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @example main */
+            git_branch: string;
+            /** @example https://github.com/acme/shop-api.git */
+            git_url: string;
+            health_path: string;
+            id: string;
+            /** @example shop-api */
+            name: string;
+            preset: string;
+            release_cmd: string;
+            /** @enum {string} */
+            runtime: "node";
+            /** @example 24 */
+            runtime_version: string;
+            start_cmd: string;
+            /**
+             * @description new: never deployed
+             * @enum {string}
+             */
+            status: "new" | "deploying" | "running" | "failed" | "stopped";
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AppFields: {
+            /** @description Run in a build container; empty to skip */
+            build_cmd: string;
+            /** @example main */
+            git_branch: string;
+            /**
+             * @description https only; public repositories (deploy keys arrive later)
+             * @example https://github.com/acme/shop-api.git
+             */
+            git_url: string;
+            /**
+             * @description Requested over HTTP before the app takes traffic; default /
+             * @example /
+             */
+            health_path: string;
+            /** @example node-npm */
+            preset: string;
+            /** @description Run before the new release starts (migrations); empty to skip */
+            release_cmd: string;
+            /**
+             * @description A Node.js major version from /apps/presets
+             * @example 24
+             */
+            runtime_version: string;
+            /** @description Starts the app; it must listen on $PORT */
+            start_cmd: string;
+        };
+        AppPreset: {
+            build_cmd: string;
+            health_path: string;
+            /** @example node-npm */
+            key: string;
+            release_cmd: string;
+            /** @enum {string} */
+            runtime: "node";
+            start_cmd: string;
+        };
         ArchiveInBody: {
             /** @description The new zip file */
             dest: string;
@@ -1673,6 +1792,40 @@ export interface components {
              * @example *\/15 * * * *
              */
             schedule: string;
+        };
+        CreateInBody3: {
+            /** @description Run in a build container; empty to skip */
+            build_cmd: string;
+            /** @example main */
+            git_branch: string;
+            /**
+             * @description https only; public repositories (deploy keys arrive later)
+             * @example https://github.com/acme/shop-api.git
+             */
+            git_url: string;
+            /**
+             * @description Requested over HTTP before the app takes traffic; default /
+             * @example /
+             */
+            health_path: string;
+            /**
+             * @description a-z, 0-9 and -, starting with a letter
+             * @example shop-api
+             */
+            name: string;
+            /** @example node-npm */
+            preset: string;
+            /** @description Run before the new release starts (migrations); empty to skip */
+            release_cmd: string;
+            /** @enum {string} */
+            runtime: "node";
+            /**
+             * @description A Node.js major version from /apps/presets
+             * @example 24
+             */
+            runtime_version: string;
+            /** @description Starts the app; it must listen on $PORT */
+            start_cmd: string;
         };
         CronJobBody: {
             account_id: string;
@@ -2072,6 +2225,14 @@ export interface components {
              */
             timezone: string;
         };
+        ListOutBody5: {
+            items: components["schemas"]["AppBody"][] | null;
+            /**
+             * Format: int64
+             * @description How many apps this account may have
+             */
+            limit: number;
+        };
         ListUsersOutBody: {
             items: components["schemas"]["DbUserBody"][] | null;
         };
@@ -2205,6 +2366,11 @@ export interface components {
         };
         PathsInBody: {
             paths: string[] | null;
+        };
+        PresetsOutBody: {
+            /** @description Node.js major versions this server offers; empty when apps are off */
+            node_versions: string[] | null;
+            presets: components["schemas"]["AppPreset"][] | null;
         };
         PreviewInBody: {
             /** @example 0 3 * * mon-fri */
@@ -2500,6 +2666,9 @@ export type AccountPoint = components['schemas']['AccountPoint'];
 export type ActivityItem = components['schemas']['ActivityItem'];
 export type ActivityOutBody = components['schemas']['ActivityOutBody'];
 export type AddDomainInBody = components['schemas']['AddDomainInBody'];
+export type AppBody = components['schemas']['AppBody'];
+export type AppFields = components['schemas']['AppFields'];
+export type AppPreset = components['schemas']['AppPreset'];
 export type ArchiveInBody = components['schemas']['ArchiveInBody'];
 export type ArchiveOutBody = components['schemas']['ArchiveOutBody'];
 export type BackupCodesOutBody = components['schemas']['BackupCodesOutBody'];
@@ -2511,6 +2680,7 @@ export type ContentOutBody = components['schemas']['ContentOutBody'];
 export type CreateInBody = components['schemas']['CreateInBody'];
 export type CreateInBody1 = components['schemas']['CreateInBody1'];
 export type CreateInBody2 = components['schemas']['CreateInBody2'];
+export type CreateInBody3 = components['schemas']['CreateInBody3'];
 export type CronJobBody = components['schemas']['CronJobBody'];
 export type CronRunBody = components['schemas']['CronRunBody'];
 export type CsrfBody = components['schemas']['CsrfBody'];
@@ -2551,6 +2721,7 @@ export type ListOutBody1 = components['schemas']['ListOutBody1'];
 export type ListOutBody2 = components['schemas']['ListOutBody2'];
 export type ListOutBody3 = components['schemas']['ListOutBody3'];
 export type ListOutBody4 = components['schemas']['ListOutBody4'];
+export type ListOutBody5 = components['schemas']['ListOutBody5'];
 export type ListUsersOutBody = components['schemas']['ListUsersOutBody'];
 export type LogLine = components['schemas']['LogLine'];
 export type LoginInputBody = components['schemas']['LoginInputBody'];
@@ -2572,6 +2743,7 @@ export type PasskeyVerifyInBody = components['schemas']['PasskeyVerifyInBody'];
 export type PatchInBody = components['schemas']['PatchInBody'];
 export type PathInBody = components['schemas']['PathInBody'];
 export type PathsInBody = components['schemas']['PathsInBody'];
+export type PresetsOutBody = components['schemas']['PresetsOutBody'];
 export type PreviewInBody = components['schemas']['PreviewInBody'];
 export type PreviewOutBody = components['schemas']['PreviewOutBody'];
 export type PwInBody = components['schemas']['PwInBody'];
@@ -2726,6 +2898,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody5"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody3"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBody"];
                 };
             };
             /** @description Error */
@@ -3656,6 +3894,130 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OutBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAppPresets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppFields"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

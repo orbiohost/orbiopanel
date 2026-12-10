@@ -19,6 +19,45 @@ type AccountDiskUsage struct {
 	NotifiedAt *time.Time
 }
 
+type App struct {
+	ID               uuid.UUID
+	AccountID        uuid.UUID
+	Name             string
+	Runtime          string
+	RuntimeVersion   string
+	Preset           string
+	GitUrl           string
+	GitBranch        string
+	BuildCmd         string
+	ReleaseCmd       string
+	StartCmd         string
+	HealthPath       string
+	Limits           []byte
+	Status           string
+	CurrentReleaseID *uuid.UUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type AppEnv struct {
+	AppID       uuid.UUID
+	Name        string
+	ValueSealed []byte
+	UpdatedAt   time.Time
+}
+
+type AppRelease struct {
+	ID            uuid.UUID
+	AppID         uuid.UUID
+	Number        int32
+	CommitSha     *string
+	CommitMessage string
+	Status        string
+	JobID         *uuid.UUID
+	CreatedAt     time.Time
+	StartedAt     *time.Time
+}
+
 type AuditLog struct {
 	ID          int64
 	At          time.Time

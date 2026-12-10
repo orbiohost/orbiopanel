@@ -48,6 +48,8 @@ var (
 	// CronPerUser bounds cron job changes; each one rewrites the account's
 	// crontab through the agent.
 	CronPerUser = Rule{"cron_user", 60, time.Minute}
+	// AppPerUser bounds app creates, changes and deletes.
+	AppPerUser = Rule{"app_user", 60, time.Minute}
 )
 
 // Limiter checks rules against Redis.
