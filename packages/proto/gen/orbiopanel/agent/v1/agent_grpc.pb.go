@@ -74,6 +74,11 @@ const (
 	AgentService_PruneReleases_FullMethodName        = "/orbiopanel.agent.v1.AgentService/PruneReleases"
 	AgentService_AppLogs_FullMethodName              = "/orbiopanel.agent.v1.AgentService/AppLogs"
 	AgentService_RemoveApp_FullMethodName            = "/orbiopanel.agent.v1.AgentService/RemoveApp"
+	AgentService_BackupAccount_FullMethodName        = "/orbiopanel.agent.v1.AgentService/BackupAccount"
+	AgentService_ListBackupFiles_FullMethodName      = "/orbiopanel.agent.v1.AgentService/ListBackupFiles"
+	AgentService_RestoreBackup_FullMethodName        = "/orbiopanel.agent.v1.AgentService/RestoreBackup"
+	AgentService_ForgetBackups_FullMethodName        = "/orbiopanel.agent.v1.AgentService/ForgetBackups"
+	AgentService_RemoveBackups_FullMethodName        = "/orbiopanel.agent.v1.AgentService/RemoveBackups"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -252,6 +257,25 @@ type AgentServiceClient interface {
 	// Removes every container of the app and its folder in the home (as the
 	// account's user). Succeeds if they are already gone.
 	RemoveApp(ctx context.Context, in *RemoveAppRequest, opts ...grpc.CallOption) (*RemoveAppResponse, error)
+	// Backups (Phase 3, PLAN P3-D8): restic runs in a one-shot container from
+	// the backup image, as the account's user, with only the account's home
+	// and its own repository mounted. The repository password comes from the
+	// API in each call.
+	//
+	// BackupAccount makes a snapshot of the home (creating the repository on
+	// first use).
+	BackupAccount(ctx context.Context, in *BackupAccountRequest, opts ...grpc.CallOption) (*BackupAccountResponse, error)
+	// ListBackupFiles lists one folder of a snapshot (not recursive).
+	ListBackupFiles(ctx context.Context, in *ListBackupFilesRequest, opts ...grpc.CallOption) (*ListBackupFilesResponse, error)
+	// RestoreBackup restores a path of a snapshot, into restored-<id>/ in the
+	// home or over the current files.
+	RestoreBackup(ctx context.Context, in *RestoreBackupRequest, opts ...grpc.CallOption) (*RestoreBackupResponse, error)
+	// ForgetBackups applies the retention policy and prunes the repository;
+	// it returns the snapshots that remain.
+	ForgetBackups(ctx context.Context, in *ForgetBackupsRequest, opts ...grpc.CallOption) (*ForgetBackupsResponse, error)
+	// RemoveBackups deletes the account's repository (account deletion).
+	// Succeeds if there is none.
+	RemoveBackups(ctx context.Context, in *RemoveBackupsRequest, opts ...grpc.CallOption) (*RemoveBackupsResponse, error)
 }
 
 type agentServiceClient struct {
@@ -802,6 +826,56 @@ func (c *agentServiceClient) RemoveApp(ctx context.Context, in *RemoveAppRequest
 	return out, nil
 }
 
+func (c *agentServiceClient) BackupAccount(ctx context.Context, in *BackupAccountRequest, opts ...grpc.CallOption) (*BackupAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BackupAccountResponse)
+	err := c.cc.Invoke(ctx, AgentService_BackupAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListBackupFiles(ctx context.Context, in *ListBackupFilesRequest, opts ...grpc.CallOption) (*ListBackupFilesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBackupFilesResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListBackupFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RestoreBackup(ctx context.Context, in *RestoreBackupRequest, opts ...grpc.CallOption) (*RestoreBackupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreBackupResponse)
+	err := c.cc.Invoke(ctx, AgentService_RestoreBackup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ForgetBackups(ctx context.Context, in *ForgetBackupsRequest, opts ...grpc.CallOption) (*ForgetBackupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ForgetBackupsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ForgetBackups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RemoveBackups(ctx context.Context, in *RemoveBackupsRequest, opts ...grpc.CallOption) (*RemoveBackupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveBackupsResponse)
+	err := c.cc.Invoke(ctx, AgentService_RemoveBackups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -978,6 +1052,25 @@ type AgentServiceServer interface {
 	// Removes every container of the app and its folder in the home (as the
 	// account's user). Succeeds if they are already gone.
 	RemoveApp(context.Context, *RemoveAppRequest) (*RemoveAppResponse, error)
+	// Backups (Phase 3, PLAN P3-D8): restic runs in a one-shot container from
+	// the backup image, as the account's user, with only the account's home
+	// and its own repository mounted. The repository password comes from the
+	// API in each call.
+	//
+	// BackupAccount makes a snapshot of the home (creating the repository on
+	// first use).
+	BackupAccount(context.Context, *BackupAccountRequest) (*BackupAccountResponse, error)
+	// ListBackupFiles lists one folder of a snapshot (not recursive).
+	ListBackupFiles(context.Context, *ListBackupFilesRequest) (*ListBackupFilesResponse, error)
+	// RestoreBackup restores a path of a snapshot, into restored-<id>/ in the
+	// home or over the current files.
+	RestoreBackup(context.Context, *RestoreBackupRequest) (*RestoreBackupResponse, error)
+	// ForgetBackups applies the retention policy and prunes the repository;
+	// it returns the snapshots that remain.
+	ForgetBackups(context.Context, *ForgetBackupsRequest) (*ForgetBackupsResponse, error)
+	// RemoveBackups deletes the account's repository (account deletion).
+	// Succeeds if there is none.
+	RemoveBackups(context.Context, *RemoveBackupsRequest) (*RemoveBackupsResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -1140,6 +1233,21 @@ func (UnimplementedAgentServiceServer) AppLogs(*AppLogsRequest, grpc.ServerStrea
 }
 func (UnimplementedAgentServiceServer) RemoveApp(context.Context, *RemoveAppRequest) (*RemoveAppResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveApp not implemented")
+}
+func (UnimplementedAgentServiceServer) BackupAccount(context.Context, *BackupAccountRequest) (*BackupAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BackupAccount not implemented")
+}
+func (UnimplementedAgentServiceServer) ListBackupFiles(context.Context, *ListBackupFilesRequest) (*ListBackupFilesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBackupFiles not implemented")
+}
+func (UnimplementedAgentServiceServer) RestoreBackup(context.Context, *RestoreBackupRequest) (*RestoreBackupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreBackup not implemented")
+}
+func (UnimplementedAgentServiceServer) ForgetBackups(context.Context, *ForgetBackupsRequest) (*ForgetBackupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ForgetBackups not implemented")
+}
+func (UnimplementedAgentServiceServer) RemoveBackups(context.Context, *RemoveBackupsRequest) (*RemoveBackupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveBackups not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -2048,6 +2156,96 @@ func _AgentService_RemoveApp_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_BackupAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BackupAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).BackupAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_BackupAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).BackupAccount(ctx, req.(*BackupAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListBackupFiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBackupFilesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListBackupFiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListBackupFiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListBackupFiles(ctx, req.(*ListBackupFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RestoreBackup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreBackupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RestoreBackup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RestoreBackup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RestoreBackup(ctx, req.(*RestoreBackupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ForgetBackups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ForgetBackupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ForgetBackups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ForgetBackups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ForgetBackups(ctx, req.(*ForgetBackupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RemoveBackups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveBackupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RemoveBackups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RemoveBackups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RemoveBackups(ctx, req.(*RemoveBackupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2242,6 +2440,26 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RemoveApp",
 			Handler:    _AgentService_RemoveApp_Handler,
+		},
+		{
+			MethodName: "BackupAccount",
+			Handler:    _AgentService_BackupAccount_Handler,
+		},
+		{
+			MethodName: "ListBackupFiles",
+			Handler:    _AgentService_ListBackupFiles_Handler,
+		},
+		{
+			MethodName: "RestoreBackup",
+			Handler:    _AgentService_RestoreBackup_Handler,
+		},
+		{
+			MethodName: "ForgetBackups",
+			Handler:    _AgentService_ForgetBackups_Handler,
+		},
+		{
+			MethodName: "RemoveBackups",
+			Handler:    _AgentService_RemoveBackups_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

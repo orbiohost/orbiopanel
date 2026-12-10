@@ -238,8 +238,11 @@ func worker(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	jclient := asynq.NewClient(aopt)
+	defer jclient.Close()
 	w := &jobs.Worker{
 		DNS:  dns,
+		Jobs: jobs.NewClient(sqlc.New(pool), jclient),
 		Pool: pool, Q: sqlc.New(pool), Redis: rdb, Agent: agent, Audit: audit.New(pool, log), Log: log,
 		PublicURL: cfg.Origin(), ServerIPs: cfg.ServerIPs, Resolver: cfg.Resolver(),
 		Keys: keys, EdgeTLSAddr: cfg.EdgeTLSAddr,
@@ -278,6 +281,11 @@ func worker(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	}
 	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.CronCollectEvery), asynq.NewTask(jobs.TypeCronCollect, nil),
 		asynq.TaskID(jobs.TypeCronCollect), asynq.MaxRetry(0), asynq.Timeout(5*time.Minute)); err != nil {
+		srv.Shutdown()
+		return err
+	}
+	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.BackupScheduleEvery), asynq.NewTask(jobs.TypeBackupSchedule, nil),
+		asynq.TaskID(jobs.TypeBackupSchedule), asynq.MaxRetry(0), asynq.Timeout(2*time.Minute)); err != nil {
 		srv.Shutdown()
 		return err
 	}

@@ -238,6 +238,26 @@ service AgentService {
   // Removes every container of the app and its folder in the home (as the
   // account's user). Succeeds if they are already gone.
   rpc RemoveApp(RemoveAppRequest) returns (RemoveAppResponse);
+
+  // Backups (Phase 3, PLAN P3-D8): restic runs in a one-shot container from
+  // the backup image, as the account's user, with only the account's home
+  // and its own repository mounted. The repository password comes from the
+  // API in each call.
+  //
+  // BackupAccount makes a snapshot of the home (creating the repository on
+  // first use).
+  rpc BackupAccount(BackupAccountRequest) returns (BackupAccountResponse);
+  // ListBackupFiles lists one folder of a snapshot (not recursive).
+  rpc ListBackupFiles(ListBackupFilesRequest) returns (ListBackupFilesResponse);
+  // RestoreBackup restores a path of a snapshot, into restored-<id>/ in the
+  // home or over the current files.
+  rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse);
+  // ForgetBackups applies the retention policy and prunes the repository;
+  // it returns the snapshots that remain.
+  rpc ForgetBackups(ForgetBackupsRequest) returns (ForgetBackupsResponse);
+  // RemoveBackups deletes the account's repository (account deletion).
+  // Succeeds if there is none.
+  rpc RemoveBackups(RemoveBackupsRequest) returns (RemoveBackupsResponse);
 }
 
 enum FileKind {
@@ -662,6 +682,8 @@ message SystemInfoResponse {
   // Ruby versions the Ruby app image offers, e.g. ["3.4"] (empty when it is
   // not configured).
   repeated string ruby_versions = 17;
+  // Whether backups are configured (--backup-image).
+  bool backups = 18;
 }
 
 // A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.
@@ -1235,4 +1257,79 @@ message AppLogsResponse {
   bool stderr = 1;
   string text = 2;
   int64 unix_nano = 3;
+}
+
+message BackupAccountRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // The repository password (restic encrypts everything with it).
+  string password = 3;
+  // Only remove the staging folder (.orbio-backup in the home, where the
+  // database dumps for the snapshot are written); make no snapshot.
+  bool cleanup_only = 4;
+}
+
+message BackupAccountResponse {
+  string snapshot_id = 1;
+  uint64 files = 2;
+  // Bytes in the snapshot, and the new bytes this snapshot added to the
+  // repository after deduplication and compression.
+  uint64 total_bytes = 3;
+  uint64 added_bytes = 4;
+}
+
+message ListBackupFilesRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string password = 3;
+  string snapshot_id = 4;
+  // A folder relative to the home ("." for the home itself).
+  string path = 5;
+}
+
+message ListBackupFilesResponse {
+  // Name, kind, size, mode and mtime of each entry, sorted by name.
+  repeated FileEntry entries = 1;
+  // True when the folder had more entries than were returned.
+  bool truncated = 2;
+}
+
+message RestoreBackupRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string password = 3;
+  string snapshot_id = 4;
+  // A file or folder relative to the home ("." for everything).
+  string path = 5;
+  // False: into restored-<snapshot>/ in the home. True: over the current
+  // files (files that exist only now are left alone).
+  bool overwrite = 6;
+}
+
+message RestoreBackupResponse {
+  // Where the files went, relative to the home ("." when overwritten).
+  string restored_to = 1;
+  uint64 files = 2;
+}
+
+message ForgetBackupsRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string password = 3;
+  uint32 keep_daily = 4;
+  uint32 keep_weekly = 5;
+  uint32 keep_monthly = 6;
+}
+
+message ForgetBackupsResponse {
+  repeated string kept_snapshot_ids = 1;
+}
+
+message RemoveBackupsRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message RemoveBackupsResponse {
+  bool removed = 1;
 }

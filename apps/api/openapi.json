@@ -706,6 +706,127 @@
         ],
         "type": "object"
       },
+      "BackupSettingsBody": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "description": "False when the server has no backup tool; the rest is still shown",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Back up every day at run_time",
+            "type": "boolean"
+          },
+          "keep_daily": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "keep_monthly": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "keep_weekly": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "last_finished_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "last_started_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "last_status": {
+            "enum": [
+              "succeeded",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "run_time": {
+            "description": "HH:MM, UTC",
+            "examples": [
+              "03:30"
+            ],
+            "type": "string"
+          },
+          "running": {
+            "description": "A backup has started and not finished",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available",
+          "enabled",
+          "run_time",
+          "keep_daily",
+          "keep_weekly",
+          "keep_monthly",
+          "running"
+        ],
+        "type": "object"
+      },
+      "BackupSnapshotBody": {
+        "additionalProperties": false,
+        "properties": {
+          "added_bytes": {
+            "description": "New data this snapshot stored",
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "databases": {
+            "description": "Databases dumped into .orbio-backup/databases",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "files": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "snapshot_id": {
+            "description": "restic's snapshot id",
+            "type": "string"
+          },
+          "total_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "trigger": {
+            "enum": [
+              "manual",
+              "schedule"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "snapshot_id",
+          "files",
+          "total_bytes",
+          "added_bytes",
+          "databases",
+          "trigger",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "CacheInBody": {
         "additionalProperties": false,
         "properties": {
@@ -1911,6 +2032,32 @@
         },
         "required": [
           "entry"
+        ],
+        "type": "object"
+      },
+      "FilesOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/FileEntryBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "entries",
+          "truncated"
         ],
         "type": "object"
       },
@@ -3393,6 +3540,21 @@
         },
         "type": "object"
       },
+      "RestoreInBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "overwrite": {
+            "description": "Put the files back in place, replacing the current ones (needs a recent sign-in). Otherwise they go to a new restored-\u003csnapshot\u003e folder.",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "A file or folder relative to the home; empty restores everything",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "RestoreOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -3641,6 +3803,29 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "SettingsOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/BackupSettingsBody"
+          },
+          "snapshots": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/BackupSnapshotBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "settings",
+          "snapshots"
         ],
         "type": "object"
       },
@@ -4019,6 +4204,48 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "UpdateInBody3": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "keep_daily": {
+            "format": "int32",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "keep_monthly": {
+            "format": "int32",
+            "maximum": 36,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "keep_weekly": {
+            "format": "int32",
+            "maximum": 52,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "run_time": {
+            "description": "HH:MM, UTC",
+            "examples": [
+              "03:30"
+            ],
+            "pattern": "^[0-2][0-9]:[0-5][0-9]$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "run_time",
+          "keep_daily",
+          "keep_weekly",
+          "keep_monthly"
+        ],
         "type": "object"
       },
       "UploadInBody": {
@@ -4591,6 +4818,154 @@
         "summary": "Add an app to a hosting account (not deployed yet)",
         "tags": [
           "apps"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/backups": {
+      "get": {
+        "operationId": "getBackups",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "An account's backup settings and snapshots",
+        "tags": [
+          "backups"
+        ]
+      },
+      "put": {
+        "operationId": "updateBackups",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInBody3"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Change an account's backup schedule and retention",
+        "tags": [
+          "backups"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/backups/run": {
+      "post": {
+        "operationId": "runBackup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Back up an account now",
+        "tags": [
+          "backups"
         ]
       }
     },
@@ -7622,6 +7997,120 @@
         "summary": "Finish passkey re-authentication",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/backups/{id}/files": {
+      "get": {
+        "operationId": "listBackupFiles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A folder relative to the home; empty for the home",
+            "explode": false,
+            "in": "query",
+            "name": "path",
+            "schema": {
+              "description": "A folder relative to the home; empty for the home",
+              "maxLength": 4096,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilesOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List a folder inside a snapshot",
+        "tags": [
+          "backups"
+        ]
+      }
+    },
+    "/api/v1/backups/{id}/restore": {
+      "post": {
+        "operationId": "restoreBackup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreInBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Restore a file, a folder or everything from a snapshot",
+        "tags": [
+          "backups"
         ]
       }
     },

@@ -317,3 +317,14 @@ export const dnsRecordSchema = z.object({
   ttl: intText(60, 86400, "dns_ttl"),
   priority: intText(0, 65535, "dns_priority"),
 })
+
+export const backupSettingsSchema = z.object({
+  enabled: z.boolean(),
+  run_time: z
+    .string()
+    .trim()
+    .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, "run_time"),
+  keep_daily: intText(1, 60, "keep_daily"),
+  keep_weekly: intText(0, 52, "keep_weekly"),
+  keep_monthly: intText(0, 36, "keep_monthly"),
+})

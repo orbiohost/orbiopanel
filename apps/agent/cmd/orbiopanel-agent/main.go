@@ -57,6 +57,8 @@ func run() error {
 	acmeCA := flag.String("acme-ca", "", "ACME directory URL replacing Let's Encrypt and ZeroSSL (e.g. Pebble in development)")
 	acmeCARoot := flag.String("acme-ca-root", "", "PEM file Caddy trusts for --acme-ca's HTTPS")
 	edgeLogDir := flag.String("edge-log-dir", "", "directory for the panel's access log (e.g. /var/log/caddy)")
+	backupImage := flag.String("backup-image", "", "restic image for backups (pin by digest in production); empty turns backups off")
+	backupRoot := flag.String("backup-root", "/var/lib/orbiopanel/backups", "directory that holds each account's backup repository")
 	mariadbSocket := flag.String("mariadb-socket", "", "MariaDB's Unix socket for customer databases (e.g. /run/mysqld/mysqld.sock); empty turns databases off")
 	maxUploadMB := flag.Uint("max-upload-mb", commands.DefaultMaxUpload>>20, "largest file the file manager accepts as one upload, in MiB")
 	showVersion := flag.Bool("version", false, "print version and exit")
@@ -148,6 +150,15 @@ func run() error {
 	}
 	slog.SetDefault(log)
 	svc := commands.New(accounts, rt, edge, commands.FilesConfig{MaxUploadBytes: uint64(*maxUploadMB) << 20}, docker)
+	if *backupImage != "" {
+		root := filepath.Clean(*backupRoot)
+		if !filepath.IsAbs(root) || root == "/" || root == accounts.Root || root == rt.Root {
+			return fmt.Errorf("backup root %q must be an absolute directory of its own", *backupRoot)
+		}
+		svc.Backups = commands.BackupConfig{Image: *backupImage, Root: root}
+	} else {
+		log.Warn("agent.backups_off", "reason", "no --backup-image")
+	}
 	if *mariadbSocket == "" {
 		log.Warn("agent.databases_off", "reason", "no --mariadb-socket")
 	} else {

@@ -21,6 +21,14 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
   pointing here. Add, change and delete A, AAAA, CNAME, MX, TXT, SRV, CAA and
   NS records; each value is checked before it is published.
 
+**Backups (Phase 3)**
+
+- **Encrypted daily backups with restic:** each hosting account gets its own
+  encrypted repository holding the home folder and a dump of every database.
+  Pick the time and how many daily, weekly and monthly snapshots to keep, or
+  press Back up now. Browse any snapshot and restore a file, a folder or
+  everything, into a new folder or in place.
+
 **Apps (Phase 2)**
 
 - **Node.js, Python and Ruby apps from Git:** add an app with a public HTTPS

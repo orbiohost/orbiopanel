@@ -11,6 +11,22 @@ import (
 	"github.com/google/uuid"
 )
 
+type AccountBackup struct {
+	AccountID      uuid.UUID
+	PasswordSealed []byte
+	Enabled        bool
+	KeepDaily      int32
+	KeepWeekly     int32
+	KeepMonthly    int32
+	RunMinute      int32
+	LastStartedAt  *time.Time
+	LastFinishedAt *time.Time
+	LastStatus     *string
+	LastError      *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type AccountDiskUsage struct {
 	AccountID  uuid.UUID
 	UsedBytes  int64
@@ -90,6 +106,18 @@ type BackupCode struct {
 	CodeHash  []byte
 	UsedAt    *time.Time
 	CreatedAt time.Time
+}
+
+type BackupSnapshot struct {
+	ID         uuid.UUID
+	AccountID  uuid.UUID
+	SnapshotID string
+	Files      int64
+	TotalBytes int64
+	AddedBytes int64
+	Databases  []string
+	Trigger    string
+	CreatedAt  time.Time
 }
 
 type Certificate struct {

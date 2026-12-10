@@ -26,6 +26,8 @@ Group=orbio-agent
 # ORBIO_PYTHON_IMAGE: the Python app image, pinned by digest
 # ORBIO_RUBY_IMAGE: the Ruby app image, pinned by digest
 # (orbiopanel/node@sha256:...). Empty or unset turns apps off.
+# ORBIO_BACKUP_IMAGE: the restic image, pinned by digest
+# (restic/restic:0.19.1@sha256:...). Empty or unset turns backups off.
 # ORBIO_PANEL_DOMAIN: the panel's host name (e.g. panel.example.com); must
 # match ORBIO_PUBLIC_URL in api.env. ORBIO_ACME_EMAIL: the contact address
 # for Let's Encrypt and ZeroSSL (it also turns on the ZeroSSL fallback).
@@ -34,9 +36,10 @@ EnvironmentFile=-/etc/orbiopanel/agent.env
 # read-only. "+" runs these steps outside the sandbox.
 ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/accounts
 ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/runtime
+ExecStartPre=+/usr/bin/install -d -m 0700 -o root -g root /var/lib/orbiopanel/backups
 # The edge: the agent writes Caddy's config to /etc/caddy/orbiopanel (see
 # caddy.service.d/orbiopanel.conf) and loads it through Caddy's admin socket.
-ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --node-image "${ORBIO_NODE_IMAGE}" --python-image "${ORBIO_PYTHON_IMAGE}" --ruby-image "${ORBIO_RUBY_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy --max-upload-mb 2048 --mariadb-socket /run/mysqld/mysqld.sock
+ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --node-image "${ORBIO_NODE_IMAGE}" --python-image "${ORBIO_PYTHON_IMAGE}" --ruby-image "${ORBIO_RUBY_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy --max-upload-mb 2048 --mariadb-socket /run/mysqld/mysqld.sock --backup-image "${ORBIO_BACKUP_IMAGE}" --backup-root /var/lib/orbiopanel/backups
 Restart=on-failure
 RestartSec=2s
 
@@ -74,7 +77,7 @@ ProtectSystem=strict
 # The Docker socket (/run/docker.sock) and Caddy's admin socket
 # (/run/caddy/admin.sock) are reached as AF_UNIX sockets, which works through
 # the read-only view; Docker and Caddy run outside this sandbox.
-ReadWritePaths=/etc /var/log /srv/orbiopanel/accounts /srv/orbiopanel/runtime
+ReadWritePaths=/etc /var/log /srv/orbiopanel/accounts /srv/orbiopanel/runtime /var/lib/orbiopanel/backups
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes

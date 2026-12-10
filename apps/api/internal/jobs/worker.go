@@ -40,7 +40,9 @@ type Worker struct {
 	Agent *agentclient.Client
 	// DNS is PowerDNS's API (nil: DNS hosting off); deleting an account
 	// removes its zones there.
-	DNS       *pdns.Client
+	DNS *pdns.Client
+	// Jobs queues jobs the worker starts itself (scheduled backups).
+	Jobs      *Client
 	Mail      mail.Sender
 	Audit     *audit.Writer
 	Log       *slog.Logger
@@ -81,6 +83,9 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	m.HandleFunc(TypeStatsHourly, w.statsHourly)
 	m.HandleFunc(TypeDbExport, w.dbJob)
 	m.HandleFunc(TypeDbImport, w.dbJob)
+	m.HandleFunc(TypeBackupRun, w.backupJob)
+	m.HandleFunc(TypeBackupRestore, w.backupJob)
+	m.HandleFunc(TypeBackupSchedule, w.backupSchedule)
 	for _, t := range []string{TypeAppDeploy, TypeAppEdge, TypeAppRemove} {
 		m.HandleFunc(t, w.appJob)
 	}

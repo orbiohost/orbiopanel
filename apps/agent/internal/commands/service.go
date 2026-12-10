@@ -35,6 +35,8 @@ type Service struct {
 	Files FilesConfig
 	// Databases configures customer databases (Phase 1); see UseDatabases.
 	Databases DatabasesConfig
+	// Backups configures restic backups (Phase 3); an empty Image turns them off.
+	Backups BackupConfig
 
 	host   hostOps
 	docker dockerOps // nil when no runtime image is configured
@@ -118,6 +120,7 @@ func (s *Service) SystemInfo(_ context.Context, _ *agentv1.SystemInfoRequest) (*
 		NodeVersions:         s.appVersions("node"),
 		PythonVersions:       s.appVersions("python"),
 		RubyVersions:         s.appVersions("ruby"),
+		Backups:              s.docker != nil && s.Backups.Image != "" && s.Backups.Root != "",
 	}, nil
 }
 

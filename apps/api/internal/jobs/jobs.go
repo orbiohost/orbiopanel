@@ -74,6 +74,8 @@ type jobPayload struct {
 	Wp *wpPayload `json:"wp,omitempty"`
 	// App: an app job's inputs.
 	App *appPayload `json:"app,omitempty"`
+	// Backup: a backup or restore job's inputs.
+	Backup *backupPayload `json:"backup,omitempty"`
 }
 
 // enqueue creates a job row owned by owner and queues its task. A job that

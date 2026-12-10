@@ -85,6 +85,16 @@ The Ruby app image (`deploy/images/ruby/Dockerfile`) contains, unmodified:
 | Git, OpenSSH client, build-essential, headers and tzdata   | Ubuntu's apt repository                               | GPL-2.0, BSD, GPL-3.0 with GCC exception, LGPL-2.1, public domain and others |
 | Ruby 3.3.14, 3.4.13 and 4.0.10 (with RubyGems and Bundler) | compiled from ruby-lang.org tarballs, checksum-pinned | Ruby licence or BSD-2-Clause (bundled gems: their own licences)              |
 
+## Programs the panel runs but does not ship
+
+These run as separate programs from their official images, pinned by digest,
+and are not linked into or distributed with the panel:
+
+| Component                       | Used for                    | Licence      |
+| ------------------------------- | --------------------------- | ------------ |
+| restic 0.19.1 (`restic/restic`) | account backups             | BSD-2-Clause |
+| PowerDNS Authoritative 5.1.7    | DNS hosting (dev container) | GPL-2.0      |
+
 The usage charts use Recharts 3 (MIT) and its d3 modules (ISC, BSD-3-Clause),
 installed from npm with their own licence files.
 

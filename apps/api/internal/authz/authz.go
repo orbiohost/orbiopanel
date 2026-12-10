@@ -64,6 +64,9 @@ const (
 	// DNS zones and their records, served by PowerDNS.
 	DNSRead  Action = "dns.read"
 	DNSWrite Action = "dns.write" // zones and records
+	// Backups of a hosting account: settings, back up now, browse, restore.
+	BackupRead  Action = "backup.read"
+	BackupWrite Action = "backup.write"
 
 	// Stats: an account's or a site's usage; on the system resource, the
 	// host's (admin only).
@@ -131,6 +134,8 @@ var policy = map[Action]rule{
 	CronWrite:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	DNSRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	DNSWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	BackupRead:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	BackupWrite:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	StatsRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	AppRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	AppWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},

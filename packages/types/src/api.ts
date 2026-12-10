@@ -58,6 +58,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An account's backup settings and snapshots */
+        get: operations["getBackups"];
+        /** Change an account's backup schedule and retention */
+        put: operations["updateBackups"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/backups/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Back up an account now */
+        post: operations["runBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/cron": {
         parameters: {
             query?: never;
@@ -898,6 +933,40 @@ export interface paths {
         put?: never;
         /** Finish passkey re-authentication */
         post: operations["passkeyReauthVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a folder inside a snapshot */
+        get: operations["listBackupFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a file, a folder or everything from a snapshot */
+        post: operations["restoreBackup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2028,6 +2097,52 @@ export interface components {
             /** @description Shown once. Each code works one time. */
             codes: string[] | null;
         };
+        BackupSettingsBody: {
+            /** @description False when the server has no backup tool; the rest is still shown */
+            available: boolean;
+            /** @description Back up every day at run_time */
+            enabled: boolean;
+            /** Format: int32 */
+            keep_daily: number;
+            /** Format: int32 */
+            keep_monthly: number;
+            /** Format: int32 */
+            keep_weekly: number;
+            last_error?: string;
+            /** Format: date-time */
+            last_finished_at?: string;
+            /** Format: date-time */
+            last_started_at?: string;
+            /** @enum {string} */
+            last_status?: "succeeded" | "failed";
+            /**
+             * @description HH:MM, UTC
+             * @example 03:30
+             */
+            run_time: string;
+            /** @description A backup has started and not finished */
+            running: boolean;
+        };
+        BackupSnapshotBody: {
+            /**
+             * Format: int64
+             * @description New data this snapshot stored
+             */
+            added_bytes: number;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Databases dumped into .orbio-backup/databases */
+            databases: string[] | null;
+            /** Format: int64 */
+            files: number;
+            id: string;
+            /** @description restic's snapshot id */
+            snapshot_id: string;
+            /** Format: int64 */
+            total_bytes: number;
+            /** @enum {string} */
+            trigger: "manual" | "schedule";
+        };
         CacheInBody: {
             enabled: boolean;
         };
@@ -2475,6 +2590,11 @@ export interface components {
         FileEntryOutBody: {
             entry: components["schemas"]["FileEntryBody"];
         };
+        FilesOutBody: {
+            entries: components["schemas"]["FileEntryBody"][] | null;
+            path: string;
+            truncated: boolean;
+        };
         ForgotInputBody: {
             email: string;
         };
@@ -2899,6 +3019,12 @@ export interface components {
             /** @description Restore here instead of the original path */
             to?: string;
         };
+        RestoreInBody1: {
+            /** @description Put the files back in place, replacing the current ones (needs a recent sign-in). Otherwise they go to a new restored-<snapshot> folder. */
+            overwrite?: boolean;
+            /** @description A file or folder relative to the home; empty restores everything */
+            path?: string;
+        };
         RestoreOutBody: {
             path: string;
         };
@@ -2958,6 +3084,11 @@ export interface components {
         };
         SessionsOutBody: {
             items: components["schemas"]["SessionItem"][] | null;
+        };
+        SettingsOutBody: {
+            settings: components["schemas"]["BackupSettingsBody"];
+            /** @description Newest first */
+            snapshots: components["schemas"]["BackupSnapshotBody"][] | null;
         };
         SetupOutBody: {
             /** @description Render as a QR code in the browser. */
@@ -3073,6 +3204,20 @@ export interface components {
             notify_on_failure?: boolean;
             schedule?: string;
         };
+        UpdateInBody3: {
+            enabled: boolean;
+            /** Format: int32 */
+            keep_daily: number;
+            /** Format: int32 */
+            keep_monthly: number;
+            /** Format: int32 */
+            keep_weekly: number;
+            /**
+             * @description HH:MM, UTC
+             * @example 03:30
+             */
+            run_time: string;
+        };
         UploadInBody: {
             /** @description PEM certificate chain, the domain's certificate first */
             certificate: string;
@@ -3187,6 +3332,8 @@ export type AppPreset = components['schemas']['AppPreset'];
 export type ArchiveInBody = components['schemas']['ArchiveInBody'];
 export type ArchiveOutBody = components['schemas']['ArchiveOutBody'];
 export type BackupCodesOutBody = components['schemas']['BackupCodesOutBody'];
+export type BackupSettingsBody = components['schemas']['BackupSettingsBody'];
+export type BackupSnapshotBody = components['schemas']['BackupSnapshotBody'];
 export type CacheInBody = components['schemas']['CacheInBody'];
 export type CertBody = components['schemas']['CertBody'];
 export type ChmodInBody = components['schemas']['ChmodInBody'];
@@ -3227,6 +3374,7 @@ export type ExtractInBody = components['schemas']['ExtractInBody'];
 export type ExtractOutBody = components['schemas']['ExtractOutBody'];
 export type FileEntryBody = components['schemas']['FileEntryBody'];
 export type FileEntryOutBody = components['schemas']['FileEntryOutBody'];
+export type FilesOutBody = components['schemas']['FilesOutBody'];
 export type ForgotInputBody = components['schemas']['ForgotInputBody'];
 export type GetOutBody = components['schemas']['GetOutBody'];
 export type GitAccessBody = components['schemas']['GitAccessBody'];
@@ -3285,6 +3433,7 @@ export type ReleasesOutBody = components['schemas']['ReleasesOutBody'];
 export type RenameInBody = components['schemas']['RenameInBody'];
 export type ResetInputBody = components['schemas']['ResetInputBody'];
 export type RestoreInBody = components['schemas']['RestoreInBody'];
+export type RestoreInBody1 = components['schemas']['RestoreInBody1'];
 export type RestoreOutBody = components['schemas']['RestoreOutBody'];
 export type Result = components['schemas']['Result'];
 export type RevokedOutBody = components['schemas']['RevokedOutBody'];
@@ -3294,6 +3443,7 @@ export type SaveInBody = components['schemas']['SaveInBody'];
 export type SessionBody = components['schemas']['SessionBody'];
 export type SessionItem = components['schemas']['SessionItem'];
 export type SessionsOutBody = components['schemas']['SessionsOutBody'];
+export type SettingsOutBody = components['schemas']['SettingsOutBody'];
 export type SetupOutBody = components['schemas']['SetupOutBody'];
 export type SiteAccount = components['schemas']['SiteAccount'];
 export type SiteBody = components['schemas']['SiteBody'];
@@ -3307,6 +3457,7 @@ export type TrashOutBody = components['schemas']['TrashOutBody'];
 export type UpdateInBody = components['schemas']['UpdateInBody'];
 export type UpdateInBody1 = components['schemas']['UpdateInBody1'];
 export type UpdateInBody2 = components['schemas']['UpdateInBody2'];
+export type UpdateInBody3 = components['schemas']['UpdateInBody3'];
 export type UploadInBody = components['schemas']['UploadInBody'];
 export type UploadInBody1 = components['schemas']['UploadInBody1'];
 export type UploadOutBody = components['schemas']['UploadOutBody'];
@@ -3499,6 +3650,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody3"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    runBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
                 };
             };
             /** @description Error */
@@ -5502,6 +5750,75 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listBackupFiles: {
+        parameters: {
+            query?: {
+                /** @description A folder relative to the home; empty for the home */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    restoreBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreInBody1"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
             };
             /** @description Error */
             default: {

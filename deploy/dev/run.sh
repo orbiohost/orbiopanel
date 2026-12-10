@@ -76,7 +76,9 @@ else
     --node-image "${ORBIO_NODE_IMAGE:-orbiopanel/node:dev}" \
     --python-image "${ORBIO_PYTHON_IMAGE:-orbiopanel/python:dev}" \
     --ruby-image "${ORBIO_RUBY_IMAGE:-orbiopanel/ruby:dev}" "${edge_args[@]}" \
-    --mariadb-socket /srv/orbiopanel-dev/mariadb/mysqld.sock
+    --mariadb-socket /srv/orbiopanel-dev/mariadb/mysqld.sock \
+    --backup-image "${ORBIO_BACKUP_IMAGE:-restic/restic:0.19.1@sha256:136600b6ff6843d61d355f7f71f460a166429f35de6fd11b568fece3c9a4d510}" \
+    --backup-root /srv/orbiopanel-dev/backups
   for _ in $(seq 1 50); do [ -r /srv/orbiopanel-dev/edge/caddy.json ] && break; sleep 0.1; done
   # Caddy keeps its certificates and ACME account under deploy/dev/run/caddy.
   start caddy env XDG_DATA_HOME="$ORBIO_RUN_DIR/caddy/data" XDG_CONFIG_HOME="$ORBIO_RUN_DIR/caddy/config" \
