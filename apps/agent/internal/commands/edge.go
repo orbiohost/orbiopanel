@@ -71,6 +71,8 @@ type caddyOps interface {
 	// load replaces Caddy's running config; Caddy keeps the old one if it
 	// refuses the new one.
 	load(ctx context.Context, cfg []byte) error
+	// metrics returns Caddy's Prometheus text metrics.
+	metrics(ctx context.Context) ([]byte, error)
 }
 
 // edgeHost is a validated EdgeHost.
@@ -387,6 +389,10 @@ func (s *Service) renderEdge(hosts []edgeHost) ([]byte, map[string][]byte, error
 
 	apps := jsonObj{
 		"http": jsonObj{
+			// Per-host request and byte counters for site stats (P1-D13),
+			// read by EdgeTraffic through the admin socket. Nothing is
+			// logged per request.
+			"metrics":    jsonObj{"per_host": true},
 			"http_port":  httpPort,
 			"https_port": httpsPort,
 			"servers": jsonObj{
@@ -561,6 +567,32 @@ func NewCaddyAdmin(socket string) caddyOps {
 		DisableKeepAlives: true,
 	}
 	return caddyAdmin{c: &http.Client{Transport: tr, Timeout: time.Minute}}
+}
+
+// maxCaddyMetrics caps the metrics answer read from Caddy.
+const maxCaddyMetrics = 16 << 20
+
+func (a caddyAdmin) metrics(ctx context.Context) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://localhost/metrics", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := a.c.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("caddy answered %s", resp.Status)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxCaddyMetrics+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > maxCaddyMetrics {
+		return nil, errors.New("caddy metrics too large")
+	}
+	return b, nil
 }
 
 func (a caddyAdmin) load(ctx context.Context, cfg []byte) error {

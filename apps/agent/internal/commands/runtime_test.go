@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
 	"google.golang.org/grpc/codes"
@@ -100,6 +101,17 @@ func (d *fakeDocker) exec(_ context.Context, name string, spec execSpec) (execRe
 		return execResult{}, errors.New("no exec in this test")
 	}
 	return d.execFn(name, spec)
+}
+
+func (d *fakeDocker) usage(context.Context) ([]ctrUsage, error) {
+	d.calls = append(d.calls, "usage")
+	var out []ctrUsage
+	for name, c := range d.containers {
+		if c.state == "running" {
+			out = append(out, ctrUsage{Account: strings.TrimPrefix(name, containerName("")), Read: time.Unix(100, 0), CPUNanos: 2_500_000_000, MemoryBytes: 1 << 20, RxBytes: 10, TxBytes: 20})
+		}
+	}
+	return out, nil
 }
 
 func (d *fakeDocker) tty(_ context.Context, name string, spec ttySpec) (ttyConn, error) {

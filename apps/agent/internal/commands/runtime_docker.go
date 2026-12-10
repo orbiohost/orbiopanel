@@ -3,6 +3,7 @@ package commands
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/netip"
@@ -335,3 +336,89 @@ func (t *dockerTTY) ExitCode(ctx context.Context) (int, error) {
 }
 
 var _ dockerOps = (*Docker)(nil)
+
+// usageConcurrency bounds parallel one-shot stats calls.
+const usageConcurrency = 4
+
+// usage returns one-shot stats of every running managed container.
+func (d *Docker) usage(ctx context.Context) ([]ctrUsage, error) {
+	r, err := d.c.ContainerList(ctx, client.ContainerListOptions{
+		Filters: make(client.Filters).Add("label", labelAccount).Add("status", "running"),
+	})
+	if err != nil {
+		return nil, err
+	}
+	var (
+		mu  sync.Mutex
+		out []ctrUsage
+		wg  sync.WaitGroup
+		sem = make(chan struct{}, usageConcurrency)
+	)
+	for _, c := range r.Items {
+		name := c.Labels[labelAccount]
+		if !slices.Contains(c.Names, "/"+containerName(name)) {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(id, name string) {
+			defer func() { <-sem; wg.Done() }()
+			u, err := d.oneStats(ctx, id)
+			if err != nil {
+				return // left out; the next minute tries again
+			}
+			u.Account = name
+			mu.Lock()
+			out = append(out, u)
+			mu.Unlock()
+		}(c.ID, name)
+	}
+	wg.Wait()
+	return out, ctx.Err()
+}
+
+func (d *Docker) oneStats(ctx context.Context, id string) (ctrUsage, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	res, err := d.c.ContainerStats(ctx, id, client.ContainerStatsOptions{})
+	if err != nil {
+		return ctrUsage{}, err
+	}
+	defer res.Body.Close()
+	var st container.StatsResponse
+	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&st); err != nil {
+		return ctrUsage{}, err
+	}
+	return usageFrom(&st), nil
+}
+
+// usageFrom converts a Docker stats answer. Memory leaves out the page
+// cache the kernel can reclaim, as `docker stats` does.
+func usageFrom(st *container.StatsResponse) ctrUsage {
+	u := ctrUsage{Read: st.Read, CPUNanos: st.CPUStats.CPUUsage.TotalUsage, MemoryLimit: st.MemoryStats.Limit}
+	if u.Read.IsZero() {
+		u.Read = time.Now()
+	}
+	mem := st.MemoryStats.Usage
+	cache := st.MemoryStats.Stats["inactive_file"]
+	if v, ok := st.MemoryStats.Stats["total_inactive_file"]; ok {
+		cache = v
+	}
+	if cache < mem {
+		mem -= cache
+	}
+	u.MemoryBytes = mem
+	for _, n := range st.Networks {
+		u.RxBytes += n.RxBytes
+		u.TxBytes += n.TxBytes
+	}
+	for _, e := range st.BlkioStats.IoServiceBytesRecursive {
+		switch strings.ToLower(e.Op) {
+		case "read":
+			u.ReadBytes += e.Value
+		case "write":
+			u.WriteBytes += e.Value
+		}
+	}
+	return u
+}

@@ -25,8 +25,13 @@ import (
 )
 
 type fakeCaddy struct {
-	loaded [][]byte
-	err    error
+	loaded      [][]byte
+	err         error
+	metricsText string
+}
+
+func (f *fakeCaddy) metrics(context.Context) ([]byte, error) {
+	return []byte(f.metricsText), f.err
 }
 
 func (f *fakeCaddy) load(_ context.Context, cfg []byte) error {

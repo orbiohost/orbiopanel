@@ -64,6 +64,10 @@ const (
 	AgentService_OpenShell_FullMethodName            = "/orbiopanel.agent.v1.AgentService/OpenShell"
 	AgentService_WriteCrontab_FullMethodName         = "/orbiopanel.agent.v1.AgentService/WriteCrontab"
 	AgentService_CronRunResults_FullMethodName       = "/orbiopanel.agent.v1.AgentService/CronRunResults"
+	AgentService_HostMetrics_FullMethodName          = "/orbiopanel.agent.v1.AgentService/HostMetrics"
+	AgentService_AccountMetrics_FullMethodName       = "/orbiopanel.agent.v1.AgentService/AccountMetrics"
+	AgentService_DiskUsage_FullMethodName            = "/orbiopanel.agent.v1.AgentService/DiskUsage"
+	AgentService_EdgeTraffic_FullMethodName          = "/orbiopanel.agent.v1.AgentService/EdgeTraffic"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -196,6 +200,20 @@ type AgentServiceClient interface {
 	// from the account's home, as the account's uid. The records are written
 	// by the job runner inside the container, so they are customer data.
 	CronRunResults(ctx context.Context, in *CronRunResultsRequest, opts ...grpc.CallOption) (*CronRunResultsResponse, error)
+	// Stats (Phase 1, PLAN P1-D13). All four are read-only and return
+	// cumulative counters with the time they were read; the API's worker
+	// turns them into rates.
+	// Host CPU, memory, load, network and accounts-filesystem space from
+	// /proc and statfs. Starts no processes.
+	HostMetrics(ctx context.Context, in *HostMetricsRequest, opts ...grpc.CallOption) (*HostMetricsResponse, error)
+	// Usage of every running account container (Docker one-shot stats).
+	AccountMetrics(ctx context.Context, in *AccountMetricsRequest, opts ...grpc.CallOption) (*AccountMetricsResponse, error)
+	// Bytes used by one account's home, walked as the account's uid without
+	// following symlinks, within an entry and time budget.
+	DiskUsage(ctx context.Context, in *DiskUsageRequest, opts ...grpc.CallOption) (*DiskUsageResponse, error)
+	// Requests and response bytes per site host since Caddy started, from
+	// Caddy's own per-host metrics (no access log is written for sites).
+	EdgeTraffic(ctx context.Context, in *EdgeTrafficRequest, opts ...grpc.CallOption) (*EdgeTrafficResponse, error)
 }
 
 type agentServiceClient struct {
@@ -628,6 +646,46 @@ func (c *agentServiceClient) CronRunResults(ctx context.Context, in *CronRunResu
 	return out, nil
 }
 
+func (c *agentServiceClient) HostMetrics(ctx context.Context, in *HostMetricsRequest, opts ...grpc.CallOption) (*HostMetricsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HostMetricsResponse)
+	err := c.cc.Invoke(ctx, AgentService_HostMetrics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AccountMetrics(ctx context.Context, in *AccountMetricsRequest, opts ...grpc.CallOption) (*AccountMetricsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AccountMetricsResponse)
+	err := c.cc.Invoke(ctx, AgentService_AccountMetrics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DiskUsage(ctx context.Context, in *DiskUsageRequest, opts ...grpc.CallOption) (*DiskUsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DiskUsageResponse)
+	err := c.cc.Invoke(ctx, AgentService_DiskUsage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) EdgeTraffic(ctx context.Context, in *EdgeTrafficRequest, opts ...grpc.CallOption) (*EdgeTrafficResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EdgeTrafficResponse)
+	err := c.cc.Invoke(ctx, AgentService_EdgeTraffic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -758,6 +816,20 @@ type AgentServiceServer interface {
 	// from the account's home, as the account's uid. The records are written
 	// by the job runner inside the container, so they are customer data.
 	CronRunResults(context.Context, *CronRunResultsRequest) (*CronRunResultsResponse, error)
+	// Stats (Phase 1, PLAN P1-D13). All four are read-only and return
+	// cumulative counters with the time they were read; the API's worker
+	// turns them into rates.
+	// Host CPU, memory, load, network and accounts-filesystem space from
+	// /proc and statfs. Starts no processes.
+	HostMetrics(context.Context, *HostMetricsRequest) (*HostMetricsResponse, error)
+	// Usage of every running account container (Docker one-shot stats).
+	AccountMetrics(context.Context, *AccountMetricsRequest) (*AccountMetricsResponse, error)
+	// Bytes used by one account's home, walked as the account's uid without
+	// following symlinks, within an entry and time budget.
+	DiskUsage(context.Context, *DiskUsageRequest) (*DiskUsageResponse, error)
+	// Requests and response bytes per site host since Caddy started, from
+	// Caddy's own per-host metrics (no access log is written for sites).
+	EdgeTraffic(context.Context, *EdgeTrafficRequest) (*EdgeTrafficResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -890,6 +962,18 @@ func (UnimplementedAgentServiceServer) WriteCrontab(context.Context, *WriteCront
 }
 func (UnimplementedAgentServiceServer) CronRunResults(context.Context, *CronRunResultsRequest) (*CronRunResultsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CronRunResults not implemented")
+}
+func (UnimplementedAgentServiceServer) HostMetrics(context.Context, *HostMetricsRequest) (*HostMetricsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method HostMetrics not implemented")
+}
+func (UnimplementedAgentServiceServer) AccountMetrics(context.Context, *AccountMetricsRequest) (*AccountMetricsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AccountMetrics not implemented")
+}
+func (UnimplementedAgentServiceServer) DiskUsage(context.Context, *DiskUsageRequest) (*DiskUsageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DiskUsage not implemented")
+}
+func (UnimplementedAgentServiceServer) EdgeTraffic(context.Context, *EdgeTrafficRequest) (*EdgeTrafficResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EdgeTraffic not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -1632,6 +1716,78 @@ func _AgentService_CronRunResults_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_HostMetrics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HostMetricsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).HostMetrics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_HostMetrics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).HostMetrics(ctx, req.(*HostMetricsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AccountMetrics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AccountMetricsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AccountMetrics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AccountMetrics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AccountMetrics(ctx, req.(*AccountMetricsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DiskUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DiskUsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DiskUsage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DiskUsage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DiskUsage(ctx, req.(*DiskUsageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_EdgeTraffic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EdgeTrafficRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).EdgeTraffic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_EdgeTraffic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).EdgeTraffic(ctx, req.(*EdgeTrafficRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1794,6 +1950,22 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CronRunResults",
 			Handler:    _AgentService_CronRunResults_Handler,
+		},
+		{
+			MethodName: "HostMetrics",
+			Handler:    _AgentService_HostMetrics_Handler,
+		},
+		{
+			MethodName: "AccountMetrics",
+			Handler:    _AgentService_AccountMetrics_Handler,
+		},
+		{
+			MethodName: "DiskUsage",
+			Handler:    _AgentService_DiskUsage_Handler,
+		},
+		{
+			MethodName: "EdgeTraffic",
+			Handler:    _AgentService_EdgeTraffic_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

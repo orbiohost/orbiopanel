@@ -87,6 +87,8 @@ type dockerOps interface {
 	// tty starts an interactive command with a terminal in a running
 	// container. The caller must Close it.
 	tty(ctx context.Context, name string, spec ttySpec) (ttyConn, error)
+	// usage returns one-shot stats of every running managed container.
+	usage(ctx context.Context) ([]ctrUsage, error)
 }
 
 // execSpec is one command run inside an account container.

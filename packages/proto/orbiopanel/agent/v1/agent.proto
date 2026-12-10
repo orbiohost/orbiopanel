@@ -184,6 +184,21 @@ service AgentService {
   // from the account's home, as the account's uid. The records are written
   // by the job runner inside the container, so they are customer data.
   rpc CronRunResults(CronRunResultsRequest) returns (CronRunResultsResponse);
+
+  // Stats (Phase 1, PLAN P1-D13). All four are read-only and return
+  // cumulative counters with the time they were read; the API's worker
+  // turns them into rates.
+  // Host CPU, memory, load, network and accounts-filesystem space from
+  // /proc and statfs. Starts no processes.
+  rpc HostMetrics(HostMetricsRequest) returns (HostMetricsResponse);
+  // Usage of every running account container (Docker one-shot stats).
+  rpc AccountMetrics(AccountMetricsRequest) returns (AccountMetricsResponse);
+  // Bytes used by one account's home, walked as the account's uid without
+  // following symlinks, within an entry and time budget.
+  rpc DiskUsage(DiskUsageRequest) returns (DiskUsageResponse);
+  // Requests and response bytes per site host since Caddy started, from
+  // Caddy's own per-host metrics (no access log is written for sites).
+  rpc EdgeTraffic(EdgeTrafficRequest) returns (EdgeTrafficResponse);
 }
 
 enum FileKind {
@@ -925,4 +940,78 @@ message CronRun {
 message CronRunResultsResponse {
   // Oldest first.
   repeated CronRun runs = 1;
+}
+
+message HostMetricsRequest {
+  RequestMeta meta = 1;
+}
+
+message HostMetricsResponse {
+  int64 read_unix_nano = 1;
+  // CPU time spent not idle (all CPUs together) since boot.
+  double cpu_busy_seconds = 2;
+  uint32 cpu_count = 3;
+  uint64 memory_total_bytes = 4;
+  uint64 memory_available_bytes = 5;
+  double load1 = 6;
+  // Physical interfaces only (not lo, docker*, br-*, veth*).
+  uint64 net_rx_bytes = 7;
+  uint64 net_tx_bytes = 8;
+  // The filesystem that holds the account homes.
+  uint64 disk_total_bytes = 9;
+  uint64 disk_used_bytes = 10;
+}
+
+message AccountMetricsRequest {
+  RequestMeta meta = 1;
+}
+
+message AccountUsage {
+  // Account name (without the h_ prefix).
+  string account = 1;
+  int64 read_unix_nano = 2;
+  // Counters since the container started.
+  double cpu_seconds = 3;
+  uint64 net_rx_bytes = 4;
+  uint64 net_tx_bytes = 5;
+  uint64 disk_read_bytes = 6;
+  uint64 disk_write_bytes = 7;
+  // Memory in use now, without the reclaimable page cache.
+  uint64 memory_bytes = 8;
+  uint64 memory_limit_bytes = 9;
+}
+
+message AccountMetricsResponse {
+  // Running containers only; one that could not be read is left out.
+  repeated AccountUsage accounts = 1;
+}
+
+message DiskUsageRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message DiskUsageResponse {
+  // Allocated bytes (st_blocks), each hard-linked file counted once.
+  uint64 used_bytes = 1;
+  uint64 entries = 2;
+  // False when the walk hit its entry or time budget, or skipped
+  // directories it could not read: used_bytes is then a lower bound.
+  bool complete = 3;
+}
+
+message EdgeTrafficRequest {
+  RequestMeta meta = 1;
+}
+
+message HostTraffic {
+  // Lower-case host name as Caddy saw it.
+  string host = 1;
+  uint64 requests = 2;
+  uint64 response_bytes = 3;
+}
+
+message EdgeTrafficResponse {
+  int64 read_unix_nano = 1;
+  repeated HostTraffic hosts = 2;
 }
