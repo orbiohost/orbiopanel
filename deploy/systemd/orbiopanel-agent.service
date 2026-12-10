@@ -22,6 +22,8 @@ User=root
 Group=orbio-agent
 # ORBIO_OLS_IMAGE: the site image, pinned by digest
 # (orbiopanel/ols@sha256:...). Empty or unset turns account containers off.
+# ORBIO_NODE_IMAGE: the Node.js app image, pinned by digest
+# (orbiopanel/node@sha256:...). Empty or unset turns apps off.
 # ORBIO_PANEL_DOMAIN: the panel's host name (e.g. panel.example.com); must
 # match ORBIO_PUBLIC_URL in api.env. ORBIO_ACME_EMAIL: the contact address
 # for Let's Encrypt and ZeroSSL (it also turns on the ZeroSSL fallback).
@@ -32,7 +34,7 @@ ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/accoun
 ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/runtime
 # The edge: the agent writes Caddy's config to /etc/caddy/orbiopanel (see
 # caddy.service.d/orbiopanel.conf) and loads it through Caddy's admin socket.
-ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy --max-upload-mb 2048 --mariadb-socket /run/mysqld/mysqld.sock
+ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --node-image "${ORBIO_NODE_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy --max-upload-mb 2048 --mariadb-socket /run/mysqld/mysqld.sock
 Restart=on-failure
 RestartSec=2s
 

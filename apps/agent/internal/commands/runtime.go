@@ -30,6 +30,10 @@ type RuntimeConfig struct {
 	// PHPVersions the image offers, e.g. "8.4". Must match the image's
 	// PHP_VERSIONS build argument.
 	PHPVersions []string
+	// NodeImage is the Node.js app image (PLAN P2-D2); empty turns apps off.
+	NodeImage string
+	// NodeVersions the app image offers, e.g. "24" (its node-versions label).
+	NodeVersions []string
 }
 
 // DefaultRuntimeRoot is the production location of runtime config.
@@ -227,6 +231,26 @@ func ParsePHPVersions(s string) ([]string, error) {
 		}
 		if !phpVerRe.MatchString(v) {
 			return nil, fmt.Errorf("invalid PHP version %q (want e.g. 8.4)", v)
+		}
+		if !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+
+var nodeVerRe = regexp.MustCompile(`^[1-9][0-9]$`)
+
+// ParseNodeVersions parses a comma-separated list of Node.js major versions.
+func ParseNodeVersions(s string) ([]string, error) {
+	var out []string
+	for v := range strings.SplitSeq(s, ",") {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		if !nodeVerRe.MatchString(v) {
+			return nil, fmt.Errorf("invalid Node.js version %q (want a major version, e.g. 24)", v)
 		}
 		if !slices.Contains(out, v) {
 			out = append(out, v)

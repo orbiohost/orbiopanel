@@ -56,14 +56,16 @@ bin/caddy:
 
 ## --- site runtime image ------------------------------------------------
 OLS_IMAGE ?= orbiopanel/ols:dev
+NODE_IMAGE ?= orbiopanel/node:dev
 LITESPEED_KEY_FPR := 3E892522DB44E1B063D366C5011AA62DEDA1F085
 
 .PHONY: images
-images: ## Build the OpenLiteSpeed + PHP site image (OLS_IMAGE=orbiopanel/ols:dev)
+images: ## Build the site image (OLS_IMAGE=orbiopanel/ols:dev) and the Node.js app image (NODE_IMAGE=orbiopanel/node:dev)
 	@gpg --show-keys --with-colons deploy/images/ols/litespeed-archive-keyring.gpg 2>/dev/null \
 	  | grep -q '^fpr:::::::::$(LITESPEED_KEY_FPR):' \
 	  || { echo "LiteSpeed key fingerprint mismatch in deploy/images/ols"; exit 1; }
 	docker build -t "$(OLS_IMAGE)" deploy/images/ols
+	docker build -t "$(NODE_IMAGE)" deploy/images/node
 
 ## --- code generation ---------------------------------------------------
 .PHONY: gen gen-check
@@ -121,7 +123,7 @@ fuzz: ## Run each Go fuzz target for 30s
 	         FuzzRuntimeInputs:./apps/agent/internal/commands FuzzArchiveName:./apps/agent/internal/commands \
 	         FuzzDbNames:./apps/agent/internal/commands FuzzParseCaddyTraffic:./apps/agent/internal/commands \
 	         FuzzCronSchedule:./apps/agent/internal/commands FuzzCronSchedule:./apps/api/internal/validate \
-	         FuzzParseUpload:./apps/api/internal/certs; do \
+	         FuzzAppInputs:./apps/api/internal/validate FuzzParseUpload:./apps/api/internal/certs; do \
 	  go test -run '^$$' -fuzz "^$${t%%:*}$$" -fuzztime 30s "$${t#*:}"; \
 	done
 

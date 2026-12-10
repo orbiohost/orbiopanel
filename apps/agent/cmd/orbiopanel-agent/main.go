@@ -38,6 +38,8 @@ func run() error {
 	runtimeRoot := flag.String("runtime-root", commands.DefaultRuntimeRoot, "directory that holds each account's web server config")
 	olsImage := flag.String("ols-image", "", "site runtime image (pin by digest in production); empty turns account containers off")
 	phpVersions := flag.String("php-versions", "8.3,8.4,8.5,8.6", "PHP versions the site image offers (its PHP_VERSIONS build argument)")
+	nodeImage := flag.String("node-image", "", "Node.js app image reference (pin by digest in production); empty turns apps off")
+	nodeVersions := flag.String("node-versions", "22,24,26", "Node.js major versions the app image offers (its node-versions label)")
 	dockerHost := flag.String("docker-host", commands.DefaultDockerHost, "Docker Engine socket")
 	edgeDir := flag.String("edge-dir", "", "directory for Caddy's config and uploaded certificates (e.g. /etc/caddy/orbiopanel); empty turns the edge off")
 	caddySocket := flag.String("caddy-admin-socket", "/run/caddy/admin.sock", "Caddy's admin API Unix socket")
@@ -96,6 +98,10 @@ func run() error {
 		return fmt.Errorf("runtime root %q must be an absolute directory below / and not the accounts root", *runtimeRoot)
 	}
 	if rt.PHPVersions, err = commands.ParsePHPVersions(*phpVersions); err != nil {
+		return err
+	}
+	rt.NodeImage = *nodeImage
+	if rt.NodeVersions, err = commands.ParseNodeVersions(*nodeVersions); err != nil {
 		return err
 	}
 	var docker *commands.Docker

@@ -3502,7 +3502,9 @@ type SystemInfoResponse struct {
 	ServerTime           *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=server_time,json=serverTime,proto3" json:"server_time,omitempty"`
 	// PHP versions the site runtime offers, e.g. ["8.3", "8.4"]; empty when
 	// the agent has no runtime image configured.
-	PhpVersions   []string `protobuf:"bytes,14,rep,name=php_versions,json=phpVersions,proto3" json:"php_versions,omitempty"`
+	PhpVersions []string `protobuf:"bytes,14,rep,name=php_versions,json=phpVersions,proto3" json:"php_versions,omitempty"`
+	// Node.js major versions the app image offers (empty when apps are off).
+	NodeVersions  []string `protobuf:"bytes,15,rep,name=node_versions,json=nodeVersions,proto3" json:"node_versions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3631,6 +3633,13 @@ func (x *SystemInfoResponse) GetServerTime() *timestamppb.Timestamp {
 func (x *SystemInfoResponse) GetPhpVersions() []string {
 	if x != nil {
 		return x.PhpVersions
+	}
+	return nil
+}
+
+func (x *SystemInfoResponse) GetNodeVersions() []string {
+	if x != nil {
+		return x.NodeVersions
 	}
 	return nil
 }
@@ -7204,7 +7213,7 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x06locked\x18\x05 \x01(\bR\x06locked\x12'\n" +
 	"\x0fcontainer_state\x18\x06 \x01(\tR\x0econtainerState\"I\n" +
 	"\x11SystemInfoRequest\x124\n" +
-	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\"\x82\x04\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\"\xa7\x04\n" +
 	"\x12SystemInfoResponse\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12$\n" +
 	"\x0eos_pretty_name\x18\x02 \x01(\tR\fosPrettyName\x12%\n" +
@@ -7221,7 +7230,8 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\ragent_version\x18\f \x01(\tR\fagentVersion\x12;\n" +
 	"\vserver_time\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"serverTime\x12!\n" +
-	"\fphp_versions\x18\x0e \x03(\tR\vphpVersions\"\x9c\x01\n" +
+	"\fphp_versions\x18\x0e \x03(\tR\vphpVersions\x12#\n" +
+	"\rnode_versions\x18\x0f \x03(\tR\fnodeVersions\"\x9c\x01\n" +
 	"\x15CreateDatabaseRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
 	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x12\n" +

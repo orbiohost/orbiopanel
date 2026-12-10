@@ -615,6 +615,8 @@ message SystemInfoResponse {
   // PHP versions the site runtime offers, e.g. ["8.3", "8.4"]; empty when
   // the agent has no runtime image configured.
   repeated string php_versions = 14;
+  // Node.js major versions the app image offers (empty when apps are off).
+  repeated string node_versions = 15;
 }
 
 // A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.
