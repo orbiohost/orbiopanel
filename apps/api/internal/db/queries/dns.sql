@@ -29,6 +29,12 @@ INSERT INTO dns_zones (account_id, name) VALUES (@account_id, @name) RETURNING *
 -- name: TouchDNSZone :exec
 UPDATE dns_zones SET updated_at = now() WHERE id = @id;
 
+-- name: SetDNSZoneDNSSEC :one
+UPDATE dns_zones SET dnssec = @dnssec WHERE id = @id RETURNING *;
+
+-- name: DeleteDNSRecordsOfZone :exec
+DELETE FROM dns_records WHERE zone_id = @zone_id;
+
 -- name: DeleteDNSZone :exec
 DELETE FROM dns_zones WHERE id = @id;
 

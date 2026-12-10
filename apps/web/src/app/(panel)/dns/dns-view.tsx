@@ -37,7 +37,7 @@ import {
 } from "@orbiopanel/ui/components/select"
 import { Skeleton } from "@orbiopanel/ui/components/skeleton"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, MoreHorizontal, Network, Plus } from "lucide-react"
+import { ArrowLeft, FileUp, MoreHorizontal, Network, Plus } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useId, useMemo, useState } from "react"
@@ -55,6 +55,8 @@ import { api } from "@/lib/api/client"
 import { call } from "@/lib/api/errors"
 import { keys, type DNSRecord, type DNSZone, type HostingAccount } from "@/lib/queries"
 import { dnsRecordSchema, dnsZoneSchema } from "@/lib/schemas"
+
+import { DNSSECCard, ImportZoneDialog } from "./dns-extras"
 
 const TYPES = ["A", "AAAA", "CNAME", "MX", "TXT", "SRV", "CAA", "NS"] as const
 
@@ -358,6 +360,7 @@ function ZoneDetail({
   const ro = readOnly(account)
   const [editing, setEditing] = useState<DNSRecord | "new" | null>(null)
   const [removing, setRemoving] = useState<DNSRecord | null>(null)
+  const [importing, setImporting] = useState(false)
   const zone = useQuery({
     queryKey: keys.dnsZone(zoneId),
     queryFn: () => call(api.GET("/api/v1/dns/zones/{id}", { params: { path: { id: zoneId } } })),
@@ -447,13 +450,29 @@ function ZoneDetail({
             {name}
           </h2>
           <Nameservers names={d.nameservers ?? []} />
+          <DNSSECCard
+            zoneId={zoneId}
+            zoneName={name}
+            enabled={d.zone.dnssec}
+            keys={d.keys}
+            readOnly={ro}
+            onChanged={refresh}
+          />
           <Card>
             <CardHeader>
               <CardTitle>
                 <h2>{t("records_title")}</h2>
               </CardTitle>
               <CardDescription>{t("records_desc")}</CardDescription>
-              <CardAction>
+              <CardAction className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setImporting(true)}
+                  disabled={ro}
+                  data-testid="import-zone"
+                >
+                  <FileUp /> {t("import")}
+                </Button>
                 <Button
                   onClick={() => setEditing("new")}
                   disabled={ro || (d.records?.length ?? 0) >= d.limit}
@@ -477,6 +496,14 @@ function ZoneDetail({
           </Card>
         </>
       )}
+      {importing ? (
+        <ImportZoneDialog
+          zoneId={zoneId}
+          zoneName={name}
+          onClose={() => setImporting(false)}
+          onImported={refresh}
+        />
+      ) : null}
       {editing ? (
         <RecordSheet
           zoneId={zoneId}

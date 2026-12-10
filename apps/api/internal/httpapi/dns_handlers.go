@@ -37,6 +37,7 @@ type dnsZoneBody struct {
 	AccountID uuid.UUID `json:"account_id"`
 	Name      string    `json:"name" example:"example.com"`
 	Records   int       `json:"records" doc:"How many records the zone has (besides SOA and NS)"`
+	DNSSEC    bool      `json:"dnssec" doc:"Whether the zone is signed"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -55,6 +56,13 @@ type dnsZoneDetail struct {
 	Records     []dnsRecordBody `json:"records"`
 	Nameservers []string        `json:"nameservers" doc:"Give these to the domain's registrar"`
 	Limit       int             `json:"limit" doc:"How many records the zone may have"`
+	Keys        *dnsKeysBody    `json:"keys,omitempty" doc:"For a signed zone: what to give the registrar"`
+}
+
+type dnsKeysBody struct {
+	DS          []string `json:"ds" doc:"DS records (SHA-256), as most registrars ask for them"`
+	DNSKEY      []string `json:"dnskey" doc:"The key-signing keys, for registrars that ask for keys instead"`
+	Unavailable bool     `json:"unavailable" doc:"PowerDNS could not be asked; try again later"`
 }
 
 type dnsRecordIn struct {
@@ -167,7 +175,7 @@ func (s *Server) dnsTx(ctx context.Context, fn func(q *sqlc.Queries) (sqlc.DnsZo
 		if err != nil {
 			return err
 		}
-		if err := s.DNS.Sync(ctx, z.Name, rrsets(z.Name, rows)); err != nil {
+		if err := s.DNS.Sync(ctx, z.Name, rrsets(z.Name, rows), z.Dnssec); err != nil {
 			s.Log.Warn("dns.sync", "zone", z.Name, "err", err)
 			return apiErr(http.StatusBadGateway, "dns_unavailable")
 		}
@@ -270,11 +278,22 @@ func (s *Server) dnsDetail(ctx context.Context, z sqlc.DnsZone) (*dnsZoneDetail,
 		return nil, errInternal()
 	}
 	d := &dnsZoneDetail{
-		Zone:    dnsZoneBody{ID: z.ID, AccountID: z.AccountID, Name: z.Name, Records: len(rows), CreatedAt: z.CreatedAt, UpdatedAt: z.UpdatedAt},
+		Zone:    dnsZoneBody{ID: z.ID, AccountID: z.AccountID, Name: z.Name, Records: len(rows), DNSSEC: z.Dnssec, CreatedAt: z.CreatedAt, UpdatedAt: z.UpdatedAt},
 		Records: make([]dnsRecordBody, 0, len(rows)), Nameservers: s.dnsNameservers(), Limit: MaxDNSRecordsPerZone,
 	}
 	for _, r := range rows {
 		d.Records = append(d.Records, toDNSRecord(r))
+	}
+	if z.Dnssec {
+		d.Keys = &dnsKeysBody{DS: []string{}, DNSKEY: []string{}}
+		if s.DNS == nil {
+			d.Keys.Unavailable = true
+		} else if k, err := s.DNS.Keys(ctx, z.Name); err != nil {
+			s.Log.Warn("dns.keys", "zone", z.Name, "err", err)
+			d.Keys.Unavailable = true
+		} else {
+			d.Keys.DS, d.Keys.DNSKEY = k.DS, k.DNSKEY
+		}
 	}
 	return d, nil
 }
@@ -312,7 +331,7 @@ func (s *Server) registerDNS() {
 			o.Body.Enabled, o.Body.Limit, o.Body.Nameservers = s.DNS != nil, MaxDNSZonesPerAccount, s.dnsNameservers()
 			o.Body.Items, o.Body.ServerIPs = make([]dnsZoneBody, 0, len(rows)), []string{}
 			for _, z := range rows {
-				o.Body.Items = append(o.Body.Items, dnsZoneBody{ID: z.ID, AccountID: z.AccountID, Name: z.Name, Records: int(z.Records), CreatedAt: z.CreatedAt, UpdatedAt: z.UpdatedAt})
+				o.Body.Items = append(o.Body.Items, dnsZoneBody{ID: z.ID, AccountID: z.AccountID, Name: z.Name, Records: int(z.Records), DNSSEC: z.Dnssec, CreatedAt: z.CreatedAt, UpdatedAt: z.UpdatedAt})
 			}
 			if s.Cfg != nil {
 				for _, ip := range s.Cfg.ServerIPs {
@@ -524,4 +543,7 @@ func (s *Server) registerDNS() {
 			s.auditDNS(ctx, "dns.record.delete", "dns_zone", z.ID.String(), map[string]any{"account": a.Name, "zone": z.Name, "name": old.Name, "type": old.Type, "content": old.Content}, err)
 			return nil, err
 		})
+
+	s.registerDNSSEC(tags)
+	s.registerDNSImport(tags)
 }

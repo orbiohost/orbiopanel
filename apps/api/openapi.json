@@ -1640,6 +1640,155 @@
         ],
         "type": "object"
       },
+      "DnsImportProblem": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "line": {
+            "description": "Line of the zone file; 0 for the file as a whole",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line",
+          "code"
+        ],
+        "type": "object"
+      },
+      "DnsImportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "exists": {
+            "description": "The zone already has this record; it is left as it is",
+            "type": "boolean"
+          },
+          "line": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priority": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ttl": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "name",
+          "type",
+          "content",
+          "ttl",
+          "exists"
+        ],
+        "type": "object"
+      },
+      "DnsImportResult": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "errors": {
+            "description": "Lines that are wrong; nothing is imported while there are any",
+            "items": {
+              "$ref": "#/components/schemas/DnsImportProblem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DnsImportRecord"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "removed": {
+            "description": "Records that replace would delete",
+            "format": "int64",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Lines left out on purpose (SOA, apex NS, other types and classes, repeats)",
+            "items": {
+              "$ref": "#/components/schemas/DnsImportProblem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Records the zone would have afterwards",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "records",
+          "skipped",
+          "errors",
+          "added",
+          "removed",
+          "total"
+        ],
+        "type": "object"
+      },
+      "DnsKeysBody": {
+        "additionalProperties": false,
+        "properties": {
+          "dnskey": {
+            "description": "The key-signing keys, for registrars that ask for keys instead",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "ds": {
+            "description": "DS records (SHA-256), as most registrars ask for them",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "unavailable": {
+            "description": "PowerDNS could not be asked; try again later",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ds",
+          "dnskey",
+          "unavailable"
+        ],
+        "type": "object"
+      },
       "DnsRecordBody": {
         "additionalProperties": false,
         "properties": {
@@ -1760,6 +1909,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "dnssec": {
+            "description": "Whether the zone is signed",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -1784,6 +1937,7 @@
           "account_id",
           "name",
           "records",
+          "dnssec",
           "created_at",
           "updated_at"
         ],
@@ -1792,6 +1946,10 @@
       "DnsZoneDetail": {
         "additionalProperties": false,
         "properties": {
+          "keys": {
+            "$ref": "#/components/schemas/DnsKeysBody",
+            "description": "For a signed zone: what to give the registrar"
+          },
           "limit": {
             "description": "How many records the zone may have",
             "format": "int64",
@@ -2523,6 +2681,42 @@
         },
         "required": [
           "path"
+        ],
+        "type": "object"
+      },
+      "InBody": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "description": "Sign the zone. Turning it off while the registrar still has the DS record makes the domain fail to resolve.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "InBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "description": "Only show what would happen",
+            "type": "boolean"
+          },
+          "replace": {
+            "description": "Delete the zone's records that are not in the file (default: add to them)",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "The zone in BIND format; names without a dot are relative to the zone",
+            "maxLength": 1048576,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
         ],
         "type": "object"
       },
@@ -9382,6 +9576,120 @@
           }
         ],
         "summary": "A DNS zone with its records",
+        "tags": [
+          "dns"
+        ]
+      }
+    },
+    "/api/v1/dns/zones/{id}/dnssec": {
+      "put": {
+        "operationId": "setDNSSEC",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsZoneDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Turn DNSSEC on or off for a zone",
+        "tags": [
+          "dns"
+        ]
+      }
+    },
+    "/api/v1/dns/zones/{id}/import": {
+      "post": {
+        "operationId": "importDNSZone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsImportResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Import records from a zone file",
         "tags": [
           "dns"
         ]

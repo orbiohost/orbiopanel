@@ -73,7 +73,7 @@ func (q *Queries) CreateDNSRecord(ctx context.Context, arg CreateDNSRecordParams
 }
 
 const createDNSZone = `-- name: CreateDNSZone :one
-INSERT INTO dns_zones (account_id, name) VALUES ($1, $2) RETURNING id, account_id, name, created_at, updated_at
+INSERT INTO dns_zones (account_id, name) VALUES ($1, $2) RETURNING id, account_id, name, created_at, updated_at, dnssec
 `
 
 type CreateDNSZoneParams struct {
@@ -90,6 +90,7 @@ func (q *Queries) CreateDNSZone(ctx context.Context, arg CreateDNSZoneParams) (D
 		&i.Name,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Dnssec,
 	)
 	return i, err
 }
@@ -130,6 +131,15 @@ func (q *Queries) DeleteDNSRecord(ctx context.Context, arg DeleteDNSRecordParams
 	return err
 }
 
+const deleteDNSRecordsOfZone = `-- name: DeleteDNSRecordsOfZone :exec
+DELETE FROM dns_records WHERE zone_id = $1
+`
+
+func (q *Queries) DeleteDNSRecordsOfZone(ctx context.Context, zoneID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDNSRecordsOfZone, zoneID)
+	return err
+}
+
 const deleteDNSZone = `-- name: DeleteDNSZone :exec
 DELETE FROM dns_zones WHERE id = $1
 `
@@ -165,7 +175,7 @@ func (q *Queries) GetDNSRecord(ctx context.Context, arg GetDNSRecordParams) (Dns
 }
 
 const getDNSZone = `-- name: GetDNSZone :one
-SELECT id, account_id, name, created_at, updated_at FROM dns_zones WHERE id = $1
+SELECT id, account_id, name, created_at, updated_at, dnssec FROM dns_zones WHERE id = $1
 `
 
 func (q *Queries) GetDNSZone(ctx context.Context, id uuid.UUID) (DnsZone, error) {
@@ -177,6 +187,7 @@ func (q *Queries) GetDNSZone(ctx context.Context, id uuid.UUID) (DnsZone, error)
 		&i.Name,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Dnssec,
 	)
 	return i, err
 }
@@ -239,7 +250,7 @@ func (q *Queries) ListDNSRecords(ctx context.Context, zoneID uuid.UUID) ([]DnsRe
 }
 
 const listDNSZones = `-- name: ListDNSZones :many
-SELECT z.id, z.account_id, z.name, z.created_at, z.updated_at, (SELECT count(*) FROM dns_records r WHERE r.zone_id = z.id)::int AS records
+SELECT z.id, z.account_id, z.name, z.created_at, z.updated_at, z.dnssec, (SELECT count(*) FROM dns_records r WHERE r.zone_id = z.id)::int AS records
 FROM dns_zones z WHERE z.account_id = $1 ORDER BY z.name
 `
 
@@ -249,6 +260,7 @@ type ListDNSZonesRow struct {
 	Name      string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Dnssec    bool
 	Records   int32
 }
 
@@ -267,6 +279,7 @@ func (q *Queries) ListDNSZones(ctx context.Context, accountID uuid.UUID) ([]List
 			&i.Name,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Dnssec,
 			&i.Records,
 		); err != nil {
 			return nil, err
@@ -280,7 +293,7 @@ func (q *Queries) ListDNSZones(ctx context.Context, accountID uuid.UUID) ([]List
 }
 
 const lockDNSZone = `-- name: LockDNSZone :one
-SELECT id, account_id, name, created_at, updated_at FROM dns_zones WHERE id = $1 FOR UPDATE
+SELECT id, account_id, name, created_at, updated_at, dnssec FROM dns_zones WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockDNSZone(ctx context.Context, id uuid.UUID) (DnsZone, error) {
@@ -292,6 +305,30 @@ func (q *Queries) LockDNSZone(ctx context.Context, id uuid.UUID) (DnsZone, error
 		&i.Name,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Dnssec,
+	)
+	return i, err
+}
+
+const setDNSZoneDNSSEC = `-- name: SetDNSZoneDNSSEC :one
+UPDATE dns_zones SET dnssec = $1 WHERE id = $2 RETURNING id, account_id, name, created_at, updated_at, dnssec
+`
+
+type SetDNSZoneDNSSECParams struct {
+	Dnssec bool
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetDNSZoneDNSSEC(ctx context.Context, arg SetDNSZoneDNSSECParams) (DnsZone, error) {
+	row := q.db.QueryRow(ctx, setDNSZoneDNSSEC, arg.Dnssec, arg.ID)
+	var i DnsZone
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Dnssec,
 	)
 	return i, err
 }

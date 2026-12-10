@@ -1,5 +1,5 @@
 // Package pdnstest is a tiny in-memory PowerDNS HTTP API for tests: zones
-// with RRsets; create, read, patch and delete.
+// with RRsets; create, read, patch, delete, and DNSSEC on or off with keys.
 package pdnstest
 
 import (
@@ -18,14 +18,15 @@ const Key = "test-key"
 
 // Fake holds the zones; Fail makes every call answer 500.
 type Fake struct {
-	mu    sync.Mutex
-	zones map[string][]pdns.RRSet
-	Fail  bool
+	mu     sync.Mutex
+	zones  map[string][]pdns.RRSet
+	signed map[string]bool
+	Fail   bool
 }
 
 // Start serves a Fake until the test ends; it returns it and its URL.
 func Start(t testing.TB) (*Fake, string) {
-	f := &Fake{zones: map[string][]pdns.RRSet{}}
+	f := &Fake{zones: map[string][]pdns.RRSet{}, signed: map[string]bool{}}
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	return f, srv.URL
@@ -44,6 +45,13 @@ func (f *Fake) Zone(name string) map[string]pdns.RRSet {
 		out[s.Name+"/"+s.Type] = s
 	}
 	return out
+}
+
+// Signed says whether a zone is signed (DNSSEC).
+func (f *Fake) Signed(name string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.signed[strings.TrimSuffix(name, ".")+"."]
 }
 
 // SetFail turns failures on or off.
@@ -78,17 +86,41 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.zones[z.Name] = []pdns.RRSet{{Name: z.Name, Type: "SOA"}}
 		w.WriteHeader(http.StatusCreated)
 	case strings.HasPrefix(r.URL.Path, pre+"/"):
-		name := strings.TrimPrefix(r.URL.Path, pre+"/")
+		name, sub, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, pre+"/"), "/")
 		sets, ok := f.zones[name]
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
+		if sub == "cryptokeys" && r.Method == http.MethodGet {
+			keys := []map[string]any{}
+			if f.signed[name] {
+				keys = append(keys, map[string]any{
+					"keytype": "csk", "active": true, "dnskey": "257 3 13 dGVzdA==",
+					"ds": []string{"1234 13 2 " + strings.Repeat("ab", 32), "1234 13 4 " + strings.Repeat("cd", 48)},
+				})
+			}
+			_ = json.NewEncoder(w).Encode(keys)
+			return
+		} else if sub != "" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
 		switch r.Method {
 		case http.MethodGet:
-			_ = json.NewEncoder(w).Encode(map[string]any{"rrsets": sets})
+			_ = json.NewEncoder(w).Encode(map[string]any{"rrsets": sets, "dnssec": f.signed[name]})
+		case http.MethodPut:
+			var z struct {
+				DNSSEC *bool `json:"dnssec"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&z)
+			if z.DNSSEC != nil {
+				f.signed[name] = *z.DNSSEC
+			}
+			w.WriteHeader(http.StatusNoContent)
 		case http.MethodDelete:
 			delete(f.zones, name)
+			delete(f.signed, name)
 			w.WriteHeader(http.StatusNoContent)
 		case http.MethodPatch:
 			var p struct {

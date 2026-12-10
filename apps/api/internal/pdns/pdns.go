@@ -107,12 +107,15 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) (in
 func zoneID(zone string) string { return url.PathEscape(strings.TrimSuffix(zone, ".") + ".") }
 
 // Sync makes the zone exist with exactly these RRsets plus its SOA and apex
-// NS (made from the client's settings). rrsets must not hold SOA or apex NS.
-func (c *Client) Sync(ctx context.Context, zone string, rrsets []RRSet) error {
+// NS (made from the client's settings), signed or not as dnssec says (PLAN
+// P3-D3; PowerDNS makes one ECDSA P-256 key when signing is turned on and
+// drops the keys when it is turned off). rrsets must not hold SOA or apex NS.
+func (c *Client) Sync(ctx context.Context, zone string, rrsets []RRSet, dnssec bool) error {
 	zone = strings.TrimSuffix(strings.ToLower(zone), ".")
 	apex := zone + "."
 	var cur struct {
 		RRSets []RRSet `json:"rrsets"`
+		DNSSEC bool    `json:"dnssec"`
 	}
 	st, err := c.do(ctx, http.MethodGet, "/zones/"+zoneID(zone), nil, &cur)
 	if err != nil {
@@ -146,8 +149,48 @@ func (c *Client) Sync(ctx context.Context, zone string, rrsets []RRSet) error {
 		patch = append(patch, RRSet{Name: s.Name, Type: s.Type, ChangeType: "DELETE", Records: []Record{}})
 	}
 	slices.SortStableFunc(patch, func(a, b RRSet) int { return strings.Compare(a.ChangeType, b.ChangeType) }) // DELETE first
-	_, err = c.do(ctx, http.MethodPatch, "/zones/"+zoneID(zone), map[string]any{"rrsets": patch}, nil)
+	if _, err = c.do(ctx, http.MethodPatch, "/zones/"+zoneID(zone), map[string]any{"rrsets": patch}, nil); err != nil {
+		return err
+	}
+	if cur.DNSSEC != dnssec {
+		_, err = c.do(ctx, http.MethodPut, "/zones/"+zoneID(zone), map[string]any{"dnssec": dnssec}, nil)
+	}
 	return err
+}
+
+// Keys are what a registrar needs for a signed zone: DS records (SHA-256
+// digests) and the DNSKEY records they come from, for registrars that take
+// keys instead.
+type Keys struct {
+	DS     []string
+	DNSKEY []string
+}
+
+// Keys returns a signed zone's active key-signing keys; none if unsigned.
+func (c *Client) Keys(ctx context.Context, zone string) (Keys, error) {
+	var keys []struct {
+		KeyType string   `json:"keytype"`
+		Active  bool     `json:"active"`
+		DNSKEY  string   `json:"dnskey"`
+		DS      []string `json:"ds"`
+	}
+	k := Keys{DS: []string{}, DNSKEY: []string{}}
+	st, err := c.do(ctx, http.MethodGet, "/zones/"+zoneID(zone)+"/cryptokeys", nil, &keys)
+	if err != nil || st == http.StatusNotFound {
+		return k, err
+	}
+	for _, key := range keys {
+		if !key.Active || (key.KeyType != "ksk" && key.KeyType != "csk") {
+			continue
+		}
+		k.DNSKEY = append(k.DNSKEY, key.DNSKEY)
+		for _, ds := range key.DS {
+			if f := strings.Fields(ds); len(f) == 4 && f[2] == "2" { // digest type 2 = SHA-256
+				k.DS = append(k.DS, ds)
+			}
+		}
+	}
+	return k, nil
 }
 
 // Delete removes a zone; a zone that is not there is fine.

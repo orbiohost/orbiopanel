@@ -1179,6 +1179,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dns/zones/{id}/dnssec": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn DNSSEC on or off for a zone */
+        put: operations["setDNSSEC"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dns/zones/{id}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import records from a zone file */
+        post: operations["importDNSZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dns/zones/{id}/records": {
         parameters: {
             query?: never;
@@ -2605,6 +2639,54 @@ export interface components {
             /** @description Add this to the repository as a read-only deploy key */
             public_key: string;
         };
+        DnsImportProblem: {
+            code: string;
+            /**
+             * Format: int64
+             * @description Line of the zone file; 0 for the file as a whole
+             */
+            line: number;
+        };
+        DnsImportRecord: {
+            content: string;
+            /** @description The zone already has this record; it is left as it is */
+            exists: boolean;
+            /** Format: int64 */
+            line: number;
+            name: string;
+            /** Format: int64 */
+            priority?: number;
+            /** Format: int64 */
+            ttl: number;
+            type: string;
+        };
+        DnsImportResult: {
+            /** Format: int64 */
+            added: number;
+            /** @description Lines that are wrong; nothing is imported while there are any */
+            errors: components["schemas"]["DnsImportProblem"][] | null;
+            records: components["schemas"]["DnsImportRecord"][] | null;
+            /**
+             * Format: int64
+             * @description Records that replace would delete
+             */
+            removed: number;
+            /** @description Lines left out on purpose (SOA, apex NS, other types and classes, repeats) */
+            skipped: components["schemas"]["DnsImportProblem"][] | null;
+            /**
+             * Format: int64
+             * @description Records the zone would have afterwards
+             */
+            total: number;
+        };
+        DnsKeysBody: {
+            /** @description The key-signing keys, for registrars that ask for keys instead */
+            dnskey: string[] | null;
+            /** @description DS records (SHA-256), as most registrars ask for them */
+            ds: string[] | null;
+            /** @description PowerDNS could not be asked; try again later */
+            unavailable: boolean;
+        };
         DnsRecordBody: {
             /**
              * @description Host names end with a dot; TXT is the text itself, unquoted
@@ -2658,6 +2740,8 @@ export interface components {
             account_id: string;
             /** Format: date-time */
             created_at: string;
+            /** @description Whether the zone is signed */
+            dnssec: boolean;
             id: string;
             /** @example example.com */
             name: string;
@@ -2670,6 +2754,8 @@ export interface components {
             updated_at: string;
         };
         DnsZoneDetail: {
+            /** @description For a signed zone: what to give the registrar */
+            keys?: components["schemas"]["DnsKeysBody"];
             /**
              * Format: int64
              * @description How many records the zone may have
@@ -2933,6 +3019,18 @@ export interface components {
              * @example backups/site.sql.gz
              */
             path: string;
+        };
+        InBody: {
+            /** @description Sign the zone. Turning it off while the registrar still has the DS record makes the domain fail to resolve. */
+            enabled: boolean;
+        };
+        InBody1: {
+            /** @description Only show what would happen */
+            dry_run?: boolean;
+            /** @description Delete the zone's records that are not in the file (default: add to them) */
+            replace?: boolean;
+            /** @description The zone in BIND format; names without a dot are relative to the zone */
+            text: string;
         };
         InfoOutBody: {
             agent_version: string;
@@ -3716,6 +3814,10 @@ export type DeleteInBody = components['schemas']['DeleteInBody'];
 export type DeleteInBody1 = components['schemas']['DeleteInBody1'];
 export type DeployInBody = components['schemas']['DeployInBody'];
 export type DeployKeyBody = components['schemas']['DeployKeyBody'];
+export type DnsImportProblem = components['schemas']['DnsImportProblem'];
+export type DnsImportRecord = components['schemas']['DnsImportRecord'];
+export type DnsImportResult = components['schemas']['DnsImportResult'];
+export type DnsKeysBody = components['schemas']['DnsKeysBody'];
 export type DnsRecordBody = components['schemas']['DnsRecordBody'];
 export type DnsRecordIn = components['schemas']['DnsRecordIn'];
 export type DnsZoneBody = components['schemas']['DnsZoneBody'];
@@ -3746,6 +3848,8 @@ export type HostKeyBody = components['schemas']['HostKeyBody'];
 export type HostOutBody = components['schemas']['HostOutBody'];
 export type HostPoint = components['schemas']['HostPoint'];
 export type ImportInBody = components['schemas']['ImportInBody'];
+export type InBody = components['schemas']['InBody'];
+export type InBody1 = components['schemas']['InBody1'];
 export type InfoOutBody = components['schemas']['InfoOutBody'];
 export type InstallInBody = components['schemas']['InstallInBody'];
 export type InstallOutBody = components['schemas']['InstallOutBody'];
@@ -6629,6 +6733,76 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setDNSSEC: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZoneDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    importDNSZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InBody1"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsImportResult"];
+                };
             };
             /** @description Error */
             default: {

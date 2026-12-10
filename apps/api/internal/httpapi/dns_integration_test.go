@@ -108,11 +108,60 @@ func TestDNSZones(t *testing.T) {
 		t.Fatalf("a refused record was stored: %v", d["records"])
 	}
 
+	// DNSSEC: on signs the zone in PowerDNS and shows the DS; off unsigns.
+	zurl := "/api/v1/dns/zones/" + zid
+	d = b.must(200, "PUT", zurl+"/dnssec", map[string]any{"enabled": true})
+	keys, _ := d["keys"].(map[string]any)
+	if !fake.Signed(zone) || d["zone"].(map[string]any)["dnssec"] != true || keys == nil || len(keys["ds"].([]any)) != 1 || len(keys["dnskey"].([]any)) != 1 {
+		t.Fatalf("dnssec on: %v signed=%v", d, fake.Signed(zone))
+	}
+	ob.must(404, "PUT", zurl+"/dnssec", map[string]any{"enabled": false})
+	// A record change keeps the zone signed (Sync sends the flag each time).
+	keep := b.must(201, "POST", recs, map[string]any{"name": "keep", "type": "A", "content": "192.0.2.5"})
+	if !fake.Signed(zone) {
+		t.Fatal("record change unsigned the zone")
+	}
+	b.must(204, "DELETE", recs+"/"+keep["id"].(string), nil)
+	if d = b.must(200, "PUT", zurl+"/dnssec", map[string]any{"enabled": false}); fake.Signed(zone) || d["keys"] != nil {
+		t.Fatalf("dnssec off: %v", d)
+	}
+
+	// Import: a dry run changes nothing; errors refuse the import; merge adds,
+	// replace removes what the file does not have.
+	imp := zurl + "/import"
+	file := "$TTL 300\n@ IN SOA a. b. 1 2 3 4 5\n@ NS ns.other.net.\n@ A 203.0.113.7\nftp CNAME @\n@ MX 10 mail\nmail A 192.0.2.10\nold PTR x.example.net.\n"
+	plan := b.must(200, "POST", imp, map[string]any{"text": file, "dry_run": true})
+	if plan["added"] != float64(3) || plan["total"] != float64(8) || len(plan["skipped"].([]any)) != 3 || len(plan["errors"].([]any)) != 0 {
+		t.Fatalf("dry run %v", plan)
+	}
+	if fake.Zone(zone)["ftp."+zone+"./CNAME"].Name != "" {
+		t.Fatal("dry run changed pdns")
+	}
+	if _, r := b.do("POST", imp, map[string]any{"text": "www CNAME @\n"}); r["detail"] != "dns_import_invalid" {
+		t.Fatalf("cname next to www A imported: %v", r)
+	}
+	if bad := b.must(200, "POST", imp, map[string]any{"text": "www CNAME @\n", "dry_run": true}); len(bad["errors"].([]any)) != 1 {
+		t.Fatalf("cname conflict not shown: %v", bad)
+	}
+	if r := b.must(200, "POST", imp, map[string]any{"text": file}); r["added"] != float64(3) {
+		t.Fatalf("merge %v", r)
+	}
+	if c := fake.Zone(zone)["ftp."+zone+"./CNAME"]; len(c.Records) != 1 || c.TTL != 300 {
+		t.Fatalf("imported cname %v", c)
+	}
+	r := b.must(200, "POST", imp, map[string]any{"text": file, "replace": true})
+	if r["removed"] != float64(4) || r["added"] != float64(0) || r["total"] != float64(4) {
+		t.Fatalf("replace %v", r)
+	}
+	if z := fake.Zone(zone); z["www."+zone+"./A"].Name != "" || z["mail."+zone+"./A"].Name == "" {
+		t.Fatalf("after replace %v", z)
+	}
+
 	b.must(204, "DELETE", "/api/v1/dns/zones/"+zid, nil)
 	if fake.Zone(zone) != nil {
 		t.Fatal("zone still in pdns")
 	}
-	for _, a := range []string{"dns.zone.create", "dns.record.create", "dns.record.update", "dns.record.delete", "dns.zone.delete"} {
+	for _, a := range []string{"dns.zone.create", "dns.record.create", "dns.record.update", "dns.record.delete", "dns.zone.delete", "dns.dnssec.on", "dns.dnssec.off", "dns.zone.import"} {
 		if e.auditCount(a, zid) < 1 {
 			t.Errorf("audit %s missing", a)
 		}

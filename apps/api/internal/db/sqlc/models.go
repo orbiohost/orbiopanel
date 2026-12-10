@@ -198,6 +198,7 @@ type DnsZone struct {
 	Name      string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Dnssec    bool
 }
 
 type Domain struct {

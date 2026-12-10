@@ -75,6 +75,28 @@ test("a DNS zone is served and its records can be changed", async ({ page, user 
     await page.keyboard.press("Escape")
     await axe(page, "dns zone")
 
+    // DNSSEC: turning it on shows a SHA-256 DS record (algorithm 13, P-256).
+    await page.getByRole("button", { name: "Turn on DNSSEC" }).click()
+    await expect(page.getByText("DNSSEC turned on")).toBeVisible()
+    await expect(page.getByTestId("dnssec-on")).toBeVisible()
+    await expect(page.getByTestId("dnssec-ds").first()).toHaveText(/^\d+ 13 2 [0-9a-f]{64}$/)
+
+    // Import: the preview lists what is left out; the records are then served.
+    await page.getByTestId("import-zone").click()
+    const imp = page.getByRole("dialog", { name: "Import a zone file" })
+    await imp
+      .getByLabel("Zone file")
+      .fill(
+        `$TTL 300\n@ IN SOA a. b. 1 2 3 4 5\nftp IN CNAME @\nshop 600 IN A 192.0.2.44\nold PTR x.example.net.\n`,
+      )
+    await imp.getByRole("button", { name: "Preview" }).click()
+    await expect(imp.getByTestId("import-preview")).toContainText("2 records added")
+    await expect(imp.getByText("2 lines left out")).toBeVisible()
+    await imp.getByRole("button", { name: "Import", exact: true }).click()
+    await expect(page.getByText("Imported: 2 added, 0 removed")).toBeVisible()
+    await expect.poll(() => answers(() => dns.resolve4(`shop.${zone}`))).toEqual(["192.0.2.44"])
+    expect(await dns.resolveCname(`ftp.${zone}`)).toEqual([zone])
+
     // Deleting the www record and then the zone.
     const www = page.getByRole("row").filter({ hasText: "www" }).filter({ hasText: "A" }).first()
     await www.getByRole("button", { name: /^Actions for www/ }).click()

@@ -127,7 +127,8 @@ fuzz: ## Run each Go fuzz target for 30s
 	         FuzzRuntimeInputs:./apps/agent/internal/commands FuzzArchiveName:./apps/agent/internal/commands \
 	         FuzzDbNames:./apps/agent/internal/commands FuzzParseCaddyTraffic:./apps/agent/internal/commands \
 	         FuzzCronSchedule:./apps/agent/internal/commands FuzzCronSchedule:./apps/api/internal/validate \
-	         FuzzAppInputs:./apps/api/internal/validate FuzzAgentGitInputs:./apps/agent/internal/commands FuzzParseUpload:./apps/api/internal/certs; do \
+	         FuzzAppInputs:./apps/api/internal/validate FuzzAgentGitInputs:./apps/agent/internal/commands FuzzParseUpload:./apps/api/internal/certs \
+	         FuzzParseZoneFile:./apps/api/internal/validate; do \
 	  go test -run '^$$' -fuzz "^$${t%%:*}$$" -fuzztime 30s "$${t#*:}"; \
 	done
 
