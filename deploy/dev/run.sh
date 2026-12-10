@@ -74,7 +74,8 @@ else
   start agent sudo bin/orbiopanel-agent "${agent_args[@]}" --accounts-root /srv/orbiopanel-dev/accounts \
     --runtime-root /srv/orbiopanel-dev/runtime --ols-image "${ORBIO_OLS_IMAGE:-orbiopanel/ols:dev}" \
     --node-image "${ORBIO_NODE_IMAGE:-orbiopanel/node:dev}" \
-    --python-image "${ORBIO_PYTHON_IMAGE:-orbiopanel/python:dev}" "${edge_args[@]}" \
+    --python-image "${ORBIO_PYTHON_IMAGE:-orbiopanel/python:dev}" \
+    --ruby-image "${ORBIO_RUBY_IMAGE:-orbiopanel/ruby:dev}" "${edge_args[@]}" \
     --mariadb-socket /srv/orbiopanel-dev/mariadb/mysqld.sock
   for _ in $(seq 1 50); do [ -r /srv/orbiopanel-dev/edge/caddy.json ] && break; sleep 0.1; done
   # Caddy keeps its certificates and ACME account under deploy/dev/run/caddy.

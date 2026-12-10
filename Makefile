@@ -58,16 +58,18 @@ bin/caddy:
 OLS_IMAGE ?= orbiopanel/ols:dev
 NODE_IMAGE ?= orbiopanel/node:dev
 PYTHON_IMAGE ?= orbiopanel/python:dev
+RUBY_IMAGE ?= orbiopanel/ruby:dev
 LITESPEED_KEY_FPR := 3E892522DB44E1B063D366C5011AA62DEDA1F085
 
 .PHONY: images
-images: ## Build the site image (OLS_IMAGE=orbiopanel/ols:dev) and the app images (NODE_IMAGE=orbiopanel/node:dev, PYTHON_IMAGE=orbiopanel/python:dev)
+images: ## Build the site image (OLS_IMAGE=orbiopanel/ols:dev) and the app images (NODE_IMAGE, PYTHON_IMAGE, RUBY_IMAGE: orbiopanel/<runtime>:dev)
 	@gpg --show-keys --with-colons deploy/images/ols/litespeed-archive-keyring.gpg 2>/dev/null \
 	  | grep -q '^fpr:::::::::$(LITESPEED_KEY_FPR):' \
 	  || { echo "LiteSpeed key fingerprint mismatch in deploy/images/ols"; exit 1; }
 	docker build -t "$(OLS_IMAGE)" deploy/images/ols
 	docker build -t "$(NODE_IMAGE)" deploy/images/node
 	docker build -t "$(PYTHON_IMAGE)" deploy/images/python
+	docker build -t "$(RUBY_IMAGE)" deploy/images/ruby
 
 ## --- code generation ---------------------------------------------------
 .PHONY: gen gen-check

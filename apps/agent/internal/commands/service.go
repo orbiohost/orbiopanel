@@ -117,6 +117,7 @@ func (s *Service) SystemInfo(_ context.Context, _ *agentv1.SystemInfoRequest) (*
 		PhpVersions:          s.phpVersions(),
 		NodeVersions:         s.appVersions("node"),
 		PythonVersions:       s.appVersions("python"),
+		RubyVersions:         s.appVersions("ruby"),
 	}, nil
 }
 

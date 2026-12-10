@@ -31,7 +31,7 @@ const MaxAppsPerAccount = 10
 // appPreset fills in an app's commands; every field stays editable.
 type appPreset struct {
 	Key        string `json:"key" example:"node-npm"`
-	Runtime    string `json:"runtime" enum:"node,python"`
+	Runtime    string `json:"runtime" enum:"node,python,ruby"`
 	BuildCmd   string `json:"build_cmd"`
 	ReleaseCmd string `json:"release_cmd"`
 	StartCmd   string `json:"start_cmd"`
@@ -39,7 +39,8 @@ type appPreset struct {
 }
 
 // appPresets (P2-D7): Node.js with the package manager its lockfile names;
-// Python with gunicorn (WSGI) or uvicorn (ASGI), and Django. The app listens
+// Python with gunicorn (WSGI) or uvicorn (ASGI), and Django; Ruby with puma
+// (Rack) and Rails. The app listens
 // on $PORT (gunicorn reads it itself). Python commands run inside the
 // release's own virtual environment, which the image makes.
 var appPresets = []appPreset{
@@ -58,10 +59,20 @@ var appPresets = []appPreset{
 		HealthPath: "/",
 	},
 	{Key: "custom", Runtime: "python", BuildCmd: "pip install -r requirements.txt", StartCmd: "python app.py", HealthPath: "/"},
+	{Key: "ruby-rack", Runtime: "ruby", BuildCmd: "bundle install", StartCmd: `bundle exec puma -b "tcp://0.0.0.0:$PORT"`, HealthPath: "/"},
+	{
+		Key: "rails", Runtime: "ruby",
+		BuildCmd:   "bundle install && bundle exec rails assets:precompile",
+		ReleaseCmd: "bundle exec rails db:migrate",
+		// Rails' own puma config reads $PORT; /up is Rails' health check.
+		StartCmd:   "bundle exec puma -C config/puma.rb",
+		HealthPath: "/up",
+	},
+	{Key: "custom", Runtime: "ruby", BuildCmd: "bundle install", StartCmd: "bundle exec ruby app.rb", HealthPath: "/"},
 }
 
 // appRuntimes are the runtimes in the order the panel offers them.
-var appRuntimes = []string{"node", "python"}
+var appRuntimes = []string{"node", "python", "ruby"}
 
 func presetKnown(runtime, key string) bool {
 	return slices.ContainsFunc(appPresets, func(p appPreset) bool { return p.Key == key && p.Runtime == runtime })
@@ -71,7 +82,7 @@ type appBody struct {
 	ID             uuid.UUID  `json:"id"`
 	AccountID      uuid.UUID  `json:"account_id"`
 	Name           string     `json:"name" example:"shop-api"`
-	Runtime        string     `json:"runtime" enum:"node,python"`
+	Runtime        string     `json:"runtime" enum:"node,python,ruby"`
 	RuntimeVersion string     `json:"runtime_version" example:"24"`
 	Preset         string     `json:"preset"`
 	GitURL         string     `json:"git_url" example:"https://github.com/acme/shop-api.git"`
@@ -134,7 +145,7 @@ func (s *Server) runtimeVersions(ctx context.Context) (map[string][]string, erro
 		s.Log.Warn("agent.system_info", "err", err)
 		return nil, apiErr(http.StatusBadGateway, "agent_unavailable")
 	}
-	return map[string][]string{"node": si.GetNodeVersions(), "python": si.GetPythonVersions()}, nil
+	return map[string][]string{"node": si.GetNodeVersions(), "python": si.GetPythonVersions(), "ruby": si.GetRubyVersions()}, nil
 }
 
 func (s *Server) checkRuntimeVersion(ctx context.Context, runtime, v string) error {
@@ -272,7 +283,7 @@ func (s *Server) registerApps() {
 	tags := []string{"apps"}
 
 	type runtimeOut struct {
-		Runtime  string   `json:"runtime" enum:"node,python"`
+		Runtime  string   `json:"runtime" enum:"node,python,ruby"`
 		Versions []string `json:"versions" doc:"Versions this server offers, newest last; empty when the runtime is off here"`
 	}
 	type presetsOut struct {
@@ -342,7 +353,7 @@ func (s *Server) registerApps() {
 		AccountID uuid.UUID `path:"id"`
 		Body      struct {
 			Name    string `json:"name" minLength:"2" maxLength:"32" example:"shop-api" doc:"a-z, 0-9 and -, starting with a letter"`
-			Runtime string `json:"runtime" enum:"node,python" doc:"Cannot change later"`
+			Runtime string `json:"runtime" enum:"node,python,ruby" doc:"Cannot change later"`
 			AppFields
 		}
 	}

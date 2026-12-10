@@ -1395,6 +1395,10 @@
     "python_version": "Python {version}",
     "preset_python_gunicorn": "gunicorn के साथ Python (WSGI: Flask आदि)",
     "preset_python_uvicorn": "uvicorn के साथ Python (ASGI: FastAPI आदि)",
-    "preset_django": "Django"
+    "preset_django": "Django",
+    "runtime_ruby": "Ruby",
+    "ruby_version": "Ruby {version}",
+    "preset_ruby_rack": "puma के साथ Ruby (Rack: Sinatra आदि)",
+    "preset_rails": "Ruby on Rails"
   }
 }

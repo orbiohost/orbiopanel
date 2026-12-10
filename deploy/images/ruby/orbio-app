@@ -1,0 +1,41 @@
+#!/bin/bash
+# Entry point of the Ruby app runtime image. Selects the Ruby version, keeps
+# the release's gems in the release folder (vendor/bundle, so every release
+# has its own and a rollback has the gems it was built with), then runs the
+# app's own command (build, release or start) with bash. The command is the
+# customer's, run as the customer, inside this container only
+# (PLAN.md P2-D3).
+set -euo pipefail
+
+v="${ORBIO_RUBY_VERSION:-}"
+case "$v" in
+  [34].[0-9]) ;;
+  *) echo "orbio-app: ORBIO_RUBY_VERSION must be a version such as 3.4" >&2; exit 64 ;;
+esac
+if [ ! -x "/opt/ruby/$v/bin/ruby" ]; then
+  echo "orbio-app: Ruby $v is not in this image" >&2
+  exit 64
+fi
+if [ -z "${ORBIO_CMD:-}" ]; then
+  echo "orbio-app: no command" >&2
+  exit 64
+fi
+
+# A release keeps the Ruby it was built with: gems built for another
+# version (the app's version changed since) are in another ABI folder.
+if [ -L vendor ] || [ -L vendor/bundle ]; then
+  echo "orbio-app: vendor/bundle must not be a link" >&2
+  exit 64
+fi
+if [ -d vendor/bundle/ruby ] && [ ! -d "vendor/bundle/ruby/$v.0" ]; then
+  echo "orbio-app: this release was built with another Ruby version; deploy it again" >&2
+  exit 64
+fi
+
+export PATH="/opt/ruby/$v/bin:/usr/local/bin:/usr/bin:/bin"
+export BUNDLE_PATH="$PWD/vendor/bundle" BUNDLE_WITHOUT="development:test"
+# Gems installed with `gem install` go to the release too.
+export GEM_HOME="$PWD/vendor/gems"
+cmd="$ORBIO_CMD"
+unset ORBIO_CMD
+exec bash -c "$cmd"

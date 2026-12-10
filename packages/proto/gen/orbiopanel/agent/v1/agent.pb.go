@@ -3560,8 +3560,11 @@ type SystemInfoResponse struct {
 	// Python versions the Python app image offers, e.g. ["3.13"] (empty when
 	// it is not configured).
 	PythonVersions []string `protobuf:"bytes,16,rep,name=python_versions,json=pythonVersions,proto3" json:"python_versions,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Ruby versions the Ruby app image offers, e.g. ["3.4"] (empty when it is
+	// not configured).
+	RubyVersions  []string `protobuf:"bytes,17,rep,name=ruby_versions,json=rubyVersions,proto3" json:"ruby_versions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SystemInfoResponse) Reset() {
@@ -3702,6 +3705,13 @@ func (x *SystemInfoResponse) GetNodeVersions() []string {
 func (x *SystemInfoResponse) GetPythonVersions() []string {
 	if x != nil {
 		return x.PythonVersions
+	}
+	return nil
+}
+
+func (x *SystemInfoResponse) GetRubyVersions() []string {
+	if x != nil {
+		return x.RubyVersions
 	}
 	return nil
 }
@@ -7263,7 +7273,7 @@ type BuildReleaseRequest struct {
 	App   *AppRef                `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`
 	// New release id (UUID): the folder apps/<name>/releases/<id>/.
 	ReleaseId string `protobuf:"bytes,3,opt,name=release_id,json=releaseId,proto3" json:"release_id,omitempty"`
-	// "node" or "python" and a version the agent offers (SystemInfo).
+	// "node", "python" or "ruby" and a version the agent offers (SystemInfo).
 	Runtime        string `protobuf:"bytes,4,opt,name=runtime,proto3" json:"runtime,omitempty"`
 	RuntimeVersion string `protobuf:"bytes,5,opt,name=runtime_version,json=runtimeVersion,proto3" json:"runtime_version,omitempty"`
 	// https:// only, no credentials, no local or private hosts.
@@ -8512,7 +8522,7 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"\x06locked\x18\x05 \x01(\bR\x06locked\x12'\n" +
 	"\x0fcontainer_state\x18\x06 \x01(\tR\x0econtainerState\"I\n" +
 	"\x11SystemInfoRequest\x124\n" +
-	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\"\xd0\x04\n" +
+	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\"\xf5\x04\n" +
 	"\x12SystemInfoResponse\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12$\n" +
 	"\x0eos_pretty_name\x18\x02 \x01(\tR\fosPrettyName\x12%\n" +
@@ -8531,7 +8541,8 @@ const file_orbiopanel_agent_v1_agent_proto_rawDesc = "" +
 	"serverTime\x12!\n" +
 	"\fphp_versions\x18\x0e \x03(\tR\vphpVersions\x12#\n" +
 	"\rnode_versions\x18\x0f \x03(\tR\fnodeVersions\x12'\n" +
-	"\x0fpython_versions\x18\x10 \x03(\tR\x0epythonVersions\"\x9c\x01\n" +
+	"\x0fpython_versions\x18\x10 \x03(\tR\x0epythonVersions\x12#\n" +
+	"\rruby_versions\x18\x11 \x03(\tR\frubyVersions\"\x9c\x01\n" +
 	"\x15CreateDatabaseRequest\x124\n" +
 	"\x04meta\x18\x01 \x01(\v2 .orbiopanel.agent.v1.RequestMetaR\x04meta\x129\n" +
 	"\aaccount\x18\x02 \x01(\v2\x1f.orbiopanel.agent.v1.AccountRefR\aaccount\x12\x12\n" +

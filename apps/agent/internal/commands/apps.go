@@ -208,7 +208,7 @@ func mergeEnv(lists ...[]string) []string {
 func (s *Service) checkRuntime(runtime, version string) (appRuntime, error) {
 	rt, ok := s.Runtime.appRuntime(runtime)
 	if !ok {
-		if runtime == "node" || runtime == "python" {
+		if runtime == "node" || runtime == "python" || runtime == "ruby" {
 			return appRuntime{}, errAppsUnavailable
 		}
 		return appRuntime{}, errInvalidApp

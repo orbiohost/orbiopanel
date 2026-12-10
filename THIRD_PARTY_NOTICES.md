@@ -77,6 +77,14 @@ The Python app image (`deploy/images/python/Dockerfile`) contains, unmodified:
 | Git, OpenSSH client, build-essential and development headers     | Ubuntu's apt repository                                    | GPL-2.0, BSD, GPL-3.0 with GCC exception, LGPL-2.1 and others                    |
 | CPython 3.11.18, 3.12.16, 3.13.18, 3.14.11 and 3.15.3 (with pip) | python-build-standalone 20261208 download, checksum-pinned | PSF-2.0 (bundled libraries: their own licences, in each build's `share/` folder) |
 
+The Ruby app image (`deploy/images/ruby/Dockerfile`) contains, unmodified:
+
+| Component                                                  | How it gets in                                        | Licence                                                                      |
+| ---------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Ubuntu 24.04 base image                                    | `FROM`, pinned by digest                              | Various (Ubuntu packages)                                                    |
+| Git, OpenSSH client, build-essential, headers and tzdata   | Ubuntu's apt repository                               | GPL-2.0, BSD, GPL-3.0 with GCC exception, LGPL-2.1, public domain and others |
+| Ruby 3.3.14, 3.4.13 and 4.0.10 (with RubyGems and Bundler) | compiled from ruby-lang.org tarballs, checksum-pinned | Ruby licence or BSD-2-Clause (bundled gems: their own licences)              |
+
 The usage charts use Recharts 3 (MIT) and its d3 modules (ISC, BSD-3-Clause),
 installed from npm with their own licence files.
 

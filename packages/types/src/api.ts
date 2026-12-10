@@ -1774,7 +1774,7 @@ export interface components {
             preset: string;
             release_cmd: string;
             /** @enum {string} */
-            runtime: "node" | "python";
+            runtime: "node" | "python" | "ruby";
             /** @example 24 */
             runtime_version: string;
             start_cmd: string;
@@ -1864,7 +1864,7 @@ export interface components {
             key: string;
             release_cmd: string;
             /** @enum {string} */
-            runtime: "node" | "python";
+            runtime: "node" | "python" | "ruby";
             start_cmd: string;
         };
         ArchiveInBody: {
@@ -1994,7 +1994,7 @@ export interface components {
              * @description Cannot change later
              * @enum {string}
              */
-            runtime: "node" | "python";
+            runtime: "node" | "python" | "ruby";
             /**
              * @description A version of the app's runtime from /apps/presets
              * @example 24
@@ -2670,7 +2670,7 @@ export interface components {
         };
         RuntimeOut: {
             /** @enum {string} */
-            runtime: "node" | "python";
+            runtime: "node" | "python" | "ruby";
             /** @description Versions this server offers, newest last; empty when the runtime is off here */
             versions: string[] | null;
         };

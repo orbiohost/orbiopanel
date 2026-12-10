@@ -659,6 +659,9 @@ message SystemInfoResponse {
   // Python versions the Python app image offers, e.g. ["3.13"] (empty when
   // it is not configured).
   repeated string python_versions = 16;
+  // Ruby versions the Ruby app image offers, e.g. ["3.4"] (empty when it is
+  // not configured).
+  repeated string ruby_versions = 17;
 }
 
 // A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.
@@ -1092,7 +1095,7 @@ message BuildReleaseRequest {
   AppRef app = 2;
   // New release id (UUID): the folder apps/<name>/releases/<id>/.
   string release_id = 3;
-  // "node" or "python" and a version the agent offers (SystemInfo).
+  // "node", "python" or "ruby" and a version the agent offers (SystemInfo).
   string runtime = 4;
   string runtime_version = 5;
   // https:// only, no credentials, no local or private hosts.

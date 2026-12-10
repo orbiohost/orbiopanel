@@ -15,11 +15,11 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
 **Apps (Phase 2)**
 
-- **Node.js and Python apps from Git:** add an app with a public HTTPS
+- **Node.js, Python and Ruby apps from Git:** add an app with a public HTTPS
   repository, a branch, its runtime and version (Node.js 22, 24 or 26; Python
-  3.11 to 3.15); presets fill in the install, build and start commands, for npm,
-  pnpm, Yarn, gunicorn, uvicorn and Django (static files and migrations
-  included). Each app runs in its own container as the account's user,
+  3.11 to 3.15; Ruby 3.3, 3.4 or 4.0); presets fill in the install, build and
+  start commands, for npm, pnpm, Yarn, gunicorn, uvicorn, Django, Rack and Rails
+  (static files, assets and migrations included). Each app runs in its own container as the account's user,
   under the account's limits, on a port only Caddy can reach.
 - **Deploys:** press Deploy and watch the build log live: clone, install, build,
   start, health check. The new release takes over only once it is healthy, so

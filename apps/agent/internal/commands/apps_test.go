@@ -226,7 +226,7 @@ func TestBuildReleaseRefusesBadInput(t *testing.T) {
 		func(r *agentv1.BuildReleaseRequest) { r.Commit = "HEAD" },
 		func(r *agentv1.BuildReleaseRequest) { r.BuildCmd = "npm ci\nrm -rf /" },
 		func(r *agentv1.BuildReleaseRequest) { r.RuntimeVersion = "18" },
-		func(r *agentv1.BuildReleaseRequest) { r.Runtime = "ruby" },
+		func(r *agentv1.BuildReleaseRequest) { r.Runtime = "php" },
 		func(r *agentv1.BuildReleaseRequest) { r.App.Name = "../x" },
 		func(r *agentv1.BuildReleaseRequest) { r.ReleaseId = "../../etc" },
 	}
@@ -681,7 +681,7 @@ func TestAppRuntimeChoice(t *testing.T) {
 	wantMsg(t, s.BuildRelease(buildReq(), &fakeBuildStream{ctx: context.Background()}), "apps_unavailable")
 	// A version or runtime the agent does not offer.
 	s, _ = pythonService(t)
-	for _, rv := range [][2]string{{"python", "3.15"}, {"python", "24"}, {"node", "3.13"}, {"ruby", "3.4"}, {"", ""}} {
+	for _, rv := range [][2]string{{"python", "3.15"}, {"python", "24"}, {"node", "3.13"}, {"php", "8.4"}, {"", ""}} {
 		req := buildReq()
 		req.Runtime, req.RuntimeVersion = rv[0], rv[1]
 		wantMsg(t, s.BuildRelease(req, &fakeBuildStream{ctx: context.Background()}), "invalid_app_request")
@@ -722,6 +722,60 @@ func TestParsePythonVersions(t *testing.T) {
 	}
 	for _, bad := range []string{"3", "3.x", "2.7", "3.13.1", "../3.13"} {
 		if _, err := ParsePythonVersions(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+func TestRubyRuntime(t *testing.T) {
+	s, d := newAppsService(t)
+	s.Runtime.RubyImage = "orbiopanel/ruby:test"
+	s.Runtime.RubyVersions = []string{"3.4", "4.0"}
+	var spec ctrSpec
+	d.execFn = func(name string, e execSpec) (execResult, error) {
+		spec = d.containers[name].spec
+		return okExec(name, e)
+	}
+	req := buildReq()
+	req.Runtime, req.RuntimeVersion = "ruby", "4.0"
+	req.BuildCmd, req.ReleaseCmd = "bundle install && bundle exec rails assets:precompile", "bundle exec rails db:migrate"
+	req.Env = []*agentv1.EnvVar{{Name: "SECRET_KEY_BASE", Value: "s3cret"}}
+	if err := s.BuildRelease(req, &fakeBuildStream{ctx: context.Background()}); err != nil {
+		t.Fatal(err)
+	}
+	if spec.ImageRef != "orbiopanel/ruby:test" {
+		t.Fatalf("image = %q", spec.ImageRef)
+	}
+	var build *execSpec
+	for i, e := range d.execs {
+		if e.Cmd[0] == appEntry && slices.Contains(e.Env, "ORBIO_CMD="+req.BuildCmd) {
+			build = &d.execs[i]
+		}
+	}
+	if build == nil || !slices.Contains(build.Env, "ORBIO_RUBY_VERSION=4.0") || !slices.Contains(build.Env, "RAILS_ENV=production") ||
+		!slices.Contains(build.Env, "SECRET_KEY_BASE_DUMMY=1") || !slices.Contains(build.Env, "SECRET_KEY_BASE=s3cret") {
+		t.Fatalf("build = %+v", build)
+	}
+
+	stubHealth(t, func(string) (int, error) { return 200, nil })
+	st := startReq(relA, 40001)
+	st.Runtime, st.RuntimeVersion, st.StartCmd = "ruby", "3.4", "bundle exec puma -C config/puma.rb"
+	if _, err := s.StartAppRelease(context.Background(), st); err != nil {
+		t.Fatal(err)
+	}
+	env := d.containers[appContainer(relA, 40001)].spec.Env
+	// The dummy secret is for builds only; the app runs with its own.
+	if !slices.Contains(env, "ORBIO_RUBY_VERSION=3.4") || !slices.Contains(env, "RACK_ENV=production") ||
+		slices.Contains(env, "SECRET_KEY_BASE_DUMMY=1") || slices.Contains(env, "NODE_ENV=production") {
+		t.Fatalf("env = %q", env)
+	}
+
+	got, err := ParseRubyVersions("3.4, 4.0,3.4")
+	if err != nil || !slices.Equal(got, []string{"3.4", "4.0"}) {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	for _, bad := range []string{"3", "3.4.1", "2.7", "10.0", "x"} {
+		if _, err := ParseRubyVersions(bad); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
 	}

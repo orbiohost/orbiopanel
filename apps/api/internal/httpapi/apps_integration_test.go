@@ -18,7 +18,7 @@ import (
 // 3.12 and 3.13 when python is set.
 type fakeApps struct {
 	agentv1.UnimplementedAgentServiceServer
-	off, python bool
+	off, python, ruby bool
 }
 
 func (f *fakeApps) SystemInfo(context.Context, *agentv1.SystemInfoRequest) (*agentv1.SystemInfoResponse, error) {
@@ -28,6 +28,9 @@ func (f *fakeApps) SystemInfo(context.Context, *agentv1.SystemInfoRequest) (*age
 	}
 	if f.python {
 		r.PythonVersions = []string{"3.12", "3.13"}
+	}
+	if f.ruby {
+		r.RubyVersions = []string{"3.4", "4.0"}
 	}
 	return r, nil
 }
@@ -171,7 +174,7 @@ func TestPythonApps(t *testing.T) {
 	base := "/api/v1/accounts/" + acc.ID.String() + "/apps"
 
 	p := b.must(200, "GET", "/api/v1/apps/presets", nil)
-	if fmt.Sprint(p["runtimes"]) != "[map[runtime:node versions:[22 24]] map[runtime:python versions:[3.12 3.13]]]" {
+	if fmt.Sprint(p["runtimes"]) != "[map[runtime:node versions:[22 24]] map[runtime:python versions:[3.12 3.13]] map[runtime:ruby versions:[]]]" {
 		t.Fatalf("runtimes = %v", p["runtimes"])
 	}
 	keys := map[string]bool{}
@@ -196,7 +199,7 @@ func TestPythonApps(t *testing.T) {
 		{"preset", "node-npm", "invalid_app_preset"},
 		{"runtime_version", "24", "runtime_version_unavailable"},
 		{"runtime_version", "3.11", "runtime_version_unavailable"},
-		{"runtime", "ruby", ""},
+		{"runtime", "php", ""},
 	} {
 		body := pythonAppBody("bad")
 		body[c.field] = c.val
@@ -235,11 +238,47 @@ func TestPythonAppsOffWithoutImage(t *testing.T) {
 	b := e.browser()
 	b.login(email)
 	p := b.must(200, "GET", "/api/v1/apps/presets", nil)
-	if fmt.Sprint(p["runtimes"]) != "[map[runtime:node versions:[22 24]] map[runtime:python versions:[]]]" {
+	if fmt.Sprint(p["runtimes"]) != "[map[runtime:node versions:[22 24]] map[runtime:python versions:[]] map[runtime:ruby versions:[]]]" {
 		t.Fatalf("runtimes = %v", p["runtimes"])
 	}
 	if _, r := b.do("POST", "/api/v1/accounts/"+acc.ID.String()+"/apps", pythonAppBody("blog")); r["detail"] != "apps_unavailable" {
 		t.Fatalf("python off: %v", r)
 	}
 	b.must(201, "POST", "/api/v1/accounts/"+acc.ID.String()+"/apps", appBodyFor("api"))
+}
+
+func TestRubyApps(t *testing.T) {
+	e := newEnvWith(t, &fakeApps{ruby: true})
+	owner, email := e.createUser(authz.RoleUser)
+	acc := e.createAccount(owner.ID)
+	b := e.browser()
+	b.login(email)
+	base := "/api/v1/accounts/" + acc.ID.String() + "/apps"
+	p := b.must(200, "GET", "/api/v1/apps/presets", nil)
+	var rails map[string]any
+	for _, x := range p["presets"].([]any) {
+		if m := x.(map[string]any); m["runtime"] == "ruby" && m["key"] == "rails" {
+			rails = m
+		}
+	}
+	if rails == nil || rails["health_path"] != "/up" || rails["release_cmd"] != "bundle exec rails db:migrate" {
+		t.Fatalf("rails preset = %v", rails)
+	}
+	body := map[string]any{
+		"name": "store", "runtime": "ruby", "runtime_version": "4.0", "preset": "rails",
+		"git_url": "https://github.com/acme/store.git", "git_branch": "main",
+		"build_cmd": rails["build_cmd"], "release_cmd": rails["release_cmd"], "start_cmd": rails["start_cmd"], "health_path": "/up",
+	}
+	app := b.must(201, "POST", base, body)
+	if app["runtime"] != "ruby" || app["runtime_version"] != "4.0" || app["health_path"] != "/up" {
+		t.Fatalf("created %v", app)
+	}
+	body["name"], body["runtime_version"] = "old", "3.3"
+	if _, r := b.do("POST", base, body); r["detail"] != "runtime_version_unavailable" {
+		t.Errorf("ruby 3.3: %v", r)
+	}
+	body["runtime_version"], body["preset"] = "4.0", "django"
+	if _, r := b.do("POST", base, body); r["detail"] != "invalid_app_preset" {
+		t.Errorf("ruby with django: %v", r)
+	}
 }

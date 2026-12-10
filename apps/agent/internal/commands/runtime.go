@@ -40,6 +40,11 @@ type RuntimeConfig struct {
 	// PythonVersions the Python image offers, e.g. "3.13" (its
 	// python-versions label).
 	PythonVersions []string
+	// RubyImage is the Ruby app image; empty turns Ruby apps off.
+	RubyImage string
+	// RubyVersions the Ruby image offers, e.g. "3.4" (its ruby-versions
+	// label).
+	RubyVersions []string
 }
 
 // appRuntime is what differs between the app runtimes (PLAN P2-D2).
@@ -72,6 +77,15 @@ func (c RuntimeConfig) appRuntime(name string) (appRuntime, bool) {
 			buildEnv: []string{"CI=true", "PYTHONUNBUFFERED=1"},
 			runEnv:   []string{"PYTHONUNBUFFERED=1", "FORWARDED_ALLOW_IPS=*"},
 		}
+	case "ruby":
+		// Production mode for Rack and Rails; a build can precompile assets
+		// without the app's secret (Rails' SECRET_KEY_BASE_DUMMY).
+		prod := []string{"RACK_ENV=production", "RAILS_ENV=production", "RAILS_LOG_TO_STDOUT=1"}
+		rt = appRuntime{
+			image: c.RubyImage, versions: c.RubyVersions, versionEnv: "ORBIO_RUBY_VERSION",
+			buildEnv: append([]string{"CI=true", "SECRET_KEY_BASE_DUMMY=1"}, prod...),
+			runEnv:   prod,
+		}
 	default:
 		return appRuntime{}, false
 	}
@@ -79,7 +93,9 @@ func (c RuntimeConfig) appRuntime(name string) (appRuntime, bool) {
 }
 
 // appsConfigured reports whether any app image is set.
-func (c RuntimeConfig) appsConfigured() bool { return c.NodeImage != "" || c.PythonImage != "" }
+func (c RuntimeConfig) appsConfigured() bool {
+	return c.NodeImage != "" || c.PythonImage != "" || c.RubyImage != ""
+}
 
 // DefaultRuntimeRoot is the production location of runtime config.
 const DefaultRuntimeRoot = "/srv/orbiopanel/runtime"
@@ -344,6 +360,26 @@ func ParsePythonVersions(s string) ([]string, error) {
 		}
 		if !pythonVerRe.MatchString(v) {
 			return nil, fmt.Errorf("invalid Python version %q (want e.g. 3.13)", v)
+		}
+		if !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+
+var rubyVerRe = regexp.MustCompile(`^[34]\.[0-9]$`)
+
+// ParseRubyVersions parses a comma-separated list of Ruby versions ("3.4").
+func ParseRubyVersions(s string) ([]string, error) {
+	var out []string
+	for v := range strings.SplitSeq(s, ",") {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		if !rubyVerRe.MatchString(v) {
+			return nil, fmt.Errorf("invalid Ruby version %q (want e.g. 3.4)", v)
 		}
 		if !slices.Contains(out, v) {
 			out = append(out, v)

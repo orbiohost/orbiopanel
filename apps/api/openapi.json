@@ -373,7 +373,8 @@
           "runtime": {
             "enum": [
               "node",
-              "python"
+              "python",
+              "ruby"
             ],
             "type": "string"
           },
@@ -617,7 +618,8 @@
           "runtime": {
             "enum": [
               "node",
-              "python"
+              "python",
+              "ruby"
             ],
             "type": "string"
           },
@@ -971,7 +973,8 @@
             "description": "Cannot change later",
             "enum": [
               "node",
-              "python"
+              "python",
+              "ruby"
             ],
             "type": "string"
           },
@@ -3175,7 +3178,8 @@
           "runtime": {
             "enum": [
               "node",
-              "python"
+              "python",
+              "ruby"
             ],
             "type": "string"
           },

@@ -1395,6 +1395,10 @@
     "python_version": "Python {version}",
     "preset_python_gunicorn": "Python with gunicorn (WSGI: Flask and others)",
     "preset_python_uvicorn": "Python with uvicorn (ASGI: FastAPI and others)",
-    "preset_django": "Django"
+    "preset_django": "Django",
+    "runtime_ruby": "Ruby",
+    "ruby_version": "Ruby {version}",
+    "preset_ruby_rack": "Ruby with puma (Rack: Sinatra and others)",
+    "preset_rails": "Ruby on Rails"
   }
 }

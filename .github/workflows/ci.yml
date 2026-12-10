@@ -91,7 +91,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "${{ env.GO_VERSION }}", cache-dependency-path: "**/go.sum" }
       - name: Build (checks the LiteSpeed key fingerprint first)
-        run: make images OLS_IMAGE=orbiopanel/ols:ci NODE_IMAGE=orbiopanel/node:ci PYTHON_IMAGE=orbiopanel/python:ci
+        run: make images OLS_IMAGE=orbiopanel/ols:ci NODE_IMAGE=orbiopanel/node:ci PYTHON_IMAGE=orbiopanel/python:ci RUBY_IMAGE=orbiopanel/ruby:ci
       - name: Trivy (Node.js app image vulnerabilities)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -108,6 +108,16 @@ jobs:
           version: ${{ env.TRIVY_VERSION }}
           scan-type: image
           image-ref: orbiopanel/python:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Trivy (Ruby app image vulnerabilities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: orbiopanel/ruby:ci
           scanners: vuln
           severity: HIGH,CRITICAL
           exit-code: "1"

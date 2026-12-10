@@ -433,7 +433,11 @@ function AppSheet({
             <SelectContent>
               {runtimes.map((r) => (
                 <SelectItem key={r.runtime} value={r.runtime}>
-                  {r.runtime === "python" ? t("runtime_python") : t("runtime_node")}
+                  {r.runtime === "python"
+                    ? t("runtime_python")
+                    : r.runtime === "ruby"
+                      ? t("runtime_ruby")
+                      : t("runtime_node")}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -547,16 +551,22 @@ function presetLabel(t: ReturnType<typeof useTranslations<"apps">>, key: string)
       return t("preset_python_uvicorn")
     case "django":
       return t("preset_django")
+    case "ruby-rack":
+      return t("preset_ruby_rack")
+    case "rails":
+      return t("preset_rails")
     default:
       return t("preset_custom")
   }
 }
 
-/** "Node.js 24", "Python 3.13". */
+/** "Node.js 24", "Python 3.13", "Ruby 3.4". */
 export function runtimeVersion(
   t: ReturnType<typeof useTranslations<"apps">>,
   runtime: string,
   version: string,
 ): string {
-  return runtime === "python" ? t("python_version", { version }) : t("node_version", { version })
+  if (runtime === "python") return t("python_version", { version })
+  if (runtime === "ruby") return t("ruby_version", { version })
+  return t("node_version", { version })
 }
