@@ -827,6 +827,35 @@
         ],
         "type": "object"
       },
+      "BlockInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "description": "An IPv4 or IPv6 address, or a network such as 198.51.100.0/24",
+            "examples": [
+              "203.0.113.7"
+            ],
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "hours": {
+            "description": "Lift the block after this many hours; 0 keeps it until removed",
+            "format": "int64",
+            "maximum": 8760,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
       "CacheInBody": {
         "additionalProperties": false,
         "properties": {
@@ -1976,6 +2005,33 @@
         ],
         "type": "object"
       },
+      "FailedIPBody": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "blocked": {
+            "description": "Already inside a blocked address or network",
+            "type": "boolean"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ip",
+          "attempts",
+          "last_at",
+          "blocked"
+        ],
+        "type": "object"
+      },
       "FileEntryBody": {
         "additionalProperties": false,
         "properties": {
@@ -2058,6 +2114,120 @@
           "path",
           "entries",
           "truncated"
+        ],
+        "type": "object"
+      },
+      "FirewallBlockBody": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "examples": [
+              "203.0.113.0/24"
+            ],
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When the block lifts; absent for permanent blocks",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "reason",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "FirewallBody": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "description": "The agent's table exists right now",
+            "type": "boolean"
+          },
+          "always_tcp_ports": {
+            "description": "Open whatever the settings say: SSH, 80 and 443",
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "applied_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "apply_error": {
+            "type": "string"
+          },
+          "available": {
+            "description": "False when the agent does not manage a firewall (--firewall unset)",
+            "type": "boolean"
+          },
+          "block_limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/FirewallBlockBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "tcp_ports": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "udp_ports": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "enabled",
+          "active",
+          "tcp_ports",
+          "udp_ports",
+          "always_tcp_ports",
+          "blocks",
+          "block_limit"
         ],
         "type": "object"
       },
@@ -3714,6 +3884,93 @@
         ],
         "type": "object"
       },
+      "SecurityCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "How many things need attention (admins, updates, certificates, accounts)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "enum": [
+              "admins_mfa",
+              "firewall",
+              "ssh_root_login",
+              "ssh_password_auth",
+              "updates",
+              "reboot",
+              "certificates",
+              "backups"
+            ],
+            "type": "string"
+          },
+          "items": {
+            "description": "What needs attention, e.g. admin emails",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "warn",
+              "fail",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "The setting found, e.g. sshd's PermitRootLogin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "count"
+        ],
+        "type": "object"
+      },
+      "SecurityOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/SecurityCheck"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "passed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "score": {
+            "description": "Passed checks out of those that could be checked, 0-100",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Checks that could be made (unknown ones are left out)",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "passed",
+          "total",
+          "checks"
+        ],
+        "type": "object"
+      },
       "SessionBody": {
         "additionalProperties": false,
         "properties": {
@@ -3844,6 +4101,97 @@
         "required": [
           "secret",
           "otpauth_uri"
+        ],
+        "type": "object"
+      },
+      "SignInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "password",
+              "passkey",
+              "totp",
+              "backup_code"
+            ],
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "success",
+              "mfa_required",
+              "bad_credentials",
+              "bad_mfa",
+              "locked",
+              "disabled",
+              "rate_limited"
+            ],
+            "type": "string"
+          },
+          "user_agent": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "email",
+          "user_agent",
+          "method",
+          "result"
+        ],
+        "type": "object"
+      },
+      "SignInsOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "description": "Newest first, at most 100",
+            "items": {
+              "$ref": "#/components/schemas/SignInBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "failed_24h": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "succeeded_24h": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "top_failed_ips": {
+            "description": "Most failed attempts in the last 24 hours",
+            "items": {
+              "$ref": "#/components/schemas/FailedIPBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "succeeded_24h",
+          "failed_24h",
+          "top_failed_ips",
+          "events"
         ],
         "type": "object"
       },
@@ -4245,6 +4593,43 @@
           "keep_daily",
           "keep_weekly",
           "keep_monthly"
+        ],
+        "type": "object"
+      },
+      "UpdateInBody4": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "tcp_ports": {
+            "description": "Besides SSH, 80 and 443, which are always open",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "udp_ports": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "tcp_ports",
+          "udp_ports"
         ],
         "type": "object"
       },
@@ -10149,6 +10534,258 @@
         "summary": "Readiness (loopback only)",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/security/firewall": {
+      "get": {
+        "operationId": "getFirewall",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirewallBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The firewall's settings and blocked addresses",
+        "tags": [
+          "security"
+        ]
+      },
+      "put": {
+        "operationId": "updateFirewall",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInBody4"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirewallBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Turn the firewall on or off and set its open ports (needs a recent sign-in)",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/firewall/blocks": {
+      "post": {
+        "operationId": "createFirewallBlock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirewallBlockBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Block an address or network",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/firewall/blocks/{id}": {
+      "delete": {
+        "operationId": "deleteFirewallBlock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Lift a block",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/overview": {
+      "get": {
+        "operationId": "getSecurityOverview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityOverview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The security checklist",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/sign-ins": {
+      "get": {
+        "operationId": "listSignIns",
+        "parameters": [
+          {
+            "description": "Only failed attempts",
+            "explode": false,
+            "in": "query",
+            "name": "failed",
+            "schema": {
+              "description": "Only failed attempts",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInsOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Recent panel sign-ins and failed attempts, all users",
+        "tags": [
+          "security"
         ]
       }
     },

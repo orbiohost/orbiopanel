@@ -37,6 +37,9 @@ const (
 	// MariaDB's client tools, for database export and import (RunStream).
 	MariaDB     Binary = "/usr/bin/mariadb"
 	MariaDBDump Binary = "/usr/bin/mariadb-dump"
+	// nft, for the panel's own firewall table (RunStream with the script on
+	// stdin).
+	Nft Binary = "/usr/sbin/nft"
 )
 
 var allowed = map[Binary]bool{
@@ -46,6 +49,8 @@ var allowed = map[Binary]bool{
 
 	MariaDB:     true,
 	MariaDBDump: true,
+
+	Nft: true,
 }
 
 // Limits.

@@ -289,6 +289,11 @@ func worker(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		srv.Shutdown()
 		return err
 	}
+	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.FirewallSyncEvery), asynq.NewTask(jobs.TypeFirewallSync, nil),
+		asynq.TaskID(jobs.TypeFirewallSync), asynq.MaxRetry(0), asynq.Timeout(time.Minute)); err != nil {
+		srv.Shutdown()
+		return err
+	}
 	if err := sched.Start(); err != nil {
 		srv.Shutdown()
 		return err

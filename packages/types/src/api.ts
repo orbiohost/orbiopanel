@@ -1594,6 +1594,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/security/firewall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firewall's settings and blocked addresses */
+        get: operations["getFirewall"];
+        /** Turn the firewall on or off and set its open ports (needs a recent sign-in) */
+        put: operations["updateFirewall"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/firewall/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Block an address or network */
+        post: operations["createFirewallBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/firewall/blocks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Lift a block */
+        delete: operations["deleteFirewallBlock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The security checklist */
+        get: operations["getSecurityOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent panel sign-ins and failed attempts, all users */
+        get: operations["listSignIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites": {
         parameters: {
             query?: never;
@@ -2143,6 +2229,19 @@ export interface components {
             /** @enum {string} */
             trigger: "manual" | "schedule";
         };
+        BlockInBody: {
+            /**
+             * @description An IPv4 or IPv6 address, or a network such as 198.51.100.0/24
+             * @example 203.0.113.7
+             */
+            address: string;
+            /**
+             * Format: int64
+             * @description Lift the block after this many hours; 0 keeps it until removed
+             */
+            hours?: number;
+            reason?: string;
+        };
         CacheInBody: {
             enabled: boolean;
         };
@@ -2567,6 +2666,15 @@ export interface components {
              */
             skipped: number;
         };
+        FailedIPBody: {
+            /** Format: int64 */
+            attempts: number;
+            /** @description Already inside a blocked address or network */
+            blocked: boolean;
+            ip: string;
+            /** Format: date-time */
+            last_at: string;
+        };
         FileEntryBody: {
             /** @enum {string} */
             kind: "file" | "dir" | "symlink" | "other";
@@ -2594,6 +2702,37 @@ export interface components {
             entries: components["schemas"]["FileEntryBody"][] | null;
             path: string;
             truncated: boolean;
+        };
+        FirewallBlockBody: {
+            /** @example 203.0.113.0/24 */
+            address: string;
+            /** Format: date-time */
+            created_at: string;
+            created_by?: string;
+            /**
+             * Format: date-time
+             * @description When the block lifts; absent for permanent blocks
+             */
+            expires_at?: string;
+            id: string;
+            reason: string;
+        };
+        FirewallBody: {
+            /** @description The agent's table exists right now */
+            active: boolean;
+            /** @description Open whatever the settings say: SSH, 80 and 443 */
+            always_tcp_ports: number[] | null;
+            /** Format: date-time */
+            applied_at?: string;
+            apply_error?: string;
+            /** @description False when the agent does not manage a firewall (--firewall unset) */
+            available: boolean;
+            /** Format: int64 */
+            block_limit: number;
+            blocks: components["schemas"]["FirewallBlockBody"][] | null;
+            enabled: boolean;
+            tcp_ports: number[] | null;
+            udp_ports: number[] | null;
         };
         ForgotInputBody: {
             email: string;
@@ -3063,6 +3202,36 @@ export interface components {
             /** @description The version the edit started from; a changed file fails with file_changed */
             version?: string;
         };
+        SecurityCheck: {
+            /**
+             * Format: int64
+             * @description How many things need attention (admins, updates, certificates, accounts)
+             */
+            count: number;
+            /** @enum {string} */
+            id: "admins_mfa" | "firewall" | "ssh_root_login" | "ssh_password_auth" | "updates" | "reboot" | "certificates" | "backups";
+            /** @description What needs attention, e.g. admin emails */
+            items?: string[] | null;
+            /** @enum {string} */
+            status: "pass" | "warn" | "fail" | "unknown";
+            /** @description The setting found, e.g. sshd's PermitRootLogin */
+            value?: string;
+        };
+        SecurityOverview: {
+            checks: components["schemas"]["SecurityCheck"][] | null;
+            /** Format: int64 */
+            passed: number;
+            /**
+             * Format: int64
+             * @description Passed checks out of those that could be checked, 0-100
+             */
+            score: number;
+            /**
+             * Format: int64
+             * @description Checks that could be made (unknown ones are left out)
+             */
+            total: number;
+        };
         SessionBody: {
             csrf_token: string;
             /** @description Second-factor methods available when status is mfa_required. */
@@ -3095,6 +3264,28 @@ export interface components {
             otpauth_uri: string;
             /** @description Base32 secret for manual entry. */
             secret: string;
+        };
+        SignInBody: {
+            /** Format: date-time */
+            at: string;
+            email: string;
+            id: string;
+            ip?: string;
+            /** @enum {string} */
+            method: "password" | "passkey" | "totp" | "backup_code";
+            /** @enum {string} */
+            result: "success" | "mfa_required" | "bad_credentials" | "bad_mfa" | "locked" | "disabled" | "rate_limited";
+            user_agent: string;
+        };
+        SignInsOutBody: {
+            /** @description Newest first, at most 100 */
+            events: components["schemas"]["SignInBody"][] | null;
+            /** Format: int64 */
+            failed_24h: number;
+            /** Format: int64 */
+            succeeded_24h: number;
+            /** @description Most failed attempts in the last 24 hours */
+            top_failed_ips: components["schemas"]["FailedIPBody"][] | null;
         };
         SiteAccount: {
             id: string;
@@ -3218,6 +3409,12 @@ export interface components {
              */
             run_time: string;
         };
+        UpdateInBody4: {
+            enabled: boolean;
+            /** @description Besides SSH, 80 and 443, which are always open */
+            tcp_ports: number[] | null;
+            udp_ports: number[] | null;
+        };
         UploadInBody: {
             /** @description PEM certificate chain, the domain's certificate first */
             certificate: string;
@@ -3334,6 +3531,7 @@ export type ArchiveOutBody = components['schemas']['ArchiveOutBody'];
 export type BackupCodesOutBody = components['schemas']['BackupCodesOutBody'];
 export type BackupSettingsBody = components['schemas']['BackupSettingsBody'];
 export type BackupSnapshotBody = components['schemas']['BackupSnapshotBody'];
+export type BlockInBody = components['schemas']['BlockInBody'];
 export type CacheInBody = components['schemas']['CacheInBody'];
 export type CertBody = components['schemas']['CertBody'];
 export type ChmodInBody = components['schemas']['ChmodInBody'];
@@ -3372,9 +3570,12 @@ export type ErrorDetail = components['schemas']['ErrorDetail'];
 export type ErrorModel = components['schemas']['ErrorModel'];
 export type ExtractInBody = components['schemas']['ExtractInBody'];
 export type ExtractOutBody = components['schemas']['ExtractOutBody'];
+export type FailedIpBody = components['schemas']['FailedIPBody'];
 export type FileEntryBody = components['schemas']['FileEntryBody'];
 export type FileEntryOutBody = components['schemas']['FileEntryOutBody'];
 export type FilesOutBody = components['schemas']['FilesOutBody'];
+export type FirewallBlockBody = components['schemas']['FirewallBlockBody'];
+export type FirewallBody = components['schemas']['FirewallBody'];
 export type ForgotInputBody = components['schemas']['ForgotInputBody'];
 export type GetOutBody = components['schemas']['GetOutBody'];
 export type GitAccessBody = components['schemas']['GitAccessBody'];
@@ -3440,11 +3641,15 @@ export type RevokedOutBody = components['schemas']['RevokedOutBody'];
 export type RunsOutBody = components['schemas']['RunsOutBody'];
 export type RuntimeOut = components['schemas']['RuntimeOut'];
 export type SaveInBody = components['schemas']['SaveInBody'];
+export type SecurityCheck = components['schemas']['SecurityCheck'];
+export type SecurityOverview = components['schemas']['SecurityOverview'];
 export type SessionBody = components['schemas']['SessionBody'];
 export type SessionItem = components['schemas']['SessionItem'];
 export type SessionsOutBody = components['schemas']['SessionsOutBody'];
 export type SettingsOutBody = components['schemas']['SettingsOutBody'];
 export type SetupOutBody = components['schemas']['SetupOutBody'];
+export type SignInBody = components['schemas']['SignInBody'];
+export type SignInsOutBody = components['schemas']['SignInsOutBody'];
 export type SiteAccount = components['schemas']['SiteAccount'];
 export type SiteBody = components['schemas']['SiteBody'];
 export type SiteChangeBody = components['schemas']['SiteChangeBody'];
@@ -3458,6 +3663,7 @@ export type UpdateInBody = components['schemas']['UpdateInBody'];
 export type UpdateInBody1 = components['schemas']['UpdateInBody1'];
 export type UpdateInBody2 = components['schemas']['UpdateInBody2'];
 export type UpdateInBody3 = components['schemas']['UpdateInBody3'];
+export type UpdateInBody4 = components['schemas']['UpdateInBody4'];
 export type UploadInBody = components['schemas']['UploadInBody'];
 export type UploadInBody1 = components['schemas']['UploadInBody1'];
 export type UploadOutBody = components['schemas']['UploadOutBody'];
@@ -7223,6 +7429,191 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirewallBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody4"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirewallBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createFirewallBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockInBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirewallBlockBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteFirewallBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getSecurityOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityOverview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listSignIns: {
+        parameters: {
+            query?: {
+                /** @description Only failed attempts */
+                failed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInsOutBody"];
                 };
             };
             /** @description Error */

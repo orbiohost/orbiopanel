@@ -114,6 +114,26 @@ services:
       - "127.0.0.1:8082:8081"
     volumes: [pdnsdata:/var/lib/powerdns]
 
+  # The firewall's test bed (PLAN §16.5): nftables in this container's own
+  # network namespace, never on the machine's. Two listeners (TCP 8080 and
+  # 9090) for the client to try; the client is the same image.
+  fw:
+    build: ./dev/fw
+    image: orbiopanel/fw-test:dev
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    networks: [fwnet]
+    command: ["sh", "-c", "nc -lk 8080 >/dev/null & nc -lk 9090 >/dev/null & exec sleep infinity"]
+
+  fwclient:
+    image: orbiopanel/fw-test:dev
+    restart: unless-stopped
+    depends_on: [fw]
+    networks: [fwnet]
+
+networks:
+  fwnet:
+
 volumes:
   pdnsdata:
   pgdata:

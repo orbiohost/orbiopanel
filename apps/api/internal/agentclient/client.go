@@ -160,6 +160,11 @@ var knownCodes = map[string]bool{
 	// Apps.
 	"apps_unavailable": true, "invalid_app_request": true, "build_busy": true, "clone_failed": true,
 	"build_failed": true, "release_command_failed": true, "build_timeout": true, "release_missing": true, "app_not_running": true,
+	// Backups.
+	"backups_unavailable": true, "backup_busy": true, "backup_failed": true, "invalid_backup_request": true,
+	"restore_target_exists": true, "snapshot_missing": true,
+	// Firewall.
+	"firewall_unavailable": true, "invalid_firewall_request": true, "firewall_failed": true,
 }
 
 // ErrorCode returns the agent's stable error code for err, "agent_unavailable"

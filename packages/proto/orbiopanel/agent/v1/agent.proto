@@ -258,6 +258,17 @@ service AgentService {
   // RemoveBackups deletes the account's repository (account deletion).
   // Succeeds if there is none.
   rpc RemoveBackups(RemoveBackupsRequest) returns (RemoveBackupsResponse);
+
+  // Security centre (Phase 3). The agent owns one nftables table, "inet
+  // orbiopanel", and never touches any other. FirewallApply replaces the
+  // whole table in one atomic nft transaction (or deletes it when
+  // disabled); it is idempotent, so the worker repeats it to repair a
+  // reboot. The SSH port and 80/443 are always open, whatever is sent.
+  rpc FirewallApply(FirewallApplyRequest) returns (FirewallApplyResponse);
+  rpc FirewallStatus(FirewallStatusRequest) returns (FirewallStatusResponse);
+  // SecurityChecks reads host settings for the checklist: sshd's root and
+  // password logins, pending updates, whether a reboot is needed.
+  rpc SecurityChecks(SecurityChecksRequest) returns (SecurityChecksResponse);
 }
 
 enum FileKind {
@@ -684,6 +695,8 @@ message SystemInfoResponse {
   repeated string ruby_versions = 17;
   // Whether backups are configured (--backup-image).
   bool backups = 18;
+  // Whether the agent manages the firewall (--firewall).
+  bool firewall = 19;
 }
 
 // A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.
@@ -1332,4 +1345,55 @@ message RemoveBackupsRequest {
 
 message RemoveBackupsResponse {
   bool removed = 1;
+}
+
+message FirewallApplyRequest {
+  RequestMeta meta = 1;
+  // False removes the table: the host is then as open as without the panel.
+  bool enabled = 2;
+  // Ports to accept, 1-65535, at most 100 each (the always-open ones are
+  // added by the agent).
+  repeated uint32 tcp_ports = 3;
+  repeated uint32 udp_ports = 4;
+  // Addresses or networks to drop (inbound and forwarded to containers):
+  // "203.0.113.7", "198.51.100.0/24", "2001:db8::/48". At most 10,000;
+  // IPv4 networks no wider than /8, IPv6 no wider than /32.
+  repeated string blocked = 5;
+}
+
+message FirewallApplyResponse {
+  // The ports actually open, sorted, including the always-open ones.
+  repeated uint32 tcp_ports = 1;
+  repeated uint32 udp_ports = 2;
+}
+
+message FirewallStatusRequest {
+  RequestMeta meta = 1;
+}
+
+message FirewallStatusResponse {
+  // Whether the table exists.
+  bool active = 1;
+  // The TCP ports the agent always keeps open (SSH, 80, 443).
+  repeated uint32 always_tcp_ports = 2;
+  // "nft list table inet orbiopanel", capped at 256 KiB; empty when absent.
+  string ruleset = 3;
+}
+
+message SecurityChecksRequest {
+  RequestMeta meta = 1;
+}
+
+message SecurityChecksResponse {
+  // sshd's effective PermitRootLogin ("yes", "no", "prohibit-password",
+  // "forced-commands-only"), or "" when sshd is not installed.
+  string ssh_permit_root_login = 1;
+  // Effective PasswordAuthentication; unset when sshd is not installed.
+  optional bool ssh_password_authentication = 2;
+  // Pending package updates from update-notifier; -1 when unknown.
+  int32 pending_updates = 3;
+  // Pending security updates; -1 when unknown.
+  int32 pending_security_updates = 4;
+  // /var/run/reboot-required exists.
+  bool reboot_required = 5;
 }

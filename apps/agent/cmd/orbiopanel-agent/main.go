@@ -14,6 +14,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/orbiopanel/orbiopanel/apps/agent/internal/commands"
@@ -58,6 +59,8 @@ func run() error {
 	acmeCARoot := flag.String("acme-ca-root", "", "PEM file Caddy trusts for --acme-ca's HTTPS")
 	edgeLogDir := flag.String("edge-log-dir", "", "directory for the panel's access log (e.g. /var/log/caddy)")
 	backupImage := flag.String("backup-image", "", "restic image for backups (pin by digest in production); empty turns backups off")
+	firewall := flag.String("firewall", "", `nftables firewall: "host" manages the host's table "inet orbiopanel"; "container:<name>" uses that container's network namespace (development); empty turns it off`)
+	sshPort := flag.Uint("ssh-port", 22, "SSH port the firewall always keeps open")
 	backupRoot := flag.String("backup-root", "/var/lib/orbiopanel/backups", "directory that holds each account's backup repository")
 	mariadbSocket := flag.String("mariadb-socket", "", "MariaDB's Unix socket for customer databases (e.g. /run/mysqld/mysqld.sock); empty turns databases off")
 	maxUploadMB := flag.Uint("max-upload-mb", commands.DefaultMaxUpload>>20, "largest file the file manager accepts as one upload, in MiB")
@@ -158,6 +161,26 @@ func run() error {
 		svc.Backups = commands.BackupConfig{Image: *backupImage, Root: root}
 	} else {
 		log.Warn("agent.backups_off", "reason", "no --backup-image")
+	}
+	if *sshPort == 0 || *sshPort > 65535 {
+		return fmt.Errorf("--ssh-port %d is not a port", *sshPort)
+	}
+	switch {
+	case *firewall == "host":
+		// Rules applied in a private network namespace (the unit's
+		// PrivateNetwork=yes) would protect nothing: refuse.
+		self, err1 := os.Readlink("/proc/self/ns/net")
+		host, err2 := os.Readlink("/proc/1/ns/net")
+		if err1 != nil || err2 != nil || self != host {
+			return errors.New("--firewall host needs the host's network namespace: install deploy/systemd/firewall/orbiopanel-firewall.conf")
+		}
+		svc.Firewall = commands.FirewallConfig{SSHPort: uint32(*sshPort), Nft: commands.HostNft} // #nosec G115 -- checked above
+	case strings.HasPrefix(*firewall, "container:") && docker != nil:
+		svc.Firewall = commands.FirewallConfig{SSHPort: uint32(*sshPort), Nft: commands.ContainerNft(docker, strings.TrimPrefix(*firewall, "container:"))} // #nosec G115 -- checked above
+	case *firewall != "":
+		return fmt.Errorf("--firewall %q: want host or container:<name> (with a runtime image)", *firewall)
+	default:
+		log.Warn("agent.firewall_off", "reason", "no --firewall")
 	}
 	if *mariadbSocket == "" {
 		log.Warn("agent.databases_off", "reason", "no --mariadb-socket")

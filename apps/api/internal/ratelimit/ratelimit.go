@@ -53,6 +53,8 @@ var (
 	// BackupPerUser bounds backup runs, restores and snapshot browsing (each
 	// starts a container).
 	BackupPerUser = Rule{"backup_user", 30, time.Minute}
+	// SecurityPerUser bounds firewall changes (each rebuilds the table).
+	SecurityPerUser = Rule{"security_user", 30, time.Minute}
 	// AppPerUser bounds app creates, changes and deletes.
 	AppPerUser = Rule{"app_user", 60, time.Minute}
 	// DeployPerUser bounds deploys; each one runs a build of up to 15 minutes.

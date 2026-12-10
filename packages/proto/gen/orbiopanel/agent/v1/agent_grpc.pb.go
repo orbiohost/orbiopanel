@@ -79,6 +79,9 @@ const (
 	AgentService_RestoreBackup_FullMethodName        = "/orbiopanel.agent.v1.AgentService/RestoreBackup"
 	AgentService_ForgetBackups_FullMethodName        = "/orbiopanel.agent.v1.AgentService/ForgetBackups"
 	AgentService_RemoveBackups_FullMethodName        = "/orbiopanel.agent.v1.AgentService/RemoveBackups"
+	AgentService_FirewallApply_FullMethodName        = "/orbiopanel.agent.v1.AgentService/FirewallApply"
+	AgentService_FirewallStatus_FullMethodName       = "/orbiopanel.agent.v1.AgentService/FirewallStatus"
+	AgentService_SecurityChecks_FullMethodName       = "/orbiopanel.agent.v1.AgentService/SecurityChecks"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -276,6 +279,16 @@ type AgentServiceClient interface {
 	// RemoveBackups deletes the account's repository (account deletion).
 	// Succeeds if there is none.
 	RemoveBackups(ctx context.Context, in *RemoveBackupsRequest, opts ...grpc.CallOption) (*RemoveBackupsResponse, error)
+	// Security centre (Phase 3). The agent owns one nftables table, "inet
+	// orbiopanel", and never touches any other. FirewallApply replaces the
+	// whole table in one atomic nft transaction (or deletes it when
+	// disabled); it is idempotent, so the worker repeats it to repair a
+	// reboot. The SSH port and 80/443 are always open, whatever is sent.
+	FirewallApply(ctx context.Context, in *FirewallApplyRequest, opts ...grpc.CallOption) (*FirewallApplyResponse, error)
+	FirewallStatus(ctx context.Context, in *FirewallStatusRequest, opts ...grpc.CallOption) (*FirewallStatusResponse, error)
+	// SecurityChecks reads host settings for the checklist: sshd's root and
+	// password logins, pending updates, whether a reboot is needed.
+	SecurityChecks(ctx context.Context, in *SecurityChecksRequest, opts ...grpc.CallOption) (*SecurityChecksResponse, error)
 }
 
 type agentServiceClient struct {
@@ -876,6 +889,36 @@ func (c *agentServiceClient) RemoveBackups(ctx context.Context, in *RemoveBackup
 	return out, nil
 }
 
+func (c *agentServiceClient) FirewallApply(ctx context.Context, in *FirewallApplyRequest, opts ...grpc.CallOption) (*FirewallApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FirewallApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_FirewallApply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) FirewallStatus(ctx context.Context, in *FirewallStatusRequest, opts ...grpc.CallOption) (*FirewallStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FirewallStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_FirewallStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SecurityChecks(ctx context.Context, in *SecurityChecksRequest, opts ...grpc.CallOption) (*SecurityChecksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SecurityChecksResponse)
+	err := c.cc.Invoke(ctx, AgentService_SecurityChecks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -1071,6 +1114,16 @@ type AgentServiceServer interface {
 	// RemoveBackups deletes the account's repository (account deletion).
 	// Succeeds if there is none.
 	RemoveBackups(context.Context, *RemoveBackupsRequest) (*RemoveBackupsResponse, error)
+	// Security centre (Phase 3). The agent owns one nftables table, "inet
+	// orbiopanel", and never touches any other. FirewallApply replaces the
+	// whole table in one atomic nft transaction (or deletes it when
+	// disabled); it is idempotent, so the worker repeats it to repair a
+	// reboot. The SSH port and 80/443 are always open, whatever is sent.
+	FirewallApply(context.Context, *FirewallApplyRequest) (*FirewallApplyResponse, error)
+	FirewallStatus(context.Context, *FirewallStatusRequest) (*FirewallStatusResponse, error)
+	// SecurityChecks reads host settings for the checklist: sshd's root and
+	// password logins, pending updates, whether a reboot is needed.
+	SecurityChecks(context.Context, *SecurityChecksRequest) (*SecurityChecksResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -1248,6 +1301,15 @@ func (UnimplementedAgentServiceServer) ForgetBackups(context.Context, *ForgetBac
 }
 func (UnimplementedAgentServiceServer) RemoveBackups(context.Context, *RemoveBackupsRequest) (*RemoveBackupsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveBackups not implemented")
+}
+func (UnimplementedAgentServiceServer) FirewallApply(context.Context, *FirewallApplyRequest) (*FirewallApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FirewallApply not implemented")
+}
+func (UnimplementedAgentServiceServer) FirewallStatus(context.Context, *FirewallStatusRequest) (*FirewallStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FirewallStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) SecurityChecks(context.Context, *SecurityChecksRequest) (*SecurityChecksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SecurityChecks not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -2246,6 +2308,60 @@ func _AgentService_RemoveBackups_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_FirewallApply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FirewallApplyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).FirewallApply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_FirewallApply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).FirewallApply(ctx, req.(*FirewallApplyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_FirewallStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FirewallStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).FirewallStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_FirewallStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).FirewallStatus(ctx, req.(*FirewallStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SecurityChecks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SecurityChecksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SecurityChecks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SecurityChecks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SecurityChecks(ctx, req.(*SecurityChecksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2460,6 +2576,18 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RemoveBackups",
 			Handler:    _AgentService_RemoveBackups_Handler,
+		},
+		{
+			MethodName: "FirewallApply",
+			Handler:    _AgentService_FirewallApply_Handler,
+		},
+		{
+			MethodName: "FirewallStatus",
+			Handler:    _AgentService_FirewallStatus_Handler,
+		},
+		{
+			MethodName: "SecurityChecks",
+			Handler:    _AgentService_SecurityChecks_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

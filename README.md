@@ -21,6 +21,15 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
   pointing here. Add, change and delete A, AAAA, CNAME, MX, TXT, SRV, CAA and
   NS records; each value is checked before it is published.
 
+**Security centre (Phase 3)**
+
+- **Checklist, firewall and sign-in activity** for administrators: a score
+  from checks that matter (two-factor sign-in for admins, the firewall, SSH root
+  and password logins, waiting updates, certificates, backups); a firewall that
+  keeps only the ports you choose open and blocks addresses or networks, for a
+  while or for good; and recent sign-ins with the addresses that fail most, one
+  click from a block.
+
 **Backups (Phase 3)**
 
 - **Encrypted daily backups with restic:** each hosting account gets its own

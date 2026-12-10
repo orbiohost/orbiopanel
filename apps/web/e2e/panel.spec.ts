@@ -53,8 +53,8 @@ test("command palette navigates with the keyboard", async ({ page, user }) => {
 
 test("sections that arrive later say so, with no fake data", async ({ page, user }) => {
   await signIn(page, user)
-  await page.goto("/security")
-  await expect(page.getByText("Available in Phase 3")).toBeVisible()
+  await page.goto("/users")
+  await expect(page.getByText("Available in Phase 5")).toBeVisible()
   await page.goto("/email")
   await expect(page.getByText("Available in Phase 4")).toBeVisible()
 })

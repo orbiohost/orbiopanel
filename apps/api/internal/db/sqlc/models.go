@@ -212,6 +212,25 @@ type Domain struct {
 	AppID             *uuid.UUID
 }
 
+type FirewallBlock struct {
+	ID        uuid.UUID
+	Cidr      netip.Prefix
+	Reason    string
+	CreatedBy *uuid.UUID
+	ExpiresAt *time.Time
+	CreatedAt time.Time
+}
+
+type FirewallSetting struct {
+	ID         bool
+	Enabled    bool
+	TcpPorts   []int32
+	UdpPorts   []int32
+	AppliedAt  *time.Time
+	ApplyError *string
+	UpdatedAt  time.Time
+}
+
 type HostingAccount struct {
 	ID            uuid.UUID
 	OwnerID       uuid.UUID

@@ -86,6 +86,7 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	m.HandleFunc(TypeBackupRun, w.backupJob)
 	m.HandleFunc(TypeBackupRestore, w.backupJob)
 	m.HandleFunc(TypeBackupSchedule, w.backupSchedule)
+	m.HandleFunc(TypeFirewallSync, w.firewallSync)
 	for _, t := range []string{TypeAppDeploy, TypeAppEdge, TypeAppRemove} {
 		m.HandleFunc(t, w.appJob)
 	}

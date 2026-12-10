@@ -37,6 +37,8 @@ type Service struct {
 	Databases DatabasesConfig
 	// Backups configures restic backups (Phase 3); an empty Image turns them off.
 	Backups BackupConfig
+	// Firewall manages the nftables table (Phase 3); a nil Nft turns it off.
+	Firewall FirewallConfig
 
 	host   hostOps
 	docker dockerOps // nil when no runtime image is configured
@@ -121,6 +123,7 @@ func (s *Service) SystemInfo(_ context.Context, _ *agentv1.SystemInfoRequest) (*
 		PythonVersions:       s.appVersions("python"),
 		RubyVersions:         s.appVersions("ruby"),
 		Backups:              s.docker != nil && s.Backups.Image != "" && s.Backups.Root != "",
+		Firewall:             s.Firewall.Nft != nil,
 	}, nil
 }
 

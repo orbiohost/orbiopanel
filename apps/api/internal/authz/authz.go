@@ -67,6 +67,9 @@ const (
 	// Backups of a hosting account: settings, back up now, browse, restore.
 	BackupRead  Action = "backup.read"
 	BackupWrite Action = "backup.write"
+	// The security centre: checklist, firewall, sign-in activity (admins).
+	SecurityRead  Action = "security.read"
+	SecurityWrite Action = "security.write"
 
 	// Stats: an account's or a site's usage; on the system resource, the
 	// host's (admin only).
@@ -118,28 +121,30 @@ var policy = map[Action]rule{
 
 	// Inside an account its owner (and the owner's reseller) manage sites;
 	// the account's limits cap what that costs (P1-D14).
-	SiteCreate:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	SiteRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	SiteUpdate:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	SiteDelete:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	DomainWrite:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	FilesRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	FilesWrite:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	DbRead:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	DbWrite:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	WpRead:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	WpWrite:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	TerminalOpen: {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	CronRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	CronWrite:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	DNSRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	DNSWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	BackupRead:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	BackupWrite:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	StatsRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	AppRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	AppWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	AppDeploy:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteCreate:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteUpdate:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SiteDelete:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DomainWrite:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	FilesRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	FilesWrite:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DbRead:        {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DbWrite:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	WpRead:        {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	WpWrite:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	TerminalOpen:  {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	CronRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	CronWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DNSRead:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	DNSWrite:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	BackupRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	BackupWrite:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	SecurityRead:  {roles: roles(RoleAdmin)},
+	SecurityWrite: {roles: roles(RoleAdmin)},
+	StatsRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	AppRead:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	AppWrite:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	AppDeploy:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 }
 
 // Can reports whether p may perform action on res. Unknown actions, missing
