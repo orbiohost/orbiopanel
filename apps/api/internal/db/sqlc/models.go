@@ -11,6 +11,14 @@ import (
 	"github.com/google/uuid"
 )
 
+type AccountDiskUsage struct {
+	AccountID  uuid.UUID
+	UsedBytes  int64
+	Complete   bool
+	MeasuredAt time.Time
+	NotifiedAt *time.Time
+}
+
 type AuditLog struct {
 	ID          int64
 	At          time.Time
@@ -151,6 +159,37 @@ type LoginEvent struct {
 	Method         string
 	Result         string
 	CreatedAt      time.Time
+}
+
+type MetricCounter struct {
+	Key        string
+	ReadAt     time.Time
+	CpuSeconds float64
+	RxBytes    int64
+	TxBytes    int64
+	ReadBytes  int64
+	WriteBytes int64
+	Requests   int64
+}
+
+type MetricPoint struct {
+	Scope          string
+	ScopeID        uuid.UUID
+	Res            int32
+	Ts             time.Time
+	Samples        int32
+	CpuPct         *float64
+	MemBytes       *int64
+	MemTotalBytes  *int64
+	Load1          *float64
+	NetRxBps       *float64
+	NetTxBps       *float64
+	DiskReadBps    *float64
+	DiskWriteBps   *float64
+	DiskUsedBytes  *int64
+	DiskTotalBytes *int64
+	Requests       *int64
+	BytesOut       *int64
 }
 
 type Notification struct {

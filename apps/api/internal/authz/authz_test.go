@@ -114,6 +114,13 @@ func TestPolicyMatrix(t *testing.T) {
 		{"reseller cannot change cron jobs in non-child's account", reseller, CronWrite, orphanJob, false},
 		{"admin changes cron jobs in any account", admin, CronWrite, orphanJob, true},
 		{"cron jobs need an account", user, CronWrite, system, false},
+		{"owner reads own account stats", user, StatsRead, userJob, true},
+		{"other user cannot read stats", other, StatsRead, userJob, false},
+		{"reseller reads child's stats", reseller, StatsRead, userJob, true},
+		{"reseller cannot read non-child stats", reseller, StatsRead, orphanJob, false},
+		{"only admin reads host stats", user, StatsRead, system, false},
+		{"reseller cannot read host stats", reseller, StatsRead, system, false},
+		{"admin reads host stats", admin, StatsRead, system, true},
 
 		{"user self read", user, SelfRead, system, true},
 		{"user self write", user, SelfWrite, system, true},

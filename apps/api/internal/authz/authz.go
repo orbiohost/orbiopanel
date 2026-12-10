@@ -61,6 +61,10 @@ const (
 	// Cron jobs run in the account's container, as its Linux user.
 	CronRead  Action = "cron.read"
 	CronWrite Action = "cron.write" // create, change, delete
+
+	// Stats: an account's or a site's usage; on the system resource, the
+	// host's (admin only).
+	StatsRead Action = "stats.read"
 )
 
 // Resource identifies what an action targets. OwnerID is nil for
@@ -116,6 +120,7 @@ var policy = map[Action]rule{
 	TerminalOpen: {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	CronRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	CronWrite:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	StatsRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 }
 
 // Can reports whether p may perform action on res. Unknown actions, missing

@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/hibiken/asynq"
@@ -50,6 +51,10 @@ type Worker struct {
 	Keys        *crypto.Keyring
 	EdgeTLSAddr string
 	Probe       func(ctx context.Context, host string) (*x509.Certificate, error)
+
+	// edgeSynced is set once the edge config has been re-sent after the
+	// worker started (stats need the per-host metrics a newer agent adds).
+	edgeSynced atomic.Bool
 }
 
 func (w *Worker) resolver() dnscheck.Resolver {
@@ -68,6 +73,8 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	m.HandleFunc(TypeReconcile, w.reconcile)
 	m.HandleFunc(TypeCertCheck, w.certCheck)
 	m.HandleFunc(TypeCronCollect, w.cronCollect)
+	m.HandleFunc(TypeStatsCollect, w.statsCollect)
+	m.HandleFunc(TypeStatsHourly, w.statsHourly)
 	m.HandleFunc(TypeDbExport, w.dbJob)
 	m.HandleFunc(TypeDbImport, w.dbJob)
 	for _, t := range []string{TypeWpInstall, TypeWpScan, TypeWpUpdate, TypeWpLsCache, TypeWpPurge} {

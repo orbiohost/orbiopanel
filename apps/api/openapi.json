@@ -96,6 +96,67 @@
         ],
         "type": "object"
       },
+      "AccountDisk": {
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "description": "False when the walk stopped early or skipped unreadable folders: used_bytes is then a lower bound",
+            "type": "boolean"
+          },
+          "limit_bytes": {
+            "description": "limits.disk_mb in bytes; 0 when there is no limit",
+            "format": "int64",
+            "type": "integer"
+          },
+          "measured_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "used_bytes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "used_bytes",
+          "limit_bytes",
+          "complete",
+          "measured_at"
+        ],
+        "type": "object"
+      },
+      "AccountOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "disk": {
+            "$ref": "#/components/schemas/AccountDisk",
+            "description": "Measured hourly; absent until the first measurement"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/AccountPoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "range": {
+            "type": "string"
+          },
+          "step_seconds": {
+            "description": "Spacing of the points; a missing point means no data (gaps are not filled)",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "range",
+          "step_seconds",
+          "points"
+        ],
+        "type": "object"
+      },
       "AccountOwner": {
         "additionalProperties": false,
         "properties": {
@@ -113,6 +174,48 @@
           "id",
           "email",
           "name"
+        ],
+        "type": "object"
+      },
+      "AccountPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "cpu_percent": {
+            "description": "Of one CPU; above 100 when more than one is busy",
+            "format": "double",
+            "type": "number"
+          },
+          "disk_read_bps": {
+            "format": "double",
+            "type": "number"
+          },
+          "disk_write_bps": {
+            "format": "double",
+            "type": "number"
+          },
+          "memory_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "memory_limit_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "net_rx_bps": {
+            "format": "double",
+            "type": "number"
+          },
+          "net_tx_bps": {
+            "format": "double",
+            "type": "number"
+          },
+          "t": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "t"
         ],
         "type": "object"
       },
@@ -1138,6 +1241,84 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "HostOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/HostPoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "range": {
+            "type": "string"
+          },
+          "step_seconds": {
+            "description": "Spacing of the points; a missing point means no data (gaps are not filled)",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "range",
+          "step_seconds",
+          "points"
+        ],
+        "type": "object"
+      },
+      "HostPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "cpu_percent": {
+            "description": "Of all CPUs, 0-100",
+            "format": "double",
+            "type": "number"
+          },
+          "disk_total_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "disk_used_bytes": {
+            "description": "Of the filesystem holding the account homes",
+            "format": "int64",
+            "type": "integer"
+          },
+          "load1": {
+            "format": "double",
+            "type": "number"
+          },
+          "memory_total_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "memory_used_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "net_rx_bps": {
+            "description": "Bytes per second received",
+            "format": "double",
+            "type": "number"
+          },
+          "net_tx_bps": {
+            "description": "Bytes per second sent",
+            "format": "double",
+            "type": "number"
+          },
+          "t": {
+            "description": "Start of the bucket",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "t"
         ],
         "type": "object"
       },
@@ -2598,6 +2779,68 @@
           "site",
           "account",
           "domains"
+        ],
+        "type": "object"
+      },
+      "SiteOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SitePoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "range": {
+            "type": "string"
+          },
+          "step_seconds": {
+            "description": "Spacing of the points; a missing point means no data (gaps are not filled)",
+            "format": "int32",
+            "type": "integer"
+          },
+          "total_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total_requests": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "range",
+          "step_seconds",
+          "total_requests",
+          "total_bytes",
+          "points"
+        ],
+        "type": "object"
+      },
+      "SitePoint": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "description": "Response bytes sent",
+            "format": "int64",
+            "type": "integer"
+          },
+          "requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "t": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "t",
+          "requests",
+          "bytes"
         ],
         "type": "object"
       },
@@ -4476,6 +4719,69 @@
         "summary": "Create a site in a hosting account",
         "tags": [
           "sites"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/stats": {
+      "get": {
+        "operationId": "getAccountStats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points",
+            "explode": false,
+            "in": "query",
+            "name": "range",
+            "schema": {
+              "default": "24h",
+              "description": "1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points",
+              "enum": [
+                "1h",
+                "24h",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A hosting account's CPU, memory, network, disk I/O and disk use",
+        "tags": [
+          "stats"
         ]
       }
     },
@@ -7223,6 +7529,69 @@
         ]
       }
     },
+    "/api/v1/sites/{id}/stats": {
+      "get": {
+        "operationId": "getSiteStats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points",
+            "explode": false,
+            "in": "query",
+            "name": "range",
+            "schema": {
+              "default": "24h",
+              "description": "1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points",
+              "enum": [
+                "1h",
+                "24h",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A site's requests and bandwidth (all its domains together)",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
     "/api/v1/sites/{id}/wordpress": {
       "get": {
         "operationId": "getWordPress",
@@ -7529,6 +7898,61 @@
         "summary": "Update WordPress core, plugins and themes",
         "tags": [
           "wordpress"
+        ]
+      }
+    },
+    "/api/v1/stats/host": {
+      "get": {
+        "operationId": "getHostStats",
+        "parameters": [
+          {
+            "description": "1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points",
+            "explode": false,
+            "in": "query",
+            "name": "range",
+            "schema": {
+              "default": "24h",
+              "description": "1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points",
+              "enum": [
+                "1h",
+                "24h",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Host CPU, memory, network and disk over time (admin)",
+        "tags": [
+          "stats"
         ]
       }
     },

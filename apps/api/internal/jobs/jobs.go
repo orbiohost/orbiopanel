@@ -157,6 +157,9 @@ func (r *Recorder) publish(ctx context.Context, e Event) {
 
 // Log appends a line (truncated to 4 KiB, control characters removed).
 func (r *Recorder) Log(ctx context.Context, level, format string, args ...any) {
+	if r == nil {
+		return // a background task with no job to log to
+	}
 	line := sanitizeLine(fmt.Sprintf(format, args...))
 	row, err := r.q.InsertJobLog(ctx, sqlc.InsertJobLogParams{JobID: r.id, Level: level, Line: line})
 	if err != nil {

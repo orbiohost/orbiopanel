@@ -369,6 +369,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A hosting account's CPU, memory, network, disk I/O and disk use */
+        get: operations["getAccountStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/suspend": {
         parameters: {
             query?: never;
@@ -1279,6 +1296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sites/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A site's requests and bandwidth (all its domains together) */
+        get: operations["getSiteStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{id}/wordpress": {
         parameters: {
             query?: never;
@@ -1359,6 +1393,23 @@ export interface paths {
         put?: never;
         /** Update WordPress core, plugins and themes */
         post: operations["updateWordPress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Host CPU, memory, network and disk over time (admin) */
+        get: operations["getHostStats"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1453,10 +1504,55 @@ export interface components {
             account: components["schemas"]["AccountBody"];
             job: components["schemas"]["JobBody"];
         };
+        AccountDisk: {
+            /** @description False when the walk stopped early or skipped unreadable folders: used_bytes is then a lower bound */
+            complete: boolean;
+            /**
+             * Format: int64
+             * @description limits.disk_mb in bytes; 0 when there is no limit
+             */
+            limit_bytes: number;
+            /** Format: date-time */
+            measured_at: string;
+            /** Format: int64 */
+            used_bytes: number;
+        };
+        AccountOutBody: {
+            /** @description Measured hourly; absent until the first measurement */
+            disk?: components["schemas"]["AccountDisk"];
+            points: components["schemas"]["AccountPoint"][] | null;
+            range: string;
+            /**
+             * Format: int32
+             * @description Spacing of the points; a missing point means no data (gaps are not filled)
+             */
+            step_seconds: number;
+        };
         AccountOwner: {
             email: string;
             id: string;
             name: string;
+        };
+        AccountPoint: {
+            /**
+             * Format: double
+             * @description Of one CPU; above 100 when more than one is busy
+             */
+            cpu_percent?: number;
+            /** Format: double */
+            disk_read_bps?: number;
+            /** Format: double */
+            disk_write_bps?: number;
+            /** Format: int64 */
+            memory_bytes?: number;
+            /** Format: int64 */
+            memory_limit_bytes?: number;
+            /** Format: double */
+            net_rx_bps?: number;
+            /** Format: double */
+            net_tx_bps?: number;
+            /** Format: date-time */
+            t: string;
         };
         ActivityItem: {
             action: string;
@@ -1818,6 +1914,50 @@ export interface components {
         };
         HealthOutBody: {
             status: string;
+        };
+        HostOutBody: {
+            points: components["schemas"]["HostPoint"][] | null;
+            range: string;
+            /**
+             * Format: int32
+             * @description Spacing of the points; a missing point means no data (gaps are not filled)
+             */
+            step_seconds: number;
+        };
+        HostPoint: {
+            /**
+             * Format: double
+             * @description Of all CPUs, 0-100
+             */
+            cpu_percent?: number;
+            /** Format: int64 */
+            disk_total_bytes?: number;
+            /**
+             * Format: int64
+             * @description Of the filesystem holding the account homes
+             */
+            disk_used_bytes?: number;
+            /** Format: double */
+            load1?: number;
+            /** Format: int64 */
+            memory_total_bytes?: number;
+            /** Format: int64 */
+            memory_used_bytes?: number;
+            /**
+             * Format: double
+             * @description Bytes per second received
+             */
+            net_rx_bps?: number;
+            /**
+             * Format: double
+             * @description Bytes per second sent
+             */
+            net_tx_bps?: number;
+            /**
+             * Format: date-time
+             * @description Start of the bucket
+             */
+            t: string;
         };
         ImportInBody: {
             /**
@@ -2214,6 +2354,30 @@ export interface components {
             domains: components["schemas"]["DomainBody"][] | null;
             site: components["schemas"]["SiteBody"];
         };
+        SiteOutBody: {
+            points: components["schemas"]["SitePoint"][] | null;
+            range: string;
+            /**
+             * Format: int32
+             * @description Spacing of the points; a missing point means no data (gaps are not filled)
+             */
+            step_seconds: number;
+            /** Format: int64 */
+            total_bytes: number;
+            /** Format: int64 */
+            total_requests: number;
+        };
+        SitePoint: {
+            /**
+             * Format: int64
+             * @description Response bytes sent
+             */
+            bytes: number;
+            /** Format: int64 */
+            requests: number;
+            /** Format: date-time */
+            t: string;
+        };
         TrashEntryBody: {
             /** Format: date-time */
             deleted_at: string;
@@ -2329,7 +2493,10 @@ export interface components {
 }
 export type AccountBody = components['schemas']['AccountBody'];
 export type AccountChangeBody = components['schemas']['AccountChangeBody'];
+export type AccountDisk = components['schemas']['AccountDisk'];
+export type AccountOutBody = components['schemas']['AccountOutBody'];
 export type AccountOwner = components['schemas']['AccountOwner'];
+export type AccountPoint = components['schemas']['AccountPoint'];
 export type ActivityItem = components['schemas']['ActivityItem'];
 export type ActivityOutBody = components['schemas']['ActivityOutBody'];
 export type AddDomainInBody = components['schemas']['AddDomainInBody'];
@@ -2369,6 +2536,8 @@ export type ForgotInputBody = components['schemas']['ForgotInputBody'];
 export type GetOutBody = components['schemas']['GetOutBody'];
 export type GrantsInBody = components['schemas']['GrantsInBody'];
 export type HealthOutBody = components['schemas']['HealthOutBody'];
+export type HostOutBody = components['schemas']['HostOutBody'];
+export type HostPoint = components['schemas']['HostPoint'];
 export type ImportInBody = components['schemas']['ImportInBody'];
 export type InfoOutBody = components['schemas']['InfoOutBody'];
 export type InstallInBody = components['schemas']['InstallInBody'];
@@ -2426,6 +2595,8 @@ export type SiteAccount = components['schemas']['SiteAccount'];
 export type SiteBody = components['schemas']['SiteBody'];
 export type SiteChangeBody = components['schemas']['SiteChangeBody'];
 export type SiteDetail = components['schemas']['SiteDetail'];
+export type SiteOutBody = components['schemas']['SiteOutBody'];
+export type SitePoint = components['schemas']['SitePoint'];
 export type TrashEntryBody = components['schemas']['TrashEntryBody'];
 export type TrashListOutBody = components['schemas']['TrashListOutBody'];
 export type TrashOutBody = components['schemas']['TrashOutBody'];
@@ -3388,6 +3559,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAccountStats: {
+        parameters: {
+            query?: {
+                /** @description 1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points */
+                range?: "1h" | "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOutBody"];
                 };
             };
             /** @description Error */
@@ -5336,6 +5541,40 @@ export interface operations {
             };
         };
     };
+    getSiteStats: {
+        parameters: {
+            query?: {
+                /** @description 1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points */
+                range?: "1h" | "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     getWordPress: {
         parameters: {
             query?: never;
@@ -5521,6 +5760,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getHostStats: {
+        parameters: {
+            query?: {
+                /** @description 1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points */
+                range?: "1h" | "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostOutBody"];
                 };
             };
             /** @description Error */

@@ -136,7 +136,7 @@ var knownCodes = map[string]bool{
 	"invalid_account": true, "agent_not_root": true, "account_conflict": true,
 	"account_missing": true, "account_busy": true, "accounts_root_unsafe": true,
 	"runtime_unavailable": true, "runtime_image_missing": true, "port_in_use": true, "network_pool_exhausted": true,
-	"invalid_runtime_request": true, "doc_root_blocked": true,
+	"invalid_runtime_request": true, "doc_root_blocked": true, "stats_unavailable": true,
 	"edge_disabled": true, "edge_unavailable": true, "invalid_edge_request": true,
 	// File manager.
 	"invalid_path": true, "path_not_found": true, "path_exists": true, "not_a_directory": true,
