@@ -163,6 +163,12 @@ describe("translations", () => {
       "shell_busy",
       "runtime_not_running",
       "invalid_shell_request",
+      // Cron (apps/api cron_handlers.go and the agent's codes).
+      "invalid_cron_schedule",
+      "cron_schedule_never_runs",
+      "invalid_cron_command",
+      "cron_limit_reached",
+      "invalid_cron_request",
     ]
     const missing = codes.filter((c) => !enFlat.has(`errors.${c}`))
     expect(missing).toEqual([])

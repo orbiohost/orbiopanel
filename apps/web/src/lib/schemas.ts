@@ -176,6 +176,26 @@ export const dbNameSchema = z.object({
     .regex(/^[a-z0-9][a-z0-9_]*$/, "db_name"),
 })
 
+/** A cron job: the API checks the schedule itself (and previews it as it is typed). */
+export const cronJobSchema = z.object({
+  schedule: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .max(128, "cron_schedule")
+    .regex(/^[^\n\r]*$/, "cron_schedule"),
+  command: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .max(4096, "cron_command")
+    // One line, no control characters except tab (the API's rule).
+    // eslint-disable-next-line no-control-regex
+    .regex(/^[^\x00-\x08\x0a-\x1f\x7f\u2028\u2029]*$/, "cron_command"),
+  enabled: z.boolean(),
+  notify_on_failure: z.boolean(),
+})
+
 /** WordPress install: the same rules as the API (wordpress_handlers.go). */
 export const wpInstallSchema = z.object({
   title: z

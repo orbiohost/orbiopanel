@@ -60,7 +60,7 @@ export const sections: readonly Section[] = [
   { key: "databases", href: "/databases", icon: Database, phase: 1, live: true, group: "hosting" },
   { key: "files", href: "/files", icon: FolderOpen, phase: 1, live: true, group: "tools" },
   { key: "terminal", href: "/terminal", icon: SquareTerminal, phase: 1, live: true, group: "tools" },
-  { key: "cron", href: "/cron", icon: Clock, phase: 1, group: "tools" },
+  { key: "cron", href: "/cron", icon: Clock, phase: 1, live: true, group: "tools" },
   { key: "backups", href: "/backups", icon: Archive, phase: 3, group: "tools" },
   { key: "security", href: "/security", icon: ShieldCheck, phase: 3, group: "admin" },
   { key: "users", href: "/users", icon: Users, phase: 5, group: "admin" },

@@ -27,6 +27,8 @@ export type CustomerDatabase = components["schemas"]["DatabaseBody"]
 export type DbUser = components["schemas"]["DbUserBody"]
 export type WordPress = components["schemas"]["WpBody"]
 export type WpComponent = components["schemas"]["WpComponent"]
+export type CronJob = components["schemas"]["CronJobBody"]
+export type CronRun = components["schemas"]["CronRunBody"]
 
 export const keys = {
   me: ["me"] as const,
@@ -49,6 +51,9 @@ export const keys = {
   databases: (accountId: string) => ["databases", accountId, "list"] as const,
   dbUsers: (accountId: string) => ["databases", accountId, "users"] as const,
   wordpress: (siteId: string) => ["sites", siteId, "wordpress"] as const,
+  cron: (accountId: string) => ["cron", accountId] as const,
+  cronRuns: (jobId: string) => ["cron", "runs", jobId] as const,
+  cronPreview: (schedule: string) => ["cron", "preview", schedule] as const,
 }
 
 export function useMe(initial?: Me) {
