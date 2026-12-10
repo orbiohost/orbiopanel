@@ -67,115 +67,119 @@ test("databases and users are created, granted, reset and dropped", async ({ pag
   await signIn(page, user)
   await expect(page).toHaveURL(/\/dashboard$/)
   await createAccount(page, account)
-  await openDatabases(page, account)
-  await expect(page.getByText("No databases yet")).toBeVisible()
+  try {
+    await openDatabases(page, account)
+    await expect(page.getByText("No databases yet")).toBeVisible()
 
-  // The full name is shown while typing; a bad name is refused in the form.
-  await page.getByTestId("new-database").click()
-  const sheet = page.getByRole("dialog")
-  await sheet.getByLabel("Name").fill("Bad-Name")
-  await sheet.getByRole("button", { name: "Create", exact: true }).click()
-  await expect(sheet.getByText(/lower-case letters, digits and _/i).first()).toBeVisible()
-  await sheet.getByLabel("Name").fill("wp")
-  await expect(sheet).toContainText(`Full name: ${account}_wp`)
-  await sheet.getByRole("button", { name: "Create", exact: true }).click()
-  await expect(page.getByText(`Created ${account}_wp`)).toBeVisible()
-  await expect(page.getByRole("cell", { name: `${account}_wp`, exact: true })).toBeVisible()
+    // The full name is shown while typing; a bad name is refused in the form.
+    await page.getByTestId("new-database").click()
+    const sheet = page.getByRole("dialog")
+    await sheet.getByLabel("Name").fill("Bad-Name")
+    await sheet.getByRole("button", { name: "Create", exact: true }).click()
+    await expect(sheet.getByText(/lower-case letters, digits and _/i).first()).toBeVisible()
+    await sheet.getByLabel("Name").fill("wp")
+    await expect(sheet).toContainText(`Full name: ${account}_wp`)
+    await sheet.getByRole("button", { name: "Create", exact: true }).click()
+    await expect(page.getByText(`Created ${account}_wp`)).toBeVisible()
+    await expect(page.getByRole("cell", { name: `${account}_wp`, exact: true })).toBeVisible()
 
-  // A second database with the same name is refused by the server.
-  await createNamed(page, "new-database", "wp")
-  await expect(page.getByText("A database with this name already exists.")).toBeVisible()
-  await page.keyboard.press("Escape")
+    // A second database with the same name is refused by the server.
+    await createNamed(page, "new-database", "wp")
+    await expect(page.getByText("A database with this name already exists.")).toBeVisible()
+    await page.keyboard.press("Escape")
 
-  // A user, with its password shown once.
-  await createNamed(page, "new-db-user", "app")
-  const first = await takePassword(page, `${account}_app`)
-  await axe(page, "database password dialog")
-  await page.getByRole("button", { name: "Done" }).click()
-  await expect(page.getByRole("cell", { name: `${account}_app`, exact: true })).toBeVisible()
+    // A user, with its password shown once.
+    await createNamed(page, "new-db-user", "app")
+    const first = await takePassword(page, `${account}_app`)
+    await axe(page, "database password dialog")
+    await page.getByRole("button", { name: "Done" }).click()
+    await expect(page.getByRole("cell", { name: `${account}_app`, exact: true })).toBeVisible()
 
-  // Full access, then read only.
-  for (const [choice, shown] of [
-    ["Full access", "Full access"],
-    ["Read only", "Read only"],
-  ] as const) {
-    await rowAction(page, `${account}_wp`, "Manage access")
-    const access = page.getByRole("dialog", { name: `Access to ${account}_wp` })
-    await access.getByRole("combobox", { name: `${account}_app` }).click()
-    await page.getByRole("option", { name: choice, exact: true }).click()
-    await access.getByRole("button", { name: "Save" }).click()
-    await expect(page.getByText(`Access to ${account}_wp saved`).first()).toBeVisible()
-    await expect(page.getByText(`${account}_app · ${shown}`)).toBeVisible()
+    // Full access, then read only.
+    for (const [choice, shown] of [
+      ["Full access", "Full access"],
+      ["Read only", "Read only"],
+    ] as const) {
+      await rowAction(page, `${account}_wp`, "Manage access")
+      const access = page.getByRole("dialog", { name: `Access to ${account}_wp` })
+      await access.getByRole("combobox", { name: `${account}_app` }).click()
+      await page.getByRole("option", { name: choice, exact: true }).click()
+      await access.getByRole("button", { name: "Save" }).click()
+      await expect(page.getByText(`Access to ${account}_wp saved`).first()).toBeVisible()
+      await expect(page.getByText(`${account}_app · ${shown}`)).toBeVisible()
+    }
+    // The user's row shows the same access from its side.
+    await expect(page.getByText(`${account}_wp · Read only`)).toBeVisible()
+
+    for (const theme of ["light", "dark"] as const) {
+      await setPanelTheme(page, theme)
+      await axe(page, `databases (${theme})`)
+    }
+
+    // A new password, different from the first.
+    await rowAction(page, `${account}_app`, "Reset password")
+    await page.getByRole("alertdialog").getByRole("button", { name: "Reset password" }).click()
+    const second = await takePassword(page, `${account}_app`)
+    expect(second).not.toBe(first)
+    await page.getByRole("button", { name: "Done" }).click()
+
+    // Export: a job writes a dated .sql.gz into the account's files.
+    await rowAction(page, `${account}_wp`, "Export")
+    const job = page.getByRole("dialog", { name: `Exporting ${account}_wp` })
+    await expect(job).toContainText(/backups\/databases\/.+\.sql\.gz/)
+    await expect(job.getByText("Succeeded")).toBeVisible({ timeout: 60_000 })
+    const exported = ((await job.getByText(/^backups\/databases\//).textContent()) ?? "").trim()
+    await axe(page, "database export job")
+    await job.getByRole("button", { name: "Close" }).last().click()
+
+    // Import that file back.
+    await rowAction(page, `${account}_wp`, "Import…")
+    const importSheet = page.getByRole("dialog", { name: `Import into ${account}_wp` })
+    await importSheet.getByLabel("File").fill(exported)
+    await importSheet.getByRole("button", { name: "Start import" }).click()
+    const importing = page.getByRole("dialog", { name: `Importing into ${account}_wp` })
+    await expect(importing.getByText("Succeeded")).toBeVisible({ timeout: 60_000 })
+    await importing.getByRole("button", { name: "Close" }).last().click()
+
+    // A file with an SQL error fails, and the job log says where.
+    await writeFile(page, account, "bad.sql", "CREATE TABLE ok (a int);\nSELECT nope FROM nowhere;\n")
+    await rowAction(page, `${account}_wp`, "Import…")
+    await page
+      .getByRole("dialog", { name: `Import into ${account}_wp` })
+      .getByLabel("File")
+      .fill("bad.sql")
+    await page.getByRole("button", { name: "Start import" }).click()
+    const failing = page.getByRole("dialog", { name: `Importing into ${account}_wp` })
+    await expect(failing.getByText("Failed", { exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect(failing).toContainText(/ERROR 1146 .* at line 2/)
+    await failing.getByRole("button", { name: "Close" }).last().click()
+
+    // Dropping a database needs its name typed.
+    await rowAction(page, `${account}_wp`, "Drop database")
+    const confirm = page.getByRole("alertdialog")
+    await expect(confirm.getByRole("button", { name: "Drop database" })).toBeDisabled()
+    await confirm.getByRole("textbox").fill(`${account}_wp`)
+    await confirm.getByRole("button", { name: "Drop database" }).click()
+    await expect(page.getByText(`Dropped ${account}_wp`)).toBeVisible()
+    await expect(page.getByText("No databases yet")).toBeVisible()
+    // The grant went with it.
+    await expect(page.getByRole("row", { name: new RegExp(`${account}_app`) })).toContainText("None")
+
+    await rowAction(page, `${account}_app`, "Drop user")
+    await page.getByRole("alertdialog").getByRole("button", { name: "Drop user" }).click()
+    await expect(page.getByText(`Dropped ${account}_app`)).toBeVisible()
+    await expect(page.getByText("No database users yet")).toBeVisible()
+
+    // Deleting the account drops what is left (a database and a user here).
+    await createNamed(page, "new-database", "left")
+    await expect(page.getByText(`Created ${account}_left`)).toBeVisible()
+    await createNamed(page, "new-db-user", "left")
+    await takePassword(page, `${account}_left`)
+    await page.getByRole("button", { name: "Done" }).click()
+
+    expect(problems).toEqual([])
+  } finally {
+    // Even after a failure, so a run leaves no account behind.
+    await deleteAccount(page, account, user.password)
   }
-  // The user's row shows the same access from its side.
-  await expect(page.getByText(`${account}_wp · Read only`)).toBeVisible()
-
-  for (const theme of ["light", "dark"] as const) {
-    await setPanelTheme(page, theme)
-    await axe(page, `databases (${theme})`)
-  }
-
-  // A new password, different from the first.
-  await rowAction(page, `${account}_app`, "Reset password")
-  await page.getByRole("alertdialog").getByRole("button", { name: "Reset password" }).click()
-  const second = await takePassword(page, `${account}_app`)
-  expect(second).not.toBe(first)
-  await page.getByRole("button", { name: "Done" }).click()
-
-  // Export: a job writes a dated .sql.gz into the account's files.
-  await rowAction(page, `${account}_wp`, "Export")
-  const job = page.getByRole("dialog", { name: `Exporting ${account}_wp` })
-  await expect(job).toContainText(/backups\/databases\/.+\.sql\.gz/)
-  await expect(job.getByText("Succeeded")).toBeVisible({ timeout: 60_000 })
-  const exported = ((await job.getByText(/^backups\/databases\//).textContent()) ?? "").trim()
-  await axe(page, "database export job")
-  await job.getByRole("button", { name: "Close" }).last().click()
-
-  // Import that file back.
-  await rowAction(page, `${account}_wp`, "Import…")
-  const importSheet = page.getByRole("dialog", { name: `Import into ${account}_wp` })
-  await importSheet.getByLabel("File").fill(exported)
-  await importSheet.getByRole("button", { name: "Start import" }).click()
-  const importing = page.getByRole("dialog", { name: `Importing into ${account}_wp` })
-  await expect(importing.getByText("Succeeded")).toBeVisible({ timeout: 60_000 })
-  await importing.getByRole("button", { name: "Close" }).last().click()
-
-  // A file with an SQL error fails, and the job log says where.
-  await writeFile(page, account, "bad.sql", "CREATE TABLE ok (a int);\nSELECT nope FROM nowhere;\n")
-  await rowAction(page, `${account}_wp`, "Import…")
-  await page
-    .getByRole("dialog", { name: `Import into ${account}_wp` })
-    .getByLabel("File")
-    .fill("bad.sql")
-  await page.getByRole("button", { name: "Start import" }).click()
-  const failing = page.getByRole("dialog", { name: `Importing into ${account}_wp` })
-  await expect(failing.getByText("Failed", { exact: true })).toBeVisible({ timeout: 60_000 })
-  await expect(failing).toContainText(/ERROR 1146 .* at line 2/)
-  await failing.getByRole("button", { name: "Close" }).last().click()
-
-  // Dropping a database needs its name typed.
-  await rowAction(page, `${account}_wp`, "Drop database")
-  const confirm = page.getByRole("alertdialog")
-  await expect(confirm.getByRole("button", { name: "Drop database" })).toBeDisabled()
-  await confirm.getByRole("textbox").fill(`${account}_wp`)
-  await confirm.getByRole("button", { name: "Drop database" }).click()
-  await expect(page.getByText(`Dropped ${account}_wp`)).toBeVisible()
-  await expect(page.getByText("No databases yet")).toBeVisible()
-  // The grant went with it.
-  await expect(page.getByRole("row", { name: new RegExp(`${account}_app`) })).toContainText("None")
-
-  await rowAction(page, `${account}_app`, "Drop user")
-  await page.getByRole("alertdialog").getByRole("button", { name: "Drop user" }).click()
-  await expect(page.getByText(`Dropped ${account}_app`)).toBeVisible()
-  await expect(page.getByText("No database users yet")).toBeVisible()
-
-  // Deleting the account drops what is left (a database and a user here).
-  await createNamed(page, "new-database", "left")
-  await expect(page.getByText(`Created ${account}_left`)).toBeVisible()
-  await createNamed(page, "new-db-user", "left")
-  await takePassword(page, `${account}_left`)
-  await page.getByRole("button", { name: "Done" }).click()
-
-  expect(problems).toEqual([])
-  await deleteAccount(page, account, user.password)
 })

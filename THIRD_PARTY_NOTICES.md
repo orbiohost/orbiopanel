@@ -54,6 +54,21 @@ Their licence texts are in the image under `/usr/share/doc` (apt packages) or
 come with their releases. Anyone who publishes the image must ship these
 notices and offer OpenLiteSpeed's source as the GPL requires.
 
+## Software in the app runtime image
+
+The Node.js app image built by `make images` (`deploy/images/node/Dockerfile`)
+runs every app and its builds. It contains, unmodified:
+
+| Component                                       | How it gets in                               | Licence                                        |
+| ----------------------------------------------- | -------------------------------------------- | ---------------------------------------------- |
+| Ubuntu 24.04 base image                         | `FROM`, pinned by digest                     | Various (Ubuntu packages)                      |
+| Git, OpenSSH client, build-essential, Python 3  | Ubuntu's apt repository                      | GPL-2.0, BSD, GPL-3.0 with GCC exception, PSF  |
+| Node.js 22.24.0, 24.24.0 and 26.15.0 (with npm) | nodejs.org release download, checksum-pinned | MIT (bundled dependencies: their own licences) |
+| Corepack 0.37.0                                 | npm tarball, checksum-pinned                 | MIT                                            |
+
+Their licence texts are in the image under `/usr/share/doc` (apt packages) and
+`/opt/node/<version>/LICENSE` (Node.js and what it bundles).
+
 The usage charts use Recharts 3 (MIT) and its d3 modules (ISC, BSD-3-Clause),
 installed from npm with their own licence files.
 

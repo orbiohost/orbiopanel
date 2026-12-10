@@ -788,7 +788,7 @@ An **Apps** section (in the sidebar since Phase 0, now live): list with status a
 2. `BuildRelease` and `StartAppRelease`: Git clone (public HTTPS), build, start, health check, Caddy route; deploy job with live log. **Done 2026-12-10** (see §15.10, P2-C6 to P2-C12).
 3. Releases, zero-downtime switch, rollback, pruning; environment variables. **Done 2026-12-10** (see §15.10, P2-C13 to P2-C15).
 4. Live logs; app stats on the existing charts. **Done 2026-12-10** (see §15.10, P2-C16 to P2-C18).
-5. Tests completed, SECURITY.md, README and the checklist. **Stop for your review.**
+5. Tests completed, SECURITY.md, README and the checklist. **Stop for your review.** **Done 2026-12-10** (SECURITY.md "Phase 2a results"); Phase 2b started at your request the same day.
 
 **Phase 2b**
 

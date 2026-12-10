@@ -3,14 +3,34 @@
 A secure, modern web hosting control panel: a simpler alternative to cPanel,
 built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
-> **Status: Phase 1 (core hosting) complete, under review.** Hosting accounts,
-> sites and domains, automatic HTTPS, the file manager, databases, WordPress,
-> the terminal, cron and usage charts work end to end on a development server.
+> **Status: Phase 1 (core hosting) complete; Phase 2a (Node.js apps) complete,
+> under review.** Hosting accounts, sites and domains, automatic HTTPS, the file
+> manager, databases, WordPress, the terminal, cron, usage charts and Node.js
+> apps deployed from Git work end to end on a development server.
 > It is not ready for production use: see the open items in
 > [SECURITY.md](SECURITY.md#known-gaps-and-later-phases). Sections that arrive
 > later say so in the panel ("Available in Phase N") and show no fake data.
 
 ## What works now
+
+**Apps (Phase 2a)**
+
+- **Node.js apps from Git:** add an app with a public HTTPS repository, a branch
+  and its Node.js version (22, 24 or 26); presets fill in the install, build and
+  start commands. Each app runs in its own container as the account's user,
+  under the account's limits, on a port only Caddy can reach.
+- **Deploys:** press Deploy and watch the build log live: clone, install, build,
+  start, health check. The new release takes over only once it is healthy, so
+  visitors never see a half-started app; a failed deploy leaves the live one
+  running.
+- **Releases and rollback:** the history of every deploy with its commit; roll
+  back to an earlier release in seconds without rebuilding. The live release and
+  the newest four are kept on disk.
+- **Environment variables:** stored encrypted, never shown again after saving;
+  saving restarts the app with them.
+- **Domains, logs and usage:** domains with automatic HTTPS, the app's live
+  output (stdout and stderr) in the browser, and charts of its CPU, memory,
+  network, requests and bandwidth.
 
 **Hosting (Phase 1)**
 
@@ -59,7 +79,7 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 0     | Foundation: monorepo, auth with 2FA, design system, API and agent skeleton (**done**)                                                                  |
 | 1     | Core hosting: sites, domains, OpenLiteSpeed, SSL, WordPress + LiteSpeed Cache, PHP versions, databases, file manager, terminal, cron, stats (**done**) |
-| 2     | Apps: Node.js, Python, Django, Ruby/Rails, Git deploy, logs, rollback                                                                                  |
+| 2     | Apps: Node.js, Git deploy, logs, rollback (**2a done**); Python, Django, Ruby/Rails, deploy keys, webhooks (2b)                                        |
 | 3     | DNS manager, security centre, backups and restore                                                                                                      |
 | 4     | Email hosting                                                                                                                                          |
 | 5     | Users, resellers, packages, billing, white-label, multi-server                                                                                         |
