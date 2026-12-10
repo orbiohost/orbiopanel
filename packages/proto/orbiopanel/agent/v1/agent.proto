@@ -173,6 +173,17 @@ service AgentService {
   // one `exit` when the shell ends. When the stream ends from either side,
   // the shell and the jobs it started are hung up, then killed.
   rpc OpenShell(stream ShellInput) returns (stream ShellOutput);
+
+  // Cron (PLAN P1-D11). Jobs run inside the account's container, as its
+  // uid, by supercronic. WriteCrontab replaces the account's whole job list
+  // (only enabled jobs are sent) in the read-only config the container
+  // mounts; supercronic notices the change itself, so the website is not
+  // restarted. Schedules are checked again in the agent.
+  rpc WriteCrontab(WriteCrontabRequest) returns (WriteCrontabResponse);
+  // Reads one job's recorded runs (the newest 20, output capped at 64 KiB)
+  // from the account's home, as the account's uid. The records are written
+  // by the job runner inside the container, so they are customer data.
+  rpc CronRunResults(CronRunResultsRequest) returns (CronRunResultsResponse);
 }
 
 enum FileKind {
@@ -867,4 +878,51 @@ message ShellOutput {
     bytes data = 2;
     ShellExit exit = 3;
   }
+}
+
+message CronJob {
+  // The panel's job id (a UUID).
+  string id = 1;
+  // Five fields (minute hour day-of-month month day-of-week) or one of
+  // @hourly @daily @midnight @weekly @monthly @yearly @annually. UTC.
+  string schedule = 2;
+  // Run with bash in /home/site. One line, at most 4096 bytes.
+  string command = 3;
+}
+
+message WriteCrontabRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // At most 100 jobs, ids unique.
+  repeated CronJob jobs = 3;
+}
+
+message WriteCrontabResponse {
+  // False when the crontab already said the same.
+  bool changed = 1;
+}
+
+message CronRunResultsRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string job_id = 3;
+  // Only runs that started at or after this time (Unix ns; 0 for all).
+  int64 since_unix_nano = 4;
+}
+
+message CronRun {
+  int64 started_unix_nano = 1;
+  // 0 while the run has no result yet (still running, or the container
+  // stopped during it).
+  int64 finished_unix_nano = 2;
+  // The job's exit status; 124 when the runner's one-hour limit ended it.
+  int32 exit_code = 3;
+  // stdout and stderr together, at most 64 KiB; not necessarily UTF-8.
+  bytes output = 4;
+  bool output_truncated = 5;
+}
+
+message CronRunResultsResponse {
+  // Oldest first.
+  repeated CronRun runs = 1;
 }

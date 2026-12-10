@@ -167,6 +167,7 @@ func TestEnsureAccountRuntimeCreatesHardenedContainer(t *testing.T) {
 	wantBinds := []bindMount{
 		{Source: "/srv/acc/shop", Target: "/home/site"},
 		{Source: "/srv/rt/shop/ols", Target: "/etc/orbio/ols", ReadOnly: true},
+		{Source: "/srv/rt/shop/cron", Target: "/etc/orbio/cron", ReadOnly: true},
 		{Source: "/srv/rt/shop/passwd", Target: "/etc/passwd", ReadOnly: true},
 		{Source: "/srv/rt/shop/group", Target: "/etc/group", ReadOnly: true},
 	}

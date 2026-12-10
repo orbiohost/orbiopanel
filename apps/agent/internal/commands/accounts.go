@@ -66,6 +66,14 @@ type hostOps interface {
 	writeRuntime(root, name string, gid uint32, files map[string][]byte) error
 	// removeRuntime deletes root/name; false if it did not exist.
 	removeRuntime(root, name string) (bool, error)
+	// writeCron makes root/name/cron/jobs hold exactly scripts and
+	// root/name/cron/crontab hold crontab (root:gid, files 0640). New scripts
+	// are written before the crontab that names them, and stale ones are
+	// deleted after it. Reports whether anything changed.
+	writeCron(root, name string, gid uint32, scripts map[string][]byte, crontab []byte) (bool, error)
+	// ensureCron creates root/name/cron and cron/jobs, and writes crontab
+	// only if there is no crontab yet.
+	ensureCron(root, name string, gid uint32, crontab []byte) error
 	// writeEdge makes the absolute directory dir (root:gid, 0750, its parent
 	// root-owned) and dir/certs hold files the same way writeRuntime does;
 	// with prune, files in certs that are not in files are deleted. Reports

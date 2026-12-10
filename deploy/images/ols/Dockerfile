@@ -4,8 +4,8 @@
 # The agent runs it as the account's uid (never root), with a read-only root
 # filesystem, all capabilities dropped and no-new-privileges. Everything the
 # server writes goes to tmpfs or the account's home, and the server config
-# comes from a read-only mount the agent writes (/etc/orbio/ols). See
-# orbio-ols.sh for the start-up sequence.
+# comes from a read-only mount the agent writes (/etc/orbio/ols), as do the
+# cron jobs (/etc/orbio/cron). See orbio-ols.sh for the start-up sequence.
 #
 # Build: make images   (CI builds it and scans it with Trivy on every push)
 
@@ -67,17 +67,27 @@ ADD --checksum=sha256:9fa301a5a49818abc77f5a0c70656978487cefc53150c1abc3ac2562d7
     /usr/local/lib/orbio/wp-cli.phar
 RUN chmod 0644 /usr/local/lib/orbio/wp-cli.phar
 
+# supercronic, pinned: runs the account's cron jobs inside this container
+# (PLAN P1-D11). Checked 2026-12-10: the sha256 below is the digest GitHub
+# publishes for the v0.2.52 release asset, and matches the download.
+ARG SUPERCRONIC_VERSION="0.2.52"
+ADD --checksum=sha256:e618162b8c48b42027460defcfebf68349011c99c65e263a9965623a035be48f \
+    https://github.com/aptible/supercronic/releases/download/v${SUPERCRONIC_VERSION}/supercronic-linux-amd64 \
+    /usr/local/bin/supercronic
+RUN chmod 0755 /usr/local/bin/supercronic
+
 COPY admin_config.conf /usr/local/lsws/conf.dist/admin_config.conf
 COPY php-orbio.ini /etc/orbio/php.d/zz-orbio.ini
 COPY orbio-ols.sh /usr/local/bin/orbio-ols
-COPY shellrc /usr/local/lib/orbio/shellrc
-RUN chmod 0755 /usr/local/bin/orbio-ols \
- && chmod 0644 /etc/orbio/php.d/zz-orbio.ini /usr/local/lib/orbio/shellrc
+COPY shellrc env.sh cron-run /usr/local/lib/orbio/
+RUN chmod 0755 /usr/local/bin/orbio-ols /usr/local/lib/orbio/cron-run \
+ && chmod 0644 /etc/orbio/php.d/zz-orbio.ini /usr/local/lib/orbio/shellrc /usr/local/lib/orbio/env.sh
 
 LABEL org.opencontainers.image.title="orbiopanel-ols" \
       org.opencontainers.image.description="Orbiopanel per-account OpenLiteSpeed + PHP runtime" \
       org.orbiopanel.php-versions="${PHP_VERSIONS}" \
-      org.orbiopanel.wp-cli-version="${WP_CLI_VERSION}"
+      org.orbiopanel.wp-cli-version="${WP_CLI_VERSION}" \
+      org.orbiopanel.supercronic-version="${SUPERCRONIC_VERSION}"
 
 # Never root: the agent always sets the account's uid; this is the fallback.
 USER 65534:65534

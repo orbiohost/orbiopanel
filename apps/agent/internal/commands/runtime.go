@@ -474,6 +474,7 @@ func (s *Service) buildSpec(name string, uid, gid uint32, port uint32, lim limit
 		Binds: append([]bindMount{
 			{Source: s.home(name), Target: ctrHome},
 			{Source: path.Join(dir, "ols"), Target: ctrConfigDir, ReadOnly: true},
+			{Source: path.Join(dir, "cron"), Target: ctrCronDir, ReadOnly: true},
 			{Source: path.Join(dir, "passwd"), Target: "/etc/passwd", ReadOnly: true},
 			{Source: path.Join(dir, "group"), Target: "/etc/group", ReadOnly: true},
 		}, s.mariadbMount()...),
@@ -557,6 +558,14 @@ func (s *Service) EnsureAccountRuntime(ctx context.Context, req *agentv1.EnsureA
 			return nil, errRootUnsafe
 		}
 		return nil, status.Error(codes.Internal, "write runtime config")
+	}
+	// The cron directory is mounted too; its crontab is only ever replaced
+	// by WriteCrontab, never reset here.
+	if err := s.host.ensureCron(s.Runtime.Root, name, e.GID, []byte(cronHeader)); err != nil {
+		if errors.Is(err, errRootUnsafe) {
+			return nil, errRootUnsafe
+		}
+		return nil, status.Error(codes.Internal, "write cron config")
 	}
 
 	imageID, err := s.docker.imageID(ctx, s.Runtime.Image)

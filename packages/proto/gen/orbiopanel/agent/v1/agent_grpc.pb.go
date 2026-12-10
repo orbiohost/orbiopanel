@@ -62,6 +62,8 @@ const (
 	AgentService_WpUpdate_FullMethodName             = "/orbiopanel.agent.v1.AgentService/WpUpdate"
 	AgentService_WpLsCache_FullMethodName            = "/orbiopanel.agent.v1.AgentService/WpLsCache"
 	AgentService_OpenShell_FullMethodName            = "/orbiopanel.agent.v1.AgentService/OpenShell"
+	AgentService_WriteCrontab_FullMethodName         = "/orbiopanel.agent.v1.AgentService/WriteCrontab"
+	AgentService_CronRunResults_FullMethodName       = "/orbiopanel.agent.v1.AgentService/CronRunResults"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -184,6 +186,16 @@ type AgentServiceClient interface {
 	// one `exit` when the shell ends. When the stream ends from either side,
 	// the shell and the jobs it started are hung up, then killed.
 	OpenShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ShellInput, ShellOutput], error)
+	// Cron (PLAN P1-D11). Jobs run inside the account's container, as its
+	// uid, by supercronic. WriteCrontab replaces the account's whole job list
+	// (only enabled jobs are sent) in the read-only config the container
+	// mounts; supercronic notices the change itself, so the website is not
+	// restarted. Schedules are checked again in the agent.
+	WriteCrontab(ctx context.Context, in *WriteCrontabRequest, opts ...grpc.CallOption) (*WriteCrontabResponse, error)
+	// Reads one job's recorded runs (the newest 20, output capped at 64 KiB)
+	// from the account's home, as the account's uid. The records are written
+	// by the job runner inside the container, so they are customer data.
+	CronRunResults(ctx context.Context, in *CronRunResultsRequest, opts ...grpc.CallOption) (*CronRunResultsResponse, error)
 }
 
 type agentServiceClient struct {
@@ -596,6 +608,26 @@ func (c *agentServiceClient) OpenShell(ctx context.Context, opts ...grpc.CallOpt
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_OpenShellClient = grpc.BidiStreamingClient[ShellInput, ShellOutput]
 
+func (c *agentServiceClient) WriteCrontab(ctx context.Context, in *WriteCrontabRequest, opts ...grpc.CallOption) (*WriteCrontabResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WriteCrontabResponse)
+	err := c.cc.Invoke(ctx, AgentService_WriteCrontab_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CronRunResults(ctx context.Context, in *CronRunResultsRequest, opts ...grpc.CallOption) (*CronRunResultsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CronRunResultsResponse)
+	err := c.cc.Invoke(ctx, AgentService_CronRunResults_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -716,6 +748,16 @@ type AgentServiceServer interface {
 	// one `exit` when the shell ends. When the stream ends from either side,
 	// the shell and the jobs it started are hung up, then killed.
 	OpenShell(grpc.BidiStreamingServer[ShellInput, ShellOutput]) error
+	// Cron (PLAN P1-D11). Jobs run inside the account's container, as its
+	// uid, by supercronic. WriteCrontab replaces the account's whole job list
+	// (only enabled jobs are sent) in the read-only config the container
+	// mounts; supercronic notices the change itself, so the website is not
+	// restarted. Schedules are checked again in the agent.
+	WriteCrontab(context.Context, *WriteCrontabRequest) (*WriteCrontabResponse, error)
+	// Reads one job's recorded runs (the newest 20, output capped at 64 KiB)
+	// from the account's home, as the account's uid. The records are written
+	// by the job runner inside the container, so they are customer data.
+	CronRunResults(context.Context, *CronRunResultsRequest) (*CronRunResultsResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -842,6 +884,12 @@ func (UnimplementedAgentServiceServer) WpLsCache(context.Context, *WpLsCacheRequ
 }
 func (UnimplementedAgentServiceServer) OpenShell(grpc.BidiStreamingServer[ShellInput, ShellOutput]) error {
 	return status.Error(codes.Unimplemented, "method OpenShell not implemented")
+}
+func (UnimplementedAgentServiceServer) WriteCrontab(context.Context, *WriteCrontabRequest) (*WriteCrontabResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WriteCrontab not implemented")
+}
+func (UnimplementedAgentServiceServer) CronRunResults(context.Context, *CronRunResultsRequest) (*CronRunResultsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CronRunResults not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -1548,6 +1596,42 @@ func _AgentService_OpenShell_Handler(srv interface{}, stream grpc.ServerStream) 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_OpenShellServer = grpc.BidiStreamingServer[ShellInput, ShellOutput]
 
+func _AgentService_WriteCrontab_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WriteCrontabRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WriteCrontab(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WriteCrontab_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WriteCrontab(ctx, req.(*WriteCrontabRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CronRunResults_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CronRunResultsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CronRunResults(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CronRunResults_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CronRunResults(ctx, req.(*CronRunResultsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1702,6 +1786,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "WpLsCache",
 			Handler:    _AgentService_WpLsCache_Handler,
+		},
+		{
+			MethodName: "WriteCrontab",
+			Handler:    _AgentService_WriteCrontab_Handler,
+		},
+		{
+			MethodName: "CronRunResults",
+			Handler:    _AgentService_CronRunResults_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

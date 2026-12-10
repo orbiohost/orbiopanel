@@ -272,3 +272,43 @@ func writeTree(root, name string, gid uint32, dirs []string, files map[string][]
 }
 
 func (h linuxHost) removeRuntime(root, name string) (bool, error) { return h.removeHome(root, name) }
+
+// cronDirs are the only directories writeCron and ensureCron create.
+var cronDirs = []string{"cron", "cron/jobs"}
+
+func (linuxHost) writeCron(root, name string, gid uint32, scripts map[string][]byte, crontab []byte) (bool, error) {
+	// Scripts first, so the crontab never names a job that has no script.
+	c1, err := writeTree(root, name, gid, cronDirs, scripts, "")
+	if err != nil {
+		return c1, err
+	}
+	all := make(map[string][]byte, len(scripts)+1)
+	for k, v := range scripts {
+		all[k] = v
+	}
+	all["cron/crontab"] = crontab
+	c2, err := writeTree(root, name, gid, cronDirs, all, "cron/jobs")
+	return c1 || c2, err
+}
+
+func (linuxHost) ensureCron(root, name string, gid uint32, crontab []byte) error {
+	if _, err := writeTree(root, name, gid, cronDirs, nil, ""); err != nil {
+		return err
+	}
+	rfd, err := openRoot(root, false)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(rfd)
+	fd, err := unix.Openat(rfd, name+"/cron", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(fd)
+	var st unix.Stat_t
+	err = unix.Fstatat(fd, "crontab", &st, unix.AT_SYMLINK_NOFOLLOW)
+	if errors.Is(err, unix.ENOENT) {
+		return writeFileAt(fd, "crontab", gid, crontab)
+	}
+	return err
+}

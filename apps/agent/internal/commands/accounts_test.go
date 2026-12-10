@@ -33,6 +33,8 @@ type fakeHost struct {
 	// edge holds the edge directory's files after writeEdge calls.
 	edge      map[string][]byte
 	edgeCalls int
+	// cron holds each account's cron files (writeCron, ensureCron).
+	cron map[string]map[string][]byte
 	// homeDir is the real directory openHome opens (file tests).
 	homeDir string
 }
@@ -67,6 +69,37 @@ func (f *fakeHost) writeRuntime(_, name string, _ uint32, files map[string][]byt
 		f.runtime = map[string]map[string][]byte{}
 	}
 	f.runtime[name] = files
+	return nil
+}
+
+func (f *fakeHost) writeCron(_, name string, _ uint32, scripts map[string][]byte, crontab []byte) (bool, error) {
+	if f.cron == nil {
+		f.cron = map[string]map[string][]byte{}
+	}
+	all := map[string][]byte{"cron/crontab": slices.Clone(crontab)}
+	for k, v := range scripts {
+		all[k] = slices.Clone(v)
+	}
+	old := f.cron[name]
+	f.cron[name] = all
+	if len(old) != len(all) {
+		return true, nil
+	}
+	for k, v := range all {
+		if string(old[k]) != string(v) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeHost) ensureCron(_, name string, _ uint32, crontab []byte) error {
+	if f.cron == nil {
+		f.cron = map[string]map[string][]byte{}
+	}
+	if _, ok := f.cron[name]; !ok {
+		f.cron[name] = map[string][]byte{"cron/crontab": slices.Clone(crontab)}
+	}
 	return nil
 }
 
