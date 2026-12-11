@@ -297,7 +297,7 @@ func (s *Server) domainNames(raw string, addWWW bool) ([]string, error) {
 	if err != nil {
 		return nil, apiErr(http.StatusUnprocessableEntity, "invalid_domain")
 	}
-	if s.Cfg != nil && strings.EqualFold(d, s.Cfg.PublicURL.Hostname()) {
+	if s.Cfg != nil && (strings.EqualFold(d, s.Cfg.PublicURL.Hostname()) || d == s.Cfg.MailHostname) {
 		return nil, apiErr(http.StatusUnprocessableEntity, "domain_reserved")
 	}
 	names := []string{d}

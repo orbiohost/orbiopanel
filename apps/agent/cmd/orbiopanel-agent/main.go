@@ -51,6 +51,7 @@ func run() error {
 	caddyGroup := flag.String("caddy-group", "caddy", "group Caddy runs as (may read the edge directory)")
 	edgeHTTP := flag.String("edge-http-addr", ":80", "Caddy's HTTP listen address")
 	edgeHTTPS := flag.String("edge-https-addr", ":443", "Caddy's HTTPS listen address")
+	mailHost := flag.String("mail-host", "", "the mail server's public name, for which Caddy keeps a certificate (empty: none)")
 	panelHost := flag.String("panel-host", "", "the panel's own host name, served by Caddy (empty: none, as in development)")
 	panelAPI := flag.String("panel-api-upstream", "127.0.0.1:8081", "the panel API's address")
 	panelWeb := flag.String("panel-web-upstream", "127.0.0.1:3000", "the panel web app's address")
@@ -141,7 +142,7 @@ func run() error {
 
 	edge := commands.EdgeConfig{
 		Dir: *edgeDir, AdminSocket: *caddySocket, HTTPAddr: *edgeHTTP, HTTPSAddr: *edgeHTTPS,
-		PanelHost: *panelHost, PanelAPI: *panelAPI, PanelWeb: *panelWeb,
+		PanelHost: *panelHost, PanelAPI: *panelAPI, PanelWeb: *panelWeb, MailHost: *mailHost,
 		ACMEEmail: *acmeEmail, ACMECA: *acmeCA, ACMECARoot: *acmeCARoot, LogDir: *edgeLogDir,
 	}
 	if edge.Dir != "" {

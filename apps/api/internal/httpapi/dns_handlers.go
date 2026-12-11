@@ -250,6 +250,9 @@ func (s *Server) checkZoneName(name string) (string, error) {
 	reserved := s.dnsNameservers()
 	if s.Cfg != nil {
 		reserved = append(reserved, s.Cfg.PublicURL.Hostname())
+		if s.Cfg.MailHostname != "" {
+			reserved = append(reserved, s.Cfg.MailHostname)
+		}
 	}
 	for _, h := range reserved {
 		if h == n || strings.HasSuffix(h, "."+n) {

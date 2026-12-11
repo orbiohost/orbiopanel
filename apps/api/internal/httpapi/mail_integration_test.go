@@ -214,6 +214,8 @@ func TestMail(t *testing.T) {
 		"invalid_mail_target":     {"/api/v1/mail/domains/" + id + "/aliases", map[string]any{"local": "x", "destinations": []string{"|/bin/sh"}}},
 		"dns_public_suffix":       {base + "/mail/domains", map[string]any{"name": "co.uk"}},
 		"mail_domain_reserved":    {base + "/mail/domains", map[string]any{"name": "mail.panel.example"}},
+		"domain_reserved":         {base + "/sites", map[string]any{"domain": "mail.panel.example", "php_version": ""}},
+		"dns_zone_reserved":       {base + "/dns/zones", map[string]any{"name": "mail.panel.example"}},
 	} {
 		if _, r := b.do("POST", q[0].(string), q[1]); r["detail"] != want {
 			t.Errorf("want %s: %v", want, r)

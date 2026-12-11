@@ -47,6 +47,7 @@ func testEdgeConfig(dir string) EdgeConfig {
 		Dir: dir, AdminSocket: "/run/caddy/admin.sock", GID: 990,
 		HTTPAddr: ":80", HTTPSAddr: ":443",
 		PanelHost: "panel.example.net", PanelAPI: "127.0.0.1:8081", PanelWeb: "127.0.0.1:3000",
+		MailHost: "mail.example.net",
 	}
 }
 
@@ -179,6 +180,10 @@ func TestApplyEdgeBuildsRoutes(t *testing.T) {
 	if handlerFor(https.Routes, "s.example.com")["status_code"] != float64(503) {
 		t.Error("suspended host is not answered with 503")
 	}
+	// Served over HTTPS, so Caddy gets the mail server's certificate.
+	if handlerFor(https.Routes, "mail.example.net")["status_code"] != float64(404) {
+		t.Error("no route for the mail host")
+	}
 	if handlerFor(https.Routes, "panel.example.net")["handler"] != "subroute" {
 		t.Error("no panel route")
 	}
@@ -216,7 +221,7 @@ func TestApplyEdgeBuildsRoutes(t *testing.T) {
 		t.Errorf("www.b redirect = %s", loc)
 	}
 	// Every HTTPS host (and the panel) is redirected from HTTP.
-	for _, name := range []string{"a.example.com", "c.example.com", "s.example.com", "panel.example.net"} {
+	for _, name := range []string{"a.example.com", "c.example.com", "s.example.com", "panel.example.net", "mail.example.net"} {
 		if handlerFor(plain.Routes, name)["status_code"] != float64(308) {
 			t.Errorf("%s is not redirected to HTTPS", name)
 		}
@@ -245,6 +250,25 @@ func TestApplyEdgeBuildsRoutes(t *testing.T) {
 	}
 	if !resp.GetChanged() {
 		t.Error("removing hosts reported no change")
+	}
+}
+
+func TestApplyEdgeSiteKeepsMailHost(t *testing.T) {
+	s, _, c := newEdgeService(t)
+	if _, err := s.ApplyEdge(context.Background(), &agentv1.ApplyEdgeRequest{Hosts: []*agentv1.EdgeHost{
+		{Name: "mail.example.net", UpstreamPort: 30001, Tls: agentv1.EdgeTls_EDGE_TLS_ACME},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	var doc caddyDoc
+	if err := json.Unmarshal(c.loaded[0], &doc); err != nil {
+		t.Fatal(err)
+	}
+	if h := handlerFor(doc.Apps.HTTP.Servers["edge_https"].Routes, "mail.example.net"); h["handler"] != "reverse_proxy" {
+		t.Errorf("handler = %v", h)
+	}
+	if n := strings.Count(string(c.loaded[0]), `"mail.example.net"`); n != 2 {
+		t.Errorf("the name is in %d routes, want 2", n)
 	}
 }
 
@@ -398,6 +422,7 @@ func TestEdgeConfigValidate(t *testing.T) {
 		"same ports":     func(c *EdgeConfig) { c.HTTPSAddr = ":80" },
 		"bad port":       func(c *EdgeConfig) { c.HTTPAddr = ":http" },
 		"bad panel":      func(c *EdgeConfig) { c.PanelHost = "panel" },
+		"bad mail host":  func(c *EdgeConfig) { c.MailHost = "mail_host" },
 		"bad upstream":   func(c *EdgeConfig) { c.PanelAPI = "localhost" },
 		"plain ACME CA":  func(c *EdgeConfig) { c.ACMECA = "http://ca.example" },
 		"relative root":  func(c *EdgeConfig) { c.ACMECARoot = "pebble.pem" },

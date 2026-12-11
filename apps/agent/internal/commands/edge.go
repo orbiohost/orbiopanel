@@ -39,6 +39,10 @@ type EdgeConfig struct {
 	// PanelHost is the panel's own host name (empty: no panel route, as in
 	// development). PanelAPI and PanelWeb are its upstreams.
 	PanelHost, PanelAPI, PanelWeb string
+	// MailHost is the mail server's public name (empty: none). Caddy serves a
+	// short text there, so that it gets and renews the certificate, which
+	// deploy/mail/sync-cert.sh copies for Postfix and Dovecot.
+	MailHost string
 	// ACMEEmail is the ACME account contact. ACMECA, if set, replaces the
 	// default CAs (Let's Encrypt, then ZeroSSL), e.g. Pebble in development;
 	// ACMECARoot is a PEM file Caddy trusts for that CA's HTTPS.
@@ -217,6 +221,9 @@ func (c EdgeConfig) Validate() error {
 			}
 		}
 	}
+	if c.MailHost != "" && !ValidHostname(c.MailHost) {
+		return fmt.Errorf("mail host %q is not a valid host name", c.MailHost)
+	}
 	for _, p := range []string{c.ACMECARoot, c.LogDir} {
 		if p != "" && !path.IsAbs(p) {
 			return fmt.Errorf("%q must be an absolute path", p)
@@ -247,6 +254,7 @@ func staticResponse(code int, headers map[string][]string, body string) jsonObj 
 const (
 	suspendedBody = "This site is temporarily unavailable.\n"
 	unknownBody   = "No site is configured for this address.\n"
+	mailBody      = "This address is for mail programs.\n"
 )
 
 // renderEdge produces caddy.json and the certificate files (keyed by path
@@ -356,6 +364,18 @@ func (s *Service) renderEdge(hosts []edgeHost) ([]byte, map[string][]byte, error
 		if c.LogDir != "" {
 			httpsServer["logs"] = jsonObj{"logger_names": jsonObj{c.PanelHost: []string{"orbiopanel"}}, "skip_unmapped_hosts": true}
 		}
+	}
+	// A site that had this name before the mail server did keeps it: refusing
+	// it would stop every change to every site.
+	_, taken := secure[c.MailHost]
+	if c.MailHost != "" && c.MailHost != c.PanelHost && !taken {
+		httpsRoutes = append(httpsRoutes, jsonObj{
+			"match": matchHosts([]string{c.MailHost}),
+			"handle": []jsonObj{staticResponse(http.StatusNotFound,
+				map[string][]string{"Content-Type": {"text/plain; charset=utf-8"}}, mailBody)},
+			"terminal": true,
+		})
+		redirectToHTTPS = append(redirectToHTTPS, c.MailHost)
 	}
 	httpsRoutes = append(httpsRoutes, build(tlsHosts)...)
 	httpsRoutes = append(httpsRoutes, notFound)
