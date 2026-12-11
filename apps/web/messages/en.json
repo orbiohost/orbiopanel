@@ -365,7 +365,17 @@
     "invalid_mail_local": "Use letters, digits, dots, hyphens and underscores before the @.",
     "invalid_mail_target": "One of the addresses is not valid.",
     "invalid_mail_request": "The mail server refused this setting.",
-    "mail_not_in_snapshot": "This snapshot has no mail for that mailbox."
+    "mail_not_in_snapshot": "This snapshot has no mail for that mailbox.",
+    "allowance_accounts": "This is more hosting accounts than your allowance permits. Ask your provider for more.",
+    "allowance_disk": "This is more disk space than your allowance permits. Choose a smaller package, or one with a disk limit.",
+    "allowance_sites": "This is more sites than your allowance permits.",
+    "allowance_databases": "This is more databases than your allowance permits.",
+    "allowance_mailboxes": "This is more mailboxes than your allowance permits.",
+    "allowance_apps": "This is more apps than your allowance permits.",
+    "allowance_memory": "This is more memory than one of your accounts may have.",
+    "allowance_cpu": "This is more CPU than one of your accounts may have.",
+    "package_required": "Choose a package for this account.",
+    "account_held": "The administrator suspended this account. Only they can change it."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -690,7 +700,8 @@
     "mail_alias_delete": "Mail alias deleted",
     "mail_dns_add": "Mail DNS records added",
     "mail_dns_remove": "Mail DNS records removed",
-    "mail_mailbox_restore": "Mailbox restore started"
+    "mail_mailbox_restore": "Mailbox restore started",
+    "user_allowance": "Changed a reseller's allowance"
   },
   "settings": {
     "packages": "Packages",
@@ -890,7 +901,7 @@
     "name": "Name",
     "role": "Role",
     "role_help_user": "Manages the websites, email and databases in their own hosting accounts.",
-    "role_help_reseller": "Adds their own customers and manages their hosting accounts.",
+    "role_help_reseller": "Adds their own customers and hosts websites for them, within an allowance you set.",
     "role_help_admin": "Can do everything on this server, including managing other administrators.",
     "reseller": "Reseller",
     "reseller_help": "The reseller can manage this customer's hosting accounts.",
@@ -907,12 +918,13 @@
     "confirm_reset_title": "Reset two-step verification for {name}?",
     "confirm_reset_body": "Their authenticator app, passkeys and backup codes stop working, and they are signed out. Until they set it up again, their password alone signs them in. Make sure it was really them who asked.",
     "confirm_delete_title": "Delete {name}?",
-    "confirm_delete_body": "They can no longer sign in, and this can't be undone. What they did stays in the activity log."
+    "confirm_delete_body": "They can no longer sign in, and this can't be undone. What they did stays in the activity log.",
+    "allowance": "Allowance"
   },
   "packages": {
     "title": "Packages",
     "subtitle": "What a hosting account may use. Give an account a package when you create it, or change it later.",
-    "admins_only": "Only administrators can manage packages.",
+    "admins_only": "Only administrators and resellers can manage packages.",
     "new": "New package",
     "disk_measured_only": "Disk limits are only measured on this server. Accounts get a warning at 90%, but can go over their limit, because the server's file system has no user quotas turned on.",
     "col_name": "Package",
@@ -959,7 +971,8 @@
     "usage_title": "Package",
     "usage_package": "Package: {name}",
     "used_of": "{used} of {limit}",
-    "not_included": "Not included"
+    "not_included": "Not included",
+    "subtitle_reseller": "What your customers' hosting accounts may use. Only you use these packages."
   },
   "accounts": {
     "col_package": "Package",
@@ -972,7 +985,7 @@
     "package_save": "Save",
     "title": "Hosting accounts",
     "subtitle": "Each hosting account is its own Linux user on the server. Its websites, databases and files live inside it.",
-    "admins_only": "Only administrators can manage hosting accounts.",
+    "admins_only": "Only administrators and resellers can manage hosting accounts.",
     "new": "New account",
     "reconcile": "Check against server",
     "reconcile_title": "Account check",
@@ -1007,7 +1020,14 @@
     "last_change": "Latest change",
     "done_ok": "Done.",
     "done_failed": "The change failed. See the log.",
-    "last_error": "Last error: {error}"
+    "last_error": "Last error: {error}",
+    "own_limits": "Own limits",
+    "held": "by the administrator",
+    "by_reseller": "by the reseller",
+    "keep_suspended": "Keep suspended",
+    "owner_help_reseller": "One of your customers. Leave empty to own it yourself.",
+    "package_help_reseller": "One of your packages. It sets how much the account may use.",
+    "package_first": "Every hosting account needs a package. <link>Create a package</link> first."
   },
   "sites": {
     "new": "Add site",
@@ -2192,5 +2212,35 @@
     "restore_done": "Mail restored",
     "restore_failed": "Restore failed",
     "hide": "Hide"
+  },
+  "allowance": {
+    "title": "Your allowance",
+    "desc": "What you have given to hosting accounts, out of what you may give. A package counts in full, however much of it is used.",
+    "none": "You can't create hosting accounts yet. Ask your provider for an allowance.",
+    "accounts": "Hosting accounts",
+    "disk_mb": "Disk (MB)",
+    "sites": "Sites",
+    "databases": "Databases",
+    "mailboxes": "Mailboxes",
+    "apps": "Apps",
+    "unlimited": "Unlimited",
+    "given_of": "{given} of {most}",
+    "no_limit": "{given}, no limit",
+    "max_memory": "One account may have up to {value} MB of memory.",
+    "max_cpu": "One account may have up to {value} CPU cores.",
+    "edit_title": "Allowance for {name}",
+    "edit_desc": "How much this reseller may give to their hosting accounts, all added up. Leave a field empty for no limit. Accounts they already have stay, even above it.",
+    "accounts_help": "0 to 10000. With 0 they can't create any.",
+    "disk_mb_label": "Disk space, all accounts together (MB)",
+    "sites_label": "Sites, all accounts together",
+    "databases_label": "Databases, all accounts together",
+    "mailboxes_label": "Mailboxes, all accounts together",
+    "apps_label": "Apps, all accounts together",
+    "memory_mb_label": "Most memory for one account (MB)",
+    "memory_mb_help": "128 to 65536. A package that doesn't say gives 1024.",
+    "cpu_millis_label": "Most CPU for one account (thousandths of a core)",
+    "cpu_millis_help": "100 to 64000. A package that doesn't say gives 1000.",
+    "save": "Save",
+    "saved": "Allowance of {name} was saved"
   }
 }

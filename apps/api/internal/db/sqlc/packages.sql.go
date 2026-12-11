@@ -37,16 +37,17 @@ func (q *Queries) CountPackageAccounts(ctx context.Context, packageID *uuid.UUID
 }
 
 const createPackage = `-- name: CreatePackage :one
-INSERT INTO packages (name, limits) VALUES ($1, $2) RETURNING id, name, limits, created_at, updated_at
+INSERT INTO packages (name, limits, owner_id) VALUES ($1, $2, $3) RETURNING id, name, limits, created_at, updated_at, owner_id
 `
 
 type CreatePackageParams struct {
 	Name   string
 	Limits []byte
+	Owner  *uuid.UUID
 }
 
 func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (Package, error) {
-	row := q.db.QueryRow(ctx, createPackage, arg.Name, arg.Limits)
+	row := q.db.QueryRow(ctx, createPackage, arg.Name, arg.Limits, arg.Owner)
 	var i Package
 	err := row.Scan(
 		&i.ID,
@@ -54,6 +55,7 @@ func (q *Queries) CreatePackage(ctx context.Context, arg CreatePackageParams) (P
 		&i.Limits,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -64,6 +66,35 @@ DELETE FROM packages WHERE id = $1
 
 func (q *Queries) DeletePackage(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deletePackage, id)
+	return err
+}
+
+const detachResellerPackages = `-- name: DetachResellerPackages :exec
+UPDATE hosting_accounts a SET package_id = NULL, updated_at = now()
+FROM packages p WHERE p.id = a.package_id AND a.owner_id = $1::uuid
+  AND p.owner_id IS NOT NULL AND p.owner_id IS DISTINCT FROM $2::uuid
+`
+
+type DetachResellerPackagesParams struct {
+	Owner    uuid.UUID
+	Reseller *uuid.UUID
+}
+
+// Takes a user's accounts out of the packages of every reseller but the one
+// given. They keep the limits they have.
+func (q *Queries) DetachResellerPackages(ctx context.Context, arg DetachResellerPackagesParams) error {
+	_, err := q.db.Exec(ctx, detachResellerPackages, arg.Owner, arg.Reseller)
+	return err
+}
+
+const endReselling = `-- name: EndReselling :exec
+WITH gone AS (DELETE FROM packages WHERE owner_id = $1::uuid)
+UPDATE users SET reseller_limits = NULL WHERE id = $1::uuid
+`
+
+// For a user who is no longer a reseller, after DetachResellerPackages.
+func (q *Queries) EndReselling(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, endReselling, id)
 	return err
 }
 
@@ -99,12 +130,18 @@ func (q *Queries) GetAccountUsage(ctx context.Context, id uuid.UUID) (GetAccount
 }
 
 const getPackageForShare = `-- name: GetPackageForShare :one
-SELECT id, name, limits, created_at, updated_at FROM packages WHERE id = $1 FOR SHARE
+SELECT id, name, limits, created_at, updated_at, owner_id FROM packages WHERE id = $1 AND owner_id IS NOT DISTINCT FROM $2 FOR SHARE
 `
 
+type GetPackageForShareParams struct {
+	ID    uuid.UUID
+	Owner *uuid.UUID
+}
+
 // Holds off changes to the package while an account takes over its limits.
-func (q *Queries) GetPackageForShare(ctx context.Context, id uuid.UUID) (Package, error) {
-	row := q.db.QueryRow(ctx, getPackageForShare, id)
+// owner NULL: one of the server's packages.
+func (q *Queries) GetPackageForShare(ctx context.Context, arg GetPackageForShareParams) (Package, error) {
+	row := q.db.QueryRow(ctx, getPackageForShare, arg.ID, arg.Owner)
 	var i Package
 	err := row.Scan(
 		&i.ID,
@@ -112,16 +149,22 @@ func (q *Queries) GetPackageForShare(ctx context.Context, id uuid.UUID) (Package
 		&i.Limits,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }
 
 const getPackageForUpdate = `-- name: GetPackageForUpdate :one
-SELECT id, name, limits, created_at, updated_at FROM packages WHERE id = $1 FOR UPDATE
+SELECT id, name, limits, created_at, updated_at, owner_id FROM packages WHERE id = $1 AND owner_id IS NOT DISTINCT FROM $2 FOR UPDATE
 `
 
-func (q *Queries) GetPackageForUpdate(ctx context.Context, id uuid.UUID) (Package, error) {
-	row := q.db.QueryRow(ctx, getPackageForUpdate, id)
+type GetPackageForUpdateParams struct {
+	ID    uuid.UUID
+	Owner *uuid.UUID
+}
+
+func (q *Queries) GetPackageForUpdate(ctx context.Context, arg GetPackageForUpdateParams) (Package, error) {
+	row := q.db.QueryRow(ctx, getPackageForUpdate, arg.ID, arg.Owner)
 	var i Package
 	err := row.Scan(
 		&i.ID,
@@ -129,6 +172,7 @@ func (q *Queries) GetPackageForUpdate(ctx context.Context, id uuid.UUID) (Packag
 		&i.Limits,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -158,8 +202,8 @@ func (q *Queries) ListPackageAccountIDs(ctx context.Context, packageID *uuid.UUI
 }
 
 const listPackages = `-- name: ListPackages :many
-SELECT p.id, p.name, p.limits, p.created_at, p.updated_at, (SELECT count(*) FROM hosting_accounts a WHERE a.package_id = p.id) AS accounts
-FROM packages p ORDER BY lower(p.name)
+SELECT p.id, p.name, p.limits, p.created_at, p.updated_at, p.owner_id, (SELECT count(*) FROM hosting_accounts a WHERE a.package_id = p.id) AS accounts
+FROM packages p WHERE p.owner_id IS NOT DISTINCT FROM $1 ORDER BY lower(p.name)
 `
 
 type ListPackagesRow struct {
@@ -167,8 +211,8 @@ type ListPackagesRow struct {
 	Accounts int64
 }
 
-func (q *Queries) ListPackages(ctx context.Context) ([]ListPackagesRow, error) {
-	rows, err := q.db.Query(ctx, listPackages)
+func (q *Queries) ListPackages(ctx context.Context, owner *uuid.UUID) ([]ListPackagesRow, error) {
+	rows, err := q.db.Query(ctx, listPackages, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -182,6 +226,7 @@ func (q *Queries) ListPackages(ctx context.Context) ([]ListPackagesRow, error) {
 			&i.Package.Limits,
 			&i.Package.CreatedAt,
 			&i.Package.UpdatedAt,
+			&i.Package.OwnerID,
 			&i.Accounts,
 		); err != nil {
 			return nil, err
@@ -194,9 +239,42 @@ func (q *Queries) ListPackages(ctx context.Context) ([]ListPackagesRow, error) {
 	return items, nil
 }
 
+const listResellerAccountLimits = `-- name: ListResellerAccountLimits :many
+SELECT a.id, a.package_id, a.limits
+FROM hosting_accounts a JOIN users u ON u.id = a.owner_id
+WHERE a.owner_id = $1::uuid OR u.parent_id = $1::uuid
+`
+
+type ListResellerAccountLimitsRow struct {
+	ID        uuid.UUID
+	PackageID *uuid.UUID
+	Limits    []byte
+}
+
+// The accounts a reseller answers for: their own and their customers'.
+func (q *Queries) ListResellerAccountLimits(ctx context.Context, reseller uuid.UUID) ([]ListResellerAccountLimitsRow, error) {
+	rows, err := q.db.Query(ctx, listResellerAccountLimits, reseller)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListResellerAccountLimitsRow
+	for rows.Next() {
+		var i ListResellerAccountLimitsRow
+		if err := rows.Scan(&i.ID, &i.PackageID, &i.Limits); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setAccountPackage = `-- name: SetAccountPackage :one
 UPDATE hosting_accounts SET package_id = $1, limits = $2, updated_at = now()
-WHERE id = $3 AND desired_status <> 'deleted' RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id
+WHERE id = $3 AND desired_status <> 'deleted' RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id, held
 `
 
 type SetAccountPackageParams struct {
@@ -223,12 +301,45 @@ func (q *Queries) SetAccountPackage(ctx context.Context, arg SetAccountPackagePa
 		&i.UpdatedAt,
 		&i.RuntimeState,
 		&i.PackageID,
+		&i.Held,
+	)
+	return i, err
+}
+
+const setResellerLimits = `-- name: SetResellerLimits :one
+UPDATE users SET reseller_limits = $1, updated_at = now() WHERE id = $2 AND role = 'reseller' RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits
+`
+
+type SetResellerLimitsParams struct {
+	ResellerLimits []byte
+	ID             uuid.UUID
+}
+
+func (q *Queries) SetResellerLimits(ctx context.Context, arg SetResellerLimitsParams) (User, error) {
+	row := q.db.QueryRow(ctx, setResellerLimits, arg.ResellerLimits, arg.ID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.Role,
+		&i.ParentID,
+		&i.PasswordHash,
+		&i.Status,
+		&i.Locale,
+		&i.Theme,
+		&i.FailedLogins,
+		&i.LockedUntil,
+		&i.PasswordChangedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
 }
 
 const updatePackage = `-- name: UpdatePackage :one
-UPDATE packages SET name = $1, limits = $2, updated_at = now() WHERE id = $3 RETURNING id, name, limits, created_at, updated_at
+UPDATE packages SET name = $1, limits = $2, updated_at = now() WHERE id = $3 RETURNING id, name, limits, created_at, updated_at, owner_id
 `
 
 type UpdatePackageParams struct {
@@ -246,6 +357,7 @@ func (q *Queries) UpdatePackage(ctx context.Context, arg UpdatePackageParams) (P
 		&i.Limits,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }

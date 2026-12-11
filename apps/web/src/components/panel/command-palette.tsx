@@ -89,7 +89,7 @@ export function CommandPalette({
       kw: ["devices", "sign out"],
     },
     { href: "/settings/activity", label: t("activity"), icon: Activity, kw: ["audit", "log"] },
-    ...(me.role === "admin"
+    ...(me.role !== "user"
       ? [
           {
             href: "/settings/hosting-accounts",
@@ -103,6 +103,10 @@ export function CommandPalette({
             icon: Package,
             kw: ["limits", "plan", "quota", "disk"],
           },
+        ]
+      : []),
+    ...(me.role === "admin"
+      ? [
           {
             href: "/settings/diagnostics",
             label: t("diagnostics"),

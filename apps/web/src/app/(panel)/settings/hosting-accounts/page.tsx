@@ -22,6 +22,7 @@ import { Spinner } from "@orbiopanel/ui/components/spinner"
 import { cn } from "@orbiopanel/ui/lib/utils"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
+  Lock,
   MoreHorizontal,
   Package,
   Pause,
@@ -32,6 +33,7 @@ import {
   Server,
   Trash2,
 } from "lucide-react"
+import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useMemo, useState } from "react"
@@ -39,6 +41,7 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import type { z } from "zod"
 
+import { AllowanceCard } from "@/components/allowance-card"
 import { ConfirmDestructive } from "@/components/confirm-destructive"
 import { columnHelper, DataTable } from "@/components/data-table/data-table"
 import { DateTime } from "@/components/date-time"
@@ -66,14 +69,14 @@ const statusStyle: Record<Status, string> = {
 export default function HostingAccountsPage() {
   const t = useTranslations("accounts")
   const me = useMeData()
-  if (me.role !== "admin") {
+  if (me.role === "user") {
     return (
       <Alert>
         <AlertDescription>{t("admins_only")}</AlertDescription>
       </Alert>
     )
   }
-  return <AccountsManager />
+  return <AccountsManager admin={me.role === "admin"} myId={me.id} />
 }
 
 const NO_PACKAGE = "none"
@@ -81,7 +84,7 @@ const NO_PACKAGE = "none"
 type Confirm = { kind: "suspend" | "delete"; account: HostingAccount } | null
 type RunningJob = { id: string; title: string } | null
 
-function AccountsManager() {
+function AccountsManager({ admin, myId }: { admin: boolean; myId: string }) {
   const t = useTranslations("accounts")
   const te = useTranslations("errors")
   const errorMessage = useErrorMessage()
@@ -99,14 +102,15 @@ function AccountsManager() {
     // Poll while a change is running so statuses update without a reload.
     refetchInterval: (q) => ((q.state.data?.items ?? []).some((a) => BUSY.includes(a.status)) ? 3000 : false),
   })
-  const refresh = () => qc.invalidateQueries({ queryKey: keys.accounts })
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: keys.accounts })
+    if (!admin) void qc.invalidateQueries({ queryKey: keys.allowance(myId) })
+  }
   const packages = useQuery({ queryKey: keys.packages, queryFn: () => call(api.GET("/api/v1/packages")) })
-  const packageName = useMemo(
-    () => new Map((packages.data?.items ?? []).map((p) => [p.id, p.name])),
-    [packages.data],
-  )
+  // A reseller has to choose one of their packages; nothing is chosen yet.
+  const noPackage = admin ? NO_PACKAGE : ""
   const packageOptions = [
-    { value: NO_PACKAGE, label: t("no_package") },
+    ...(admin ? [{ value: NO_PACKAGE, label: t("no_package") }] : []),
     ...(packages.data?.items ?? []).map((p) => ({ value: p.id, label: p.name })),
   ]
   const [packaging, setPackaging] = useState<HostingAccount | null>(null)
@@ -116,12 +120,12 @@ function AccountsManager() {
   const started = (res: { account: HostingAccount; job: { id: string } }) => {
     setJob({ id: res.job.id, title: res.account.name })
     toast.success(t("started", { name: res.account.name }))
-    void refresh()
+    refresh()
   }
 
   const form = useForm<z.input<typeof accountCreateSchema>>({
     resolver: zodResolver(accountCreateSchema),
-    defaultValues: { name: "", owner_email: owner, package_id: NO_PACKAGE },
+    defaultValues: { name: "", owner_email: owner, package_id: noPackage },
   })
   const create = useMutation({
     mutationFn: (v: z.output<typeof accountCreateSchema>) =>
@@ -136,13 +140,13 @@ function AccountsManager() {
       ),
     onSuccess: (res) => {
       setCreating(false)
-      form.reset({ name: "", owner_email: "", package_id: NO_PACKAGE })
+      form.reset({ name: "", owner_email: "", package_id: noPackage })
       started(res)
     },
     onError,
   })
 
-  const packageForm = useForm<{ package_id: string }>({ defaultValues: { package_id: NO_PACKAGE } })
+  const packageForm = useForm<{ package_id: string }>({ defaultValues: { package_id: noPackage } })
   const assign = useMutation({
     mutationFn: ({ a, id }: { a: HostingAccount; id: string }) =>
       call(
@@ -241,14 +245,23 @@ function AccountsManager() {
                   })}
                 </span>
               ) : null}
+              {!admin && a.held ? <span className="text-muted-foreground text-xs">{t("held")}</span> : null}
+              {admin && a.status === "suspended" && !a.held ? (
+                <span className="text-muted-foreground text-xs">{t("by_reseller")}</span>
+              ) : null}
             </span>
           )
         },
       }),
-      h.accessor((r) => (r.package_id ? (packageName.get(r.package_id) ?? "") : ""), {
+      h.accessor((r) => r.package_name ?? "", {
         id: "package",
         header: () => t("col_package"),
-        cell: (c) => c.getValue() || <span className="text-muted-foreground">{t("no_package")}</span>,
+        cell: (c) =>
+          c.getValue() || (
+            <span className="text-muted-foreground">
+              {c.row.original.own_limits ? t("own_limits") : t("no_package")}
+            </span>
+          ),
       }),
       h.accessor("created_at", {
         header: () => t("col_created"),
@@ -259,7 +272,7 @@ function AccountsManager() {
         id: "actions",
         cell: (c) => {
           const a = c.row.original
-          if (BUSY.includes(a.status)) return null
+          if (BUSY.includes(a.status) || (!admin && a.held)) return null
           return (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -278,6 +291,11 @@ function AccountsManager() {
                     <Pause /> {t("suspend")}
                   </DropdownMenuItem>
                 ) : null}
+                {admin && a.status === "suspended" && !a.held ? (
+                  <DropdownMenuItem onSelect={() => runAction({ a, action: "suspend" })}>
+                    <Lock /> {t("keep_suspended")}
+                  </DropdownMenuItem>
+                ) : null}
                 {a.status === "suspended" ? (
                   <DropdownMenuItem onSelect={() => runAction({ a, action: "resume" })}>
                     <Play /> {t("resume")}
@@ -285,7 +303,7 @@ function AccountsManager() {
                 ) : null}
                 <DropdownMenuItem
                   onSelect={() => {
-                    resetPackage({ package_id: a.package_id ?? NO_PACKAGE })
+                    resetPackage({ package_id: a.package_id ?? noPackage })
                     setPackaging(a)
                   }}
                 >
@@ -303,12 +321,28 @@ function AccountsManager() {
         },
       }),
     ])
-  }, [t, te, runAction, packageName, resetPackage])
+  }, [t, te, runAction, resetPackage, admin, noPackage])
 
   const target = confirm?.account
 
   return (
     <div className="space-y-6">
+      {admin ? null : <AllowanceCard userId={myId} />}
+      {!admin && packages.data && !packages.data.items?.length ? (
+        <Alert>
+          <AlertDescription>
+            <p>
+              {t.rich("package_first", {
+                link: (c) => (
+                  <Link href="/settings/packages" className="underline">
+                    {c}
+                  </Link>
+                ),
+              })}
+            </p>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -316,10 +350,12 @@ function AccountsManager() {
           </CardTitle>
           <CardDescription>{t("subtitle")}</CardDescription>
           <CardAction className="flex gap-2">
-            <Button variant="outline" onClick={() => reconcile.mutate()} disabled={reconcile.isPending}>
-              {reconcile.isPending ? <Spinner /> : <RefreshCw />}
-              {t("reconcile")}
-            </Button>
+            {admin ? (
+              <Button variant="outline" onClick={() => reconcile.mutate()} disabled={reconcile.isPending}>
+                {reconcile.isPending ? <Spinner /> : <RefreshCw />}
+                {t("reconcile")}
+              </Button>
+            ) : null}
             <Button onClick={() => setCreating(true)} data-testid="new-account">
               <Plus /> {t("new")}
             </Button>
@@ -348,7 +384,7 @@ function AccountsManager() {
               key={job.id}
               jobId={job.id}
               onDone={(status) => {
-                void refresh()
+                refresh()
                 if (status === "succeeded") toast.success(t("done_ok"))
                 else toast.error(t("done_failed"))
               }}
@@ -379,14 +415,14 @@ function AccountsManager() {
           name="owner_email"
           type="email"
           label={t("owner_label")}
-          description={t("owner_help")}
+          description={admin ? t("owner_help") : t("owner_help_reseller")}
           autoComplete="off"
         />
         <SelectField
           control={form.control}
           name="package_id"
           label={t("package_label")}
-          description={t("package_help")}
+          description={admin ? t("package_help") : t("package_help_reseller")}
           options={packageOptions}
         />
       </SideSheetForm>

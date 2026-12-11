@@ -978,7 +978,7 @@ Written 2026-12-11. Decisions are taken as recommended, as you asked. Two are yo
 
 1. Users: add, edit, invite, turn off and on, reset the second factor, delete. **Done 2026-12-11.**
 2. Packages and limits (sites, databases, mailboxes, apps, memory, CPU, disk quota enforced). **Done 2026-12-11**; quotas are tested on ext4, untried on XFS and under the systemd sandbox.
-3. Resellers create hosting accounts within their own package.
+3. Resellers create hosting accounts with packages of their own, within an allowance an administrator sets. **Done 2026-12-11.**
 4. API keys.
 5. White-label: name, logo and colours per reseller.
 6. Billing and invoices. The payment provider is your choice.
@@ -995,3 +995,14 @@ Written 2026-12-11. Decisions are taken as recommended, as you asked. Two are yo
 | P5-C5 | The server must have quotas turned on for that file system; the panel says when they are off. The agent needs CAP_SYS_ADMIN for it, so this is a drop-in to opt into, like the firewall                                                                        |
 | P5-C6 | Limits are set again every hour with the disk measurement, so turning quotas on later needs nothing else                                                                                                                                                       |
 | P5-C7 | Apps take new memory and CPU at their next deploy. Databases do not count towards the disk limit: MariaDB owns their files                                                                                                                                     |
+
+### 18.4 Resellers as built
+
+| #      | Note                                                                                                                                                                                                                                                                                                     |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P5-C8  | An allowance is the number of hosting accounts, totals for disk, sites, databases, mailboxes and apps, and the most memory and CPU for one account. Nothing set means no accounts. Missing means no limit                                                                                                |
+| P5-C9  | What counts is what packages give out, not what is used. An administrator who allows 100 GB therefore never gets more than 100 GB; overselling is left to the administrator, who can simply allow more                                                                                                   |
+| P5-C10 | A package belongs to the server or to one reseller. Resellers see and use only their own, and must choose one for every account. Names are unique per owner                                                                                                                                              |
+| P5-C11 | Every change that gives out more (a new account, another package, a larger package) is checked against the sum under the same lock as changes of users, so two requests cannot both take the last place. After an allowance shrinks, accounts stay; their reseller can only keep or reduce what is given |
+| P5-C12 | Resellers suspend, resume and delete the accounts of their customers and their own. An account an administrator suspended is held: its reseller cannot resume, change or delete it. An administrator can take over a reseller's suspension                                                               |
+| P5-C13 | A customer who moves to another reseller, and the accounts of somebody who stops being a reseller, keep their limits but lose the old reseller's package ("Own limits"). An administrator's move may put the new reseller over their allowance                                                           |

@@ -16,6 +16,7 @@ export type LoginItem = components["schemas"]["LoginItem"]
 export type ActivityItem = components["schemas"]["ActivityItem"]
 export type PasskeyItem = components["schemas"]["PasskeyItem"]
 export type PanelUser = components["schemas"]["UserBody"]
+export type Allowance = components["schemas"]["Allowance"]
 export type HostingPackage = components["schemas"]["PackageBody"]
 export type HostingAccount = components["schemas"]["AccountBody"]
 export type Site = components["schemas"]["SiteBody"]
@@ -57,6 +58,7 @@ export type StatsRange = "1h" | "24h" | "7d" | "30d"
 export const keys = {
   me: ["me"] as const,
   users: ["users"] as const,
+  allowance: (id: string) => ["users", id, "allowance"] as const,
   notifications: ["me", "notifications"] as const,
   sessions: ["me", "sessions"] as const,
   passkeys: ["me", "passkeys"] as const,

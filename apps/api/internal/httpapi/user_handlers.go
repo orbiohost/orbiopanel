@@ -318,6 +318,20 @@ func (s *Server) registerUsers() {
 						}
 					}
 				}
+				// Accounts leave the packages of a reseller who no longer
+				// manages them.
+				keep := parent
+				if role == authz.RoleReseller {
+					keep = &u.ID
+				}
+				if err := q.DetachResellerPackages(ctx, sqlc.DetachResellerPackagesParams{Owner: u.ID, Reseller: keep}); err != nil {
+					return u, err
+				}
+				if u.Role == authz.RoleReseller && role != u.Role {
+					if err := q.EndReselling(ctx, u.ID); err != nil {
+						return u, err
+					}
+				}
 				return q.UpdateUser(ctx, sqlc.UpdateUserParams{ID: u.ID, Name: name, Role: role, ParentID: parent})
 			})
 			if err != nil {

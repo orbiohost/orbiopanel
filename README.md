@@ -5,7 +5,7 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
 > **Status: Phases 1 (core hosting), 2 (apps) and 3 (DNS, security centre,
 > backups) complete; Phase 4 (email) works in development; Phase 5 (users,
-> resellers, packages, billing) has begun with users.** Hosting accounts, sites and domains,
+> resellers, packages, billing) is under way.** Hosting accounts, sites and domains,
 > automatic HTTPS, the file manager, databases, WordPress, the terminal, cron,
 > usage charts and Node.js, Python and Ruby apps deployed from Git (public or
 > private, by hand or on push) work end to end on a development server.
@@ -27,6 +27,9 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
   all its accounts follow. The dashboard shows what is used. Disk limits are
   enforced by the kernel where the file system has user quotas (see
   `deploy/systemd/quota/orbiopanel-quota.conf`), and only measured elsewhere.
+- **Resellers host on their own:** give a reseller an allowance (accounts, disk,
+  sites and so on), and they make packages and hosting accounts for their
+  customers within it. An account you suspend stays suspended until you resume it.
 
 **Email (Phase 4)**
 
@@ -157,7 +160,7 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 | 2     | Apps: Node.js, Python, Django, Ruby/Rails, Git deploy with deploy keys and webhooks, logs, rollback (**done**)                                         |
 | 3     | DNS manager, security centre, backups and restore (**done**)                                                                                           |
 | 4     | Email hosting (**done in development**, untried on a real server)                                                                                      |
-| 5     | Users, resellers, packages, billing, white-label, multi-server (**users and packages done**)                                                           |
+| 5     | Users, resellers, packages, billing, white-label, multi-server (**users, packages and resellers done**)                                                |
 | 6     | Hardening, penetration-test fixes, docs, installer, update channel                                                                                     |
 
 The detailed plan, the decisions behind it, what changed while building it and

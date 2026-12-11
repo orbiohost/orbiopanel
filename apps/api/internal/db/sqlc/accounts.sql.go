@@ -13,7 +13,7 @@ import (
 
 const createHostingAccount = `-- name: CreateHostingAccount :one
 INSERT INTO hosting_accounts (owner_id, name, package_id, limits)
-VALUES ($1, $2, $3, coalesce($4::jsonb, '{}')) RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id
+VALUES ($1, $2, $3, coalesce($4::jsonb, '{}')) RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id, held
 `
 
 type CreateHostingAccountParams struct {
@@ -46,6 +46,7 @@ func (q *Queries) CreateHostingAccount(ctx context.Context, arg CreateHostingAcc
 		&i.UpdatedAt,
 		&i.RuntimeState,
 		&i.PackageID,
+		&i.Held,
 	)
 	return i, err
 }
@@ -60,7 +61,7 @@ func (q *Queries) DeleteHostingAccount(ctx context.Context, id uuid.UUID) error 
 }
 
 const getHostingAccount = `-- name: GetHostingAccount :one
-SELECT id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id FROM hosting_accounts WHERE id = $1
+SELECT id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id, held FROM hosting_accounts WHERE id = $1
 `
 
 func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingAccount, error) {
@@ -81,12 +82,13 @@ func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingA
 		&i.UpdatedAt,
 		&i.RuntimeState,
 		&i.PackageID,
+		&i.Held,
 	)
 	return i, err
 }
 
 const listAllHostingAccounts = `-- name: ListAllHostingAccounts :many
-SELECT id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id FROM hosting_accounts ORDER BY name
+SELECT id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id, held FROM hosting_accounts ORDER BY name
 `
 
 func (q *Queries) ListAllHostingAccounts(ctx context.Context) ([]HostingAccount, error) {
@@ -113,6 +115,7 @@ func (q *Queries) ListAllHostingAccounts(ctx context.Context) ([]HostingAccount,
 			&i.UpdatedAt,
 			&i.RuntimeState,
 			&i.PackageID,
+			&i.Held,
 		); err != nil {
 			return nil, err
 		}
@@ -125,7 +128,8 @@ func (q *Queries) ListAllHostingAccounts(ctx context.Context) ([]HostingAccount,
 }
 
 const listHostingAccounts = `-- name: ListHostingAccounts :many
-SELECT a.id, a.owner_id, a.name, a.linux_uid, a.status, a.desired_status, a.last_error, a.php_default, a.limits, a.container_port, a.created_at, a.updated_at, a.runtime_state, a.package_id, u.email AS owner_email, u.name AS owner_name
+SELECT a.id, a.owner_id, a.name, a.linux_uid, a.status, a.desired_status, a.last_error, a.php_default, a.limits, a.container_port, a.created_at, a.updated_at, a.runtime_state, a.package_id, a.held, u.email AS owner_email, u.name AS owner_name,
+  coalesce((SELECT p.name FROM packages p WHERE p.id = a.package_id), '')::text AS package_name
 FROM hosting_accounts a JOIN users u ON u.id = a.owner_id
 ORDER BY a.name
 `
@@ -134,6 +138,7 @@ type ListHostingAccountsRow struct {
 	HostingAccount HostingAccount
 	OwnerEmail     string
 	OwnerName      string
+	PackageName    string
 }
 
 // Every account with its owner, for admins.
@@ -161,8 +166,10 @@ func (q *Queries) ListHostingAccounts(ctx context.Context) ([]ListHostingAccount
 			&i.HostingAccount.UpdatedAt,
 			&i.HostingAccount.RuntimeState,
 			&i.HostingAccount.PackageID,
+			&i.HostingAccount.Held,
 			&i.OwnerEmail,
 			&i.OwnerName,
+			&i.PackageName,
 		); err != nil {
 			return nil, err
 		}
@@ -175,7 +182,8 @@ func (q *Queries) ListHostingAccounts(ctx context.Context) ([]ListHostingAccount
 }
 
 const listHostingAccountsForUser = `-- name: ListHostingAccountsForUser :many
-SELECT a.id, a.owner_id, a.name, a.linux_uid, a.status, a.desired_status, a.last_error, a.php_default, a.limits, a.container_port, a.created_at, a.updated_at, a.runtime_state, a.package_id, u.email AS owner_email, u.name AS owner_name
+SELECT a.id, a.owner_id, a.name, a.linux_uid, a.status, a.desired_status, a.last_error, a.php_default, a.limits, a.container_port, a.created_at, a.updated_at, a.runtime_state, a.package_id, a.held, u.email AS owner_email, u.name AS owner_name,
+  coalesce((SELECT p.name FROM packages p WHERE p.id = a.package_id), '')::text AS package_name
 FROM hosting_accounts a JOIN users u ON u.id = a.owner_id
 WHERE a.owner_id = $1 OR u.parent_id = $1
 ORDER BY a.name
@@ -185,6 +193,7 @@ type ListHostingAccountsForUserRow struct {
 	HostingAccount HostingAccount
 	OwnerEmail     string
 	OwnerName      string
+	PackageName    string
 }
 
 // Accounts a user owns, plus (for resellers) accounts owned by their users.
@@ -212,8 +221,10 @@ func (q *Queries) ListHostingAccountsForUser(ctx context.Context, userID uuid.UU
 			&i.HostingAccount.UpdatedAt,
 			&i.HostingAccount.RuntimeState,
 			&i.HostingAccount.PackageID,
+			&i.HostingAccount.Held,
 			&i.OwnerEmail,
 			&i.OwnerName,
+			&i.PackageName,
 		); err != nil {
 			return nil, err
 		}
@@ -243,7 +254,7 @@ const setHostingAccountState = `-- name: SetHostingAccountState :one
 UPDATE hosting_accounts
 SET status = $2, desired_status = $3, last_error = $4, updated_at = now()
 WHERE id = $1
-RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id
+RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id, held
 `
 
 type SetHostingAccountStateParams struct {
@@ -276,6 +287,7 @@ func (q *Queries) SetHostingAccountState(ctx context.Context, arg SetHostingAcco
 		&i.UpdatedAt,
 		&i.RuntimeState,
 		&i.PackageID,
+		&i.Held,
 	)
 	return i, err
 }
@@ -284,7 +296,7 @@ const startSiteChange = `-- name: StartSiteChange :one
 UPDATE hosting_accounts
 SET status = 'provisioning', last_error = NULL, updated_at = now()
 WHERE id = $1 AND status IN ('active', 'suspended', 'error') AND desired_status <> 'deleted'
-RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id
+RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id, held
 `
 
 // Marks the account busy for a change to its sites. Keeps desired_status
@@ -308,32 +320,41 @@ func (q *Queries) StartSiteChange(ctx context.Context, id uuid.UUID) (HostingAcc
 		&i.UpdatedAt,
 		&i.RuntimeState,
 		&i.PackageID,
+		&i.Held,
 	)
 	return i, err
 }
 
 const transitionHostingAccount = `-- name: TransitionHostingAccount :one
 UPDATE hosting_accounts
-SET status = $1, desired_status = $2, last_error = NULL, updated_at = now()
-WHERE id = $3 AND status = ANY($4::text[])
-RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id
+SET status = $1, desired_status = $2, last_error = NULL,
+    held = coalesce($3, held), updated_at = now()
+WHERE id = $4 AND status = ANY($5::text[])
+  AND NOT (held AND $6::boolean)
+RETURNING id, owner_id, name, linux_uid, status, desired_status, last_error, php_default, limits, container_port, created_at, updated_at, runtime_state, package_id, held
 `
 
 type TransitionHostingAccountParams struct {
 	Status        string
 	DesiredStatus string
+	Held          *bool
 	ID            uuid.UUID
 	FromStatuses  []string
+	SkipHeld      bool
 }
 
 // Starts a change only if the account is in one of the given statuses, so two
 // requests cannot start conflicting jobs. No row returned = not allowed now.
+// skip_held refuses accounts an administrator has suspended; held, when
+// given, sets that mark.
 func (q *Queries) TransitionHostingAccount(ctx context.Context, arg TransitionHostingAccountParams) (HostingAccount, error) {
 	row := q.db.QueryRow(ctx, transitionHostingAccount,
 		arg.Status,
 		arg.DesiredStatus,
+		arg.Held,
 		arg.ID,
 		arg.FromStatuses,
+		arg.SkipHeld,
 	)
 	var i HostingAccount
 	err := row.Scan(
@@ -351,6 +372,7 @@ func (q *Queries) TransitionHostingAccount(ctx context.Context, arg TransitionHo
 		&i.UpdatedAt,
 		&i.RuntimeState,
 		&i.PackageID,
+		&i.Held,
 	)
 	return i, err
 }

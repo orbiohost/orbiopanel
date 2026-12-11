@@ -21,6 +21,7 @@ import {
 import { cn } from "@orbiopanel/ui/lib/utils"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
+  Gauge,
   Mail,
   MoreHorizontal,
   Pencil,
@@ -51,6 +52,8 @@ import { api } from "@/lib/api/client"
 import { call } from "@/lib/api/errors"
 import { keys, useMeData, type PanelUser } from "@/lib/queries"
 import { userSchema } from "@/lib/schemas"
+
+import { AllowanceSheet } from "./allowance-sheet"
 
 const NO_RESELLER = "none"
 
@@ -90,6 +93,7 @@ function UsersManager({ admin, myId }: { admin: boolean; myId: string }) {
   const qc = useQueryClient()
   const withReauth = useReauth()
   const [editing, setEditing] = useState<PanelUser | "new" | null>(null)
+  const [allowing, setAllowing] = useState<PanelUser | null>(null)
   const [confirm, setConfirm] = useState<Confirm>(null)
 
   const list = useQuery({ queryKey: keys.users, queryFn: () => call(api.GET("/api/v1/users")) })
@@ -220,13 +224,16 @@ function UsersManager({ admin, myId }: { admin: boolean; myId: string }) {
                 <DropdownMenuItem onSelect={() => setEditing(u)}>
                   <Pencil /> {t("edit")}
                 </DropdownMenuItem>
-                {admin ? (
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      router.push(`/settings/hosting-accounts?owner=${encodeURIComponent(u.email)}`)
-                    }
-                  >
-                    <Server /> {t("new_account")}
+                <DropdownMenuItem
+                  onSelect={() =>
+                    router.push(`/settings/hosting-accounts?owner=${encodeURIComponent(u.email)}`)
+                  }
+                >
+                  <Server /> {t("new_account")}
+                </DropdownMenuItem>
+                {admin && u.role === "reseller" ? (
+                  <DropdownMenuItem onSelect={() => setAllowing(u)}>
+                    <Gauge /> {t("allowance")}
                   </DropdownMenuItem>
                 ) : null}
                 {u.status === "invited" ? (
@@ -305,6 +312,10 @@ function UsersManager({ admin, myId }: { admin: boolean; myId: string }) {
           onClose={() => setEditing(null)}
           onSaved={() => void refresh()}
         />
+      ) : null}
+
+      {allowing ? (
+        <AllowanceSheet key={allowing.id} user={allowing} onClose={() => setAllowing(null)} />
       ) : null}
 
       <ConfirmDestructive

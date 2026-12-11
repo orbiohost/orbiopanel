@@ -17,6 +17,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/limits"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/reqctx"
 )
 
 // Packages (PLAN §18.3): named limits that hosting accounts are given. An
@@ -40,12 +41,12 @@ type packageInput struct {
 }
 
 // packageAdmin is the check every change to packages starts with.
-func (s *Server) packageAdmin(ctx context.Context, id string) (uuid.UUID, error) {
+func (s *Server) packageAdmin(ctx context.Context, id string) (*reqctx.Principal, error) {
 	p, err := s.authorize(ctx, authz.PackageManage, authz.Resource{}, "package", id)
 	if err != nil {
-		return uuid.Nil, err
+		return nil, err
 	}
-	return p.UserID, s.limit(ctx, ratelimit.UsersPerUser, p.UserID.String())
+	return p, s.limit(ctx, ratelimit.UsersPerUser, p.UserID.String())
 }
 
 func packageName(in string) (string, error) {
@@ -73,9 +74,13 @@ func (s *Server) packageErr(err error) error {
 	return errInternal()
 }
 
-// packageFor loads the package an account is to have and locks it against
-// changes until the transaction ends; "" means none.
-func packageFor(ctx context.Context, q *sqlc.Queries, id string) (*uuid.UUID, []byte, error) {
+// packageFor loads the package p gives an account and locks it against
+// changes until the transaction ends; "" means none, which only
+// administrators can choose.
+func packageFor(ctx context.Context, q *sqlc.Queries, p *reqctx.Principal, id string) (*uuid.UUID, []byte, error) {
+	if id == "" && !hostingAdmin(p) {
+		return nil, nil, apiErr(http.StatusUnprocessableEntity, "package_required")
+	}
 	if id == "" {
 		return nil, limits.Limits{}.JSON(), nil
 	}
@@ -83,11 +88,11 @@ func packageFor(ctx context.Context, q *sqlc.Queries, id string) (*uuid.UUID, []
 	if err != nil {
 		return nil, nil, apiErr(http.StatusUnprocessableEntity, "package_not_found")
 	}
-	p, err := q.GetPackageForShare(ctx, u)
+	pkg, err := q.GetPackageForShare(ctx, sqlc.GetPackageForShareParams{ID: u, Owner: packageOwner(p)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, apiErr(http.StatusUnprocessableEntity, "package_not_found")
 	}
-	return &p.ID, p.Limits, err
+	return &pkg.ID, pkg.Limits, err
 }
 
 func (s *Server) registerPackages() {
@@ -100,10 +105,11 @@ func (s *Server) registerPackages() {
 	}
 	huma.Register(s.api, op("listPackages", http.MethodGet, "/api/v1/packages", "List packages", tags, false),
 		func(ctx context.Context, _ *struct{}) (*listOut, error) {
-			if _, err := s.authorize(ctx, authz.PackageManage, authz.Resource{}, "package", ""); err != nil {
+			p, err := s.authorize(ctx, authz.PackageManage, authz.Resource{}, "package", "")
+			if err != nil {
 				return nil, err
 			}
-			rows, err := s.Q.ListPackages(ctx)
+			rows, err := s.Q.ListPackages(ctx, packageOwner(p))
 			if err != nil {
 				return nil, errInternal()
 			}
@@ -123,14 +129,15 @@ func (s *Server) registerPackages() {
 	create := op("createPackage", http.MethodPost, "/api/v1/packages", "Create a package", tags, false)
 	create.DefaultStatus = http.StatusCreated
 	huma.Register(s.api, create, func(ctx context.Context, in *createIn) (*oneOut, error) {
-		if _, err := s.packageAdmin(ctx, ""); err != nil {
+		user, err := s.packageAdmin(ctx, "")
+		if err != nil {
 			return nil, err
 		}
 		name, err := packageName(in.Body.Name)
 		if err != nil {
 			return nil, err
 		}
-		p, err := s.Q.CreatePackage(ctx, sqlc.CreatePackageParams{Name: name, Limits: in.Body.Limits.JSON()})
+		p, err := s.Q.CreatePackage(ctx, sqlc.CreatePackageParams{Name: name, Limits: in.Body.Limits.JSON(), Owner: packageOwner(user)})
 		if err != nil {
 			return nil, s.packageErr(err)
 		}
@@ -164,7 +171,23 @@ func (s *Server) registerPackages() {
 			err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 				q := s.Q.WithTx(tx)
 				var err error
-				if before, err = q.GetPackageForUpdate(ctx, in.ID); err != nil {
+				if err := q.LockUserChanges(ctx); err != nil {
+					return err
+				}
+				if before, err = q.GetPackageForUpdate(ctx, sqlc.GetPackageForUpdateParams{ID: in.ID, Owner: packageOwner(user)}); err != nil {
+					return err
+				}
+				if err := withinAllowance(ctx, q, user, func(rows []sqlc.ListResellerAccountLimitsRow) []limits.Limits {
+					out := make([]limits.Limits, 0, len(rows))
+					for _, r := range rows {
+						if r.PackageID != nil && *r.PackageID == in.ID {
+							out = append(out, in.Body.Limits)
+						} else {
+							out = append(out, limits.Parse(r.Limits))
+						}
+					}
+					return out
+				}); err != nil {
 					return err
 				}
 				if after, err = q.UpdatePackage(ctx, sqlc.UpdatePackageParams{ID: in.ID, Name: name, Limits: in.Body.Limits.JSON()}); err != nil {
@@ -180,7 +203,7 @@ func (s *Server) registerPackages() {
 			o.Body.Package = toPackageBody(after, accounts)
 			meta := map[string]any{"name": after.Name, "limits": in.Body.Limits, "limits_before": limits.Parse(before.Limits), "accounts": accounts}
 			if accounts > 0 && !limits.Parse(before.Limits).SameResources(in.Body.Limits) {
-				job, err := s.Jobs.EnqueuePackageLimits(ctx, user, in.ID)
+				job, err := s.Jobs.EnqueuePackageLimits(ctx, user.UserID, in.ID)
 				if err != nil {
 					return nil, errInternal()
 				}
@@ -197,14 +220,15 @@ func (s *Server) registerPackages() {
 	del := op("deletePackage", http.MethodDelete, "/api/v1/packages/{id}", "Delete a package no account has", tags, false)
 	del.DefaultStatus = http.StatusNoContent
 	huma.Register(s.api, del, func(ctx context.Context, in *idIn) (*struct{}, error) {
-		if _, err := s.packageAdmin(ctx, in.ID.String()); err != nil {
+		user, err := s.packageAdmin(ctx, in.ID.String())
+		if err != nil {
 			return nil, err
 		}
 		var p sqlc.Package
-		err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 			q := s.Q.WithTx(tx)
 			var err error
-			if p, err = q.GetPackageForUpdate(ctx, in.ID); err != nil {
+			if p, err = q.GetPackageForUpdate(ctx, sqlc.GetPackageForUpdateParams{ID: in.ID, Owner: packageOwner(user)}); err != nil {
 				return err
 			}
 			return q.DeletePackage(ctx, in.ID) // refused by the foreign key while an account has it
@@ -239,9 +263,40 @@ func (s *Server) registerPackages() {
 		var next sqlc.HostingAccount
 		err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 			q := s.Q.WithTx(tx)
-			pkg, lim, err := packageFor(ctx, q, in.Body.PackageID)
+			if err := q.LockUserChanges(ctx); err != nil {
+				return err
+			}
+			pkg, lim, err := packageFor(ctx, q, p, in.Body.PackageID)
 			if err != nil {
 				return err
+			}
+			theirs := hostingAdmin(p)
+			if !theirs {
+				now, err := q.GetHostingAccount(ctx, a.ID)
+				if errors.Is(err, pgx.ErrNoRows) {
+					return errNotFound()
+				} else if err != nil {
+					return err
+				}
+				if now.Held {
+					return apiErr(http.StatusConflict, "account_held")
+				}
+			}
+			if err := withinAllowance(ctx, q, p, func(rows []sqlc.ListResellerAccountLimitsRow) []limits.Limits {
+				out := make([]limits.Limits, 0, len(rows))
+				for _, r := range rows {
+					if r.ID == a.ID {
+						theirs = true
+						r.Limits = lim
+					}
+					out = append(out, limits.Parse(r.Limits))
+				}
+				return out
+			}); err != nil {
+				return err
+			}
+			if !theirs { // its owner just left this reseller
+				return errNotFound()
 			}
 			next, err = q.SetAccountPackage(ctx, sqlc.SetAccountPackageParams{ID: a.ID, PackageID: pkg, Limits: lim})
 			if errors.Is(err, pgx.ErrNoRows) {

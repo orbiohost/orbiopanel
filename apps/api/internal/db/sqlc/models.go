@@ -261,6 +261,7 @@ type HostingAccount struct {
 	UpdatedAt     time.Time
 	RuntimeState  *string
 	PackageID     *uuid.UUID
+	Held          bool
 }
 
 type Job struct {
@@ -399,6 +400,7 @@ type Package struct {
 	Limits    []byte
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	OwnerID   *uuid.UUID
 }
 
 type PasswordResetToken struct {
@@ -466,6 +468,7 @@ type User struct {
 	PasswordChangedAt *time.Time
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	ResellerLimits    []byte
 }
 
 type UserTotp struct {

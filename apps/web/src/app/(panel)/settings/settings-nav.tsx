@@ -23,8 +23,8 @@ const items = [
   { href: "/settings/sessions", key: "sessions", icon: MonitorSmartphone },
   { href: "/settings/login-history", key: "login_history", icon: History },
   { href: "/settings/activity", key: "activity", icon: Activity },
-  { href: "/settings/hosting-accounts", key: "hosting_accounts", icon: Server, admin: true },
-  { href: "/settings/packages", key: "packages", icon: Package, admin: true },
+  { href: "/settings/hosting-accounts", key: "hosting_accounts", icon: Server, hosting: true },
+  { href: "/settings/packages", key: "packages", icon: Package, hosting: true },
   { href: "/settings/diagnostics", key: "diagnostics", icon: Stethoscope, admin: true },
 ] as const
 
@@ -35,7 +35,7 @@ export function SettingsNav() {
   return (
     <nav aria-label={t("title")} className="-mx-1 flex gap-1 overflow-x-auto lg:mx-0 lg:flex-col">
       {items
-        .filter((i) => !("admin" in i) || me.role === "admin")
+        .filter((i) => ("admin" in i ? me.role === "admin" : !("hosting" in i) || me.role !== "user"))
         .map((i) => {
           const active = pathname === i.href
           return (

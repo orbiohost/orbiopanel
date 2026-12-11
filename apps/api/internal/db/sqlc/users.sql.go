@@ -49,7 +49,7 @@ const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, name, role, parent_id, password_hash, password_changed_at)
 VALUES ($1, $2, $3, $4, $5::text,
         CASE WHEN $5::text IS NULL THEN NULL ELSE now() END)
-RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at
+RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits
 `
 
 type CreateUserParams struct {
@@ -84,6 +84,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
 }
@@ -107,7 +108,7 @@ func (q *Queries) DeleteWebAuthnCredentialsOfUser(ctx context.Context, userID uu
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at FROM users WHERE email = $1
+SELECT id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits FROM users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -128,12 +129,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at FROM users WHERE id = $1
+SELECT id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -154,12 +156,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT u.id, u.email, u.name, u.role, u.parent_id, u.password_hash, u.status, u.locale, u.theme, u.failed_logins, u.locked_until, u.password_changed_at, u.created_at, u.updated_at, coalesce(p.name, '')::text AS reseller_name,
+SELECT u.id, u.email, u.name, u.role, u.parent_id, u.password_hash, u.status, u.locale, u.theme, u.failed_logins, u.locked_until, u.password_changed_at, u.created_at, u.updated_at, u.reseller_limits, coalesce(p.name, '')::text AS reseller_name,
        (SELECT count(*) FROM hosting_accounts a WHERE a.owner_id = u.id) AS accounts,
        (SELECT count(*) FROM users c WHERE c.parent_id = u.id) AS users,
        (EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = u.id AND t.confirmed_at IS NOT NULL)
@@ -205,6 +208,7 @@ func (q *Queries) ListUsers(ctx context.Context, reseller *uuid.UUID) ([]ListUse
 			&i.User.PasswordChangedAt,
 			&i.User.CreatedAt,
 			&i.User.UpdatedAt,
+			&i.User.ResellerLimits,
 			&i.ResellerName,
 			&i.Accounts,
 			&i.Users,
@@ -299,7 +303,7 @@ func (q *Queries) SetUserPassword(ctx context.Context, arg SetUserPasswordParams
 }
 
 const setUserStatus = `-- name: SetUserStatus :one
-UPDATE users SET status = $2, failed_logins = 0, locked_until = NULL, updated_at = now() WHERE id = $1 RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at
+UPDATE users SET status = $2, failed_logins = 0, locked_until = NULL, updated_at = now() WHERE id = $1 RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits
 `
 
 type SetUserStatusParams struct {
@@ -325,12 +329,13 @@ func (q *Queries) SetUserStatus(ctx context.Context, arg SetUserStatusParams) (U
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
 }
 
 const updateUser = `-- name: UpdateUser :one
-UPDATE users SET name = $2, role = $3, parent_id = $4, updated_at = now() WHERE id = $1 RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at
+UPDATE users SET name = $2, role = $3, parent_id = $4, updated_at = now() WHERE id = $1 RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits
 `
 
 type UpdateUserParams struct {
@@ -363,6 +368,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
 }
@@ -374,7 +380,7 @@ SET name = coalesce($1, name),
     theme = coalesce($3, theme),
     updated_at = now()
 WHERE id = $4
-RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at
+RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits
 `
 
 type UpdateUserProfileParams struct {
@@ -407,6 +413,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
 }

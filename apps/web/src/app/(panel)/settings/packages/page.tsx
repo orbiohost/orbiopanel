@@ -25,6 +25,7 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import type { z } from "zod"
 
+import { AllowanceCard } from "@/components/allowance-card"
 import { ConfirmDestructive } from "@/components/confirm-destructive"
 import { columnHelper, DataTable } from "@/components/data-table/data-table"
 import { TextField } from "@/components/form-field"
@@ -43,17 +44,17 @@ const FIELDS = [...COUNTS, ...RESOURCES] as const
 export default function PackagesPage() {
   const t = useTranslations("packages")
   const me = useMeData()
-  if (me.role !== "admin") {
+  if (me.role === "user") {
     return (
       <Alert>
         <AlertDescription>{t("admins_only")}</AlertDescription>
       </Alert>
     )
   }
-  return <PackagesManager />
+  return <PackagesManager reseller={me.role === "reseller" ? me.id : null} />
 }
 
-function PackagesManager() {
+function PackagesManager({ reseller }: { reseller: string | null }) {
   const t = useTranslations("packages")
   const f = useFormatter()
   const errorMessage = useErrorMessage()
@@ -66,6 +67,7 @@ function PackagesManager() {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: keys.packages })
     void qc.invalidateQueries({ queryKey: keys.accounts })
+    if (reseller) void qc.invalidateQueries({ queryKey: keys.allowance(reseller) })
   }
 
   const remove = useMutation({
@@ -133,12 +135,13 @@ function PackagesManager() {
 
   return (
     <div className="space-y-6">
+      {reseller ? <AllowanceCard userId={reseller} /> : null}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Package className="text-muted-foreground size-4" /> {t("title")}
           </CardTitle>
-          <CardDescription>{t("subtitle")}</CardDescription>
+          <CardDescription>{reseller ? t("subtitle_reseller") : t("subtitle")}</CardDescription>
           <CardAction>
             <Button onClick={() => setEditing("new")} data-testid="new-package">
               <Plus /> {t("new")}

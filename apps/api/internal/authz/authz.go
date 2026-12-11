@@ -44,6 +44,10 @@ const (
 const (
 	PackageManage  Action = "package.manage"
 	AccountPackage Action = "account.package"
+	// HostingAdmin is hosting without an allowance: the server's packages,
+	// resellers' allowances, and suspensions a reseller cannot lift.
+	HostingAdmin  Action = "hosting.admin"
+	AllowanceRead Action = "allowance.read" // the resource is the reseller
 )
 
 // Phase 1 actions: hosting accounts.
@@ -121,6 +125,9 @@ type rule struct {
 	roles      map[string]bool // roles allowed regardless of ownership
 	ownerMay   bool            // the resource owner may act
 	resellerOn bool            // the owner's reseller may act
+	// resellerOwn lets a reseller act on what is their own, where an
+	// ordinary owner may not.
+	resellerOwn bool
 }
 
 func roles(r ...string) map[string]bool {
@@ -144,15 +151,18 @@ var policy = map[Action]rule{
 	UserInvite: {roles: roles(RoleAdmin, RoleReseller)},
 	UserAdmin:  {roles: roles(RoleAdmin)},
 
-	PackageManage:  {roles: roles(RoleAdmin)},
-	AccountPackage: {roles: roles(RoleAdmin)},
+	// Resellers manage packages of their own; the handlers keep them apart.
+	PackageManage:  {roles: roles(RoleAdmin, RoleReseller)},
+	AccountPackage: {roles: roles(RoleAdmin), resellerOn: true, resellerOwn: true},
+	HostingAdmin:   {roles: roles(RoleAdmin)},
+	AllowanceRead:  {roles: roles(RoleAdmin), resellerOwn: true},
 
-	// Creating, suspending and deleting accounts uses server resources and
-	// stays with admins until packages exist (Phase 5).
-	AccountCreate:   {roles: roles(RoleAdmin)},
+	// Creating, suspending and deleting accounts uses server resources: for
+	// admins, and for resellers within their allowance.
+	AccountCreate:   {roles: roles(RoleAdmin, RoleReseller)},
 	AccountRead:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
-	AccountSuspend:  {roles: roles(RoleAdmin)},
-	AccountDelete:   {roles: roles(RoleAdmin)},
+	AccountSuspend:  {roles: roles(RoleAdmin), resellerOn: true, resellerOwn: true},
+	AccountDelete:   {roles: roles(RoleAdmin), resellerOn: true, resellerOwn: true},
 	SystemReconcile: {roles: roles(RoleAdmin)},
 
 	// Inside an account its owner (and the owner's reseller) manage sites;
@@ -205,6 +215,9 @@ func Can(p *reqctx.Principal, action Action, res Resource) bool {
 		return false
 	}
 	if r.ownerMay && *res.OwnerID == p.UserID {
+		return true
+	}
+	if r.resellerOwn && p.Role == RoleReseller && *res.OwnerID == p.UserID {
 		return true
 	}
 	if r.resellerOn && p.Role == RoleReseller && res.OwnerParentID != nil && *res.OwnerParentID == p.UserID {

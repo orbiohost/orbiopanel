@@ -161,7 +161,7 @@ export const accountCreateSchema = z.object({
     .trim()
     .max(254, "email")
     .refine((v) => v === "" || z.email().safeParse(v).success, "email"),
-  package_id: z.string(),
+  package_id: z.string().min(1, "required"),
 })
 
 /** The part of a database or database user name after "<account>_" (the agent's rule). */
@@ -356,6 +356,18 @@ export const packageSchema = z.object({
   mailboxes: packageLimit(0, 500),
   apps: packageLimit(0, 50),
   disk_mb: packageLimit(100, 104_857_600),
+  memory_mb: packageLimit(128, 65_536),
+  cpu_millis: packageLimit(100, 64_000),
+})
+
+/** What a reseller may give out; empty means no limit, 0 means none. */
+export const allowanceSchema = z.object({
+  accounts: packageLimit(0, 10_000).refine((v) => v !== "", "required"),
+  disk_mb: packageLimit(0, 999_999_999),
+  sites: packageLimit(0, 1_000_000),
+  databases: packageLimit(0, 1_000_000),
+  mailboxes: packageLimit(0, 1_000_000),
+  apps: packageLimit(0, 1_000_000),
   memory_mb: packageLimit(128, 65_536),
   cpu_millis: packageLimit(100, 64_000),
 })

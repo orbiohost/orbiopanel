@@ -15,6 +15,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/authz"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/limits"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 )
 
@@ -35,6 +36,9 @@ type accountBody struct {
 	PHPDefault    string       `json:"php_default" example:"8.4" doc:"PHP version for new sites in this account"`
 	RuntimeState  string       `json:"runtime_state,omitempty" example:"running" doc:"Web server container state when last checked; empty before the first apply"`
 	PackageID     *uuid.UUID   `json:"package_id,omitempty"`
+	PackageName   string       `json:"package_name,omitempty" doc:"Only in lists"`
+	OwnLimits     bool         `json:"own_limits" doc:"Has no package but keeps the limits of one it had"`
+	Held          bool         `json:"held" doc:"Suspended by an administrator: its reseller cannot resume or delete it"`
 	Owner         accountOwner `json:"owner"`
 	CreatedAt     time.Time    `json:"created_at"`
 	UpdatedAt     time.Time    `json:"updated_at"`
@@ -43,7 +47,8 @@ type accountBody struct {
 func toAccountBody(a sqlc.HostingAccount, owner accountOwner) accountBody {
 	b := accountBody{
 		ID: a.ID, Name: a.Name, LinuxUser: "h_" + a.Name, LinuxUID: a.LinuxUid,
-		Status: a.Status, DesiredStatus: a.DesiredStatus, PHPDefault: a.PhpDefault, PackageID: a.PackageID, Owner: owner,
+		Status: a.Status, DesiredStatus: a.DesiredStatus, PHPDefault: a.PhpDefault, PackageID: a.PackageID, Owner: owner, Held: a.Held,
+		OwnLimits: a.PackageID == nil && limits.Parse(a.Limits) != (limits.Limits{}),
 		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
 	}
 	if a.LastError != nil {
@@ -92,8 +97,10 @@ func (s *Server) loadAccountFor(ctx context.Context, id uuid.UUID, action authz.
 }
 
 // transition starts a change if the account is in one of the from statuses
-// and queues the job that carries it out.
-func (s *Server) transition(ctx context.Context, a sqlc.HostingAccount, owner accountOwner, auditAction, status, desired string, from ...string) (*accountChange, error) {
+// and queues the job that carries it out. held, when given, is whether an
+// administrator now keeps the account suspended; others never touch an
+// account that is.
+func (s *Server) transition(ctx context.Context, a sqlc.HostingAccount, owner accountOwner, auditAction, status, desired string, held *bool, from ...string) (*accountChange, error) {
 	p, err := s.active(ctx)
 	if err != nil {
 		return nil, err
@@ -101,8 +108,15 @@ func (s *Server) transition(ctx context.Context, a sqlc.HostingAccount, owner ac
 	if err := s.limit(ctx, ratelimit.ExpensivePerUsr, p.UserID.String()); err != nil {
 		return nil, err
 	}
+	admin := hostingAdmin(p)
+	if !admin {
+		if a.Held {
+			return nil, apiErr(http.StatusConflict, "account_held")
+		}
+		held = nil
+	}
 	next, err := s.Q.TransitionHostingAccount(ctx, sqlc.TransitionHostingAccountParams{
-		ID: a.ID, Status: status, DesiredStatus: desired, FromStatuses: from,
+		ID: a.ID, Status: status, DesiredStatus: desired, FromStatuses: from, Held: held, SkipHeld: !admin,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apiErr(http.StatusConflict, "account_busy")
@@ -134,8 +148,10 @@ func (s *Server) registerAccounts() {
 			}
 			o := &listOut{}
 			o.Body.Items = []accountBody{}
-			add := func(a sqlc.HostingAccount, email, name string) {
-				o.Body.Items = append(o.Body.Items, toAccountBody(a, accountOwner{ID: a.OwnerID, Email: email, Name: name}))
+			add := func(a sqlc.HostingAccount, email, name, pkg string) {
+				b := toAccountBody(a, accountOwner{ID: a.OwnerID, Email: email, Name: name})
+				b.PackageName = pkg
+				o.Body.Items = append(o.Body.Items, b)
 			}
 			if p.Role == authz.RoleAdmin {
 				rows, err := s.Q.ListHostingAccounts(ctx)
@@ -143,7 +159,7 @@ func (s *Server) registerAccounts() {
 					return nil, errInternal()
 				}
 				for _, r := range rows {
-					add(r.HostingAccount, r.OwnerEmail, r.OwnerName)
+					add(r.HostingAccount, r.OwnerEmail, r.OwnerName, r.PackageName)
 				}
 				return o, nil
 			}
@@ -152,7 +168,7 @@ func (s *Server) registerAccounts() {
 				return nil, errInternal()
 			}
 			for _, r := range rows {
-				add(r.HostingAccount, r.OwnerEmail, r.OwnerName)
+				add(r.HostingAccount, r.OwnerEmail, r.OwnerName, r.PackageName)
 			}
 			return o, nil
 		})
@@ -191,8 +207,30 @@ func (s *Server) registerAccounts() {
 		var a sqlc.HostingAccount
 		err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 			q := s.Q.WithTx(tx)
-			pkg, lim, err := packageFor(ctx, q, in.Body.PackageID)
+			if err := q.LockUserChanges(ctx); err != nil {
+				return err
+			}
+			if !hostingAdmin(p) {
+				// Again under the lock: the owner may just have left this reseller.
+				u, err := q.GetUserByID(ctx, ownerID)
+				if err != nil {
+					return err
+				}
+				if u.ID != p.UserID && (u.ParentID == nil || *u.ParentID != p.UserID) {
+					return apiErr(http.StatusUnprocessableEntity, "owner_not_found")
+				}
+			}
+			pkg, lim, err := packageFor(ctx, q, p, in.Body.PackageID)
 			if err != nil {
+				return err
+			}
+			if err := withinAllowance(ctx, q, p, func(rows []sqlc.ListResellerAccountLimitsRow) []limits.Limits {
+				out := make([]limits.Limits, 0, len(rows)+1)
+				for _, r := range rows {
+					out = append(out, limits.Parse(r.Limits))
+				}
+				return append(out, limits.Parse(lim))
+			}); err != nil {
 				return err
 			}
 			a, err = q.CreateHostingAccount(ctx, sqlc.CreateHostingAccountParams{OwnerID: ownerID, Name: in.Body.Name, PackageID: pkg, Limits: lim})
@@ -245,8 +283,14 @@ func (s *Server) registerAccounts() {
 			if err != nil {
 				return nil, err
 			}
-			return s.transition(ctx, a, owner, "account.suspend", jobs.AccountProvisioning, jobs.DesireSuspended,
-				jobs.AccountActive, jobs.AccountError)
+			held, from := true, []string{jobs.AccountActive, jobs.AccountError}
+			if !a.Held {
+				// An administrator can take over a reseller's suspension.
+				if p, err := s.active(ctx); err == nil && hostingAdmin(p) {
+					from = append(from, jobs.AccountSuspended)
+				}
+			}
+			return s.transition(ctx, a, owner, "account.suspend", jobs.AccountProvisioning, jobs.DesireSuspended, &held, from...)
 		})
 	huma.Register(s.api, accepted("resumeAccount", "/api/v1/accounts/{id}/resume", "Resume a suspended hosting account"),
 		func(ctx context.Context, in *idIn) (*accountChange, error) {
@@ -254,7 +298,8 @@ func (s *Server) registerAccounts() {
 			if err != nil {
 				return nil, err
 			}
-			return s.transition(ctx, a, owner, "account.resume", jobs.AccountProvisioning, jobs.DesireActive,
+			held := false
+			return s.transition(ctx, a, owner, "account.resume", jobs.AccountProvisioning, jobs.DesireActive, &held,
 				jobs.AccountSuspended, jobs.AccountError)
 		})
 	huma.Register(s.api, accepted("retryAccount", "/api/v1/accounts/{id}/retry", "Retry the last failed change to a hosting account"),
@@ -271,7 +316,7 @@ func (s *Server) registerAccounts() {
 				}
 				status = jobs.AccountDeleting
 			}
-			return s.transition(ctx, a, owner, "account.retry", status, a.DesiredStatus, jobs.AccountError)
+			return s.transition(ctx, a, owner, "account.retry", status, a.DesiredStatus, nil, jobs.AccountError)
 		})
 
 	type deleteIn struct {
@@ -293,7 +338,7 @@ func (s *Server) registerAccounts() {
 		if in.Body.Confirm != a.Name {
 			return nil, apiErr(http.StatusUnprocessableEntity, "confirm_mismatch")
 		}
-		return s.transition(ctx, a, owner, "account.delete", jobs.AccountDeleting, jobs.DesireDeleted,
+		return s.transition(ctx, a, owner, "account.delete", jobs.AccountDeleting, jobs.DesireDeleted, nil,
 			jobs.AccountActive, jobs.AccountSuspended, jobs.AccountError)
 	})
 

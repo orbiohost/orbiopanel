@@ -2356,6 +2356,24 @@ export interface paths {
         patch: operations["updateUser"];
         trace?: never;
     };
+    "/api/v1/users/{id}/allowance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a reseller may give out, and has */
+        get: operations["getAllowance"];
+        /** Set what a reseller may give out; accounts above it stay */
+        put: operations["setAllowance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{id}/disable": {
         parameters: {
             query?: never;
@@ -2433,6 +2451,8 @@ export interface components {
             created_at: string;
             /** @enum {string} */
             desired_status: "active" | "suspended" | "deleted";
+            /** @description Suspended by an administrator: its reseller cannot resume or delete it */
+            held: boolean;
             id: string;
             /** @description Stable error code from the last failed change */
             last_error?: string;
@@ -2441,8 +2461,12 @@ export interface components {
             /** @description The account's Linux user on the server */
             linux_user: string;
             name: string;
+            /** @description Has no package but keeps the limits of one it had */
+            own_limits: boolean;
             owner: components["schemas"]["AccountOwner"];
             package_id?: string;
+            /** @description Only in lists */
+            package_name?: string;
             /**
              * @description PHP version for new sites in this account
              * @example 8.4
@@ -2549,6 +2573,36 @@ export interface components {
         AddOutBody: {
             /** Format: int64 */
             added: number;
+        };
+        Allowance: {
+            /**
+             * Format: int64
+             * @description Hosting accounts
+             */
+            accounts: number;
+            /** Format: int64 */
+            apps?: number;
+            /**
+             * Format: int64
+             * @description The most CPU one account may have, in thousandths of a core
+             */
+            cpu_millis?: number;
+            /** Format: int64 */
+            databases?: number;
+            /**
+             * Format: int64
+             * @description Disk space of all accounts together, in MiB
+             */
+            disk_mb?: number;
+            /** Format: int64 */
+            mailboxes?: number;
+            /**
+             * Format: int64
+             * @description The most memory one account may have, in MiB
+             */
+            memory_mb?: number;
+            /** Format: int64 */
+            sites?: number;
         };
         AppBody: {
             account_id: string;
@@ -3862,6 +3916,11 @@ export interface components {
             server_ips: string[] | null;
         };
         OutBody: {
+            allowance: components["schemas"]["Allowance"];
+            /** @description What the reseller's accounts may use together */
+            given: components["schemas"]["UsedBody"];
+        };
+        OutBody1: {
             /** Format: date-time */
             expires_at: string;
             ticket: string;
@@ -4362,6 +4421,23 @@ export interface components {
             /** Format: int64 */
             used: number;
         };
+        UsedBody: {
+            /** Format: int64 */
+            accounts: number;
+            /** Format: int64 */
+            apps: number;
+            /** Format: int64 */
+            databases: number;
+            /**
+             * Format: int64
+             * @description Missing when an account has no disk limit
+             */
+            disk_mb?: number;
+            /** Format: int64 */
+            mailboxes: number;
+            /** Format: int64 */
+            sites: number;
+        };
         UserBody: {
             /**
              * Format: int64
@@ -4466,6 +4542,7 @@ export type ActivityOutBody = components['schemas']['ActivityOutBody'];
 export type AddDomainInBody = components['schemas']['AddDomainInBody'];
 export type AddInBody = components['schemas']['AddInBody'];
 export type AddOutBody = components['schemas']['AddOutBody'];
+export type Allowance = components['schemas']['Allowance'];
 export type AppBody = components['schemas']['AppBody'];
 export type AppFields = components['schemas']['AppFields'];
 export type AppJobOutBody = components['schemas']['AppJobOutBody'];
@@ -4587,6 +4664,7 @@ export type NotifItem = components['schemas']['NotifItem'];
 export type NotifsOutBody = components['schemas']['NotifsOutBody'];
 export type OptionsOutBody = components['schemas']['OptionsOutBody'];
 export type OutBody = components['schemas']['OutBody'];
+export type OutBody1 = components['schemas']['OutBody1'];
 export type PackageBody = components['schemas']['PackageBody'];
 export type PackageInput = components['schemas']['PackageInput'];
 export type PasskeyItem = components['schemas']['PasskeyItem'];
@@ -4653,6 +4731,7 @@ export type UploadOutBody = components['schemas']['UploadOutBody'];
 export type UploadStatusOutBody = components['schemas']['UploadStatusOutBody'];
 export type UsageOutBody = components['schemas']['UsageOutBody'];
 export type Used = components['schemas']['Used'];
+export type UsedBody = components['schemas']['UsedBody'];
 export type UserBody = components['schemas']['UserBody'];
 export type VarIn = components['schemas']['VarIn'];
 export type WebhookBody = components['schemas']['WebhookBody'];
@@ -6096,7 +6175,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OutBody"];
+                    "application/json": components["schemas"]["OutBody1"];
                 };
             };
             /** @description Error */
@@ -10276,6 +10355,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAllowance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setAllowance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Allowance"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutBody"];
                 };
             };
             /** @description Error */

@@ -16,6 +16,10 @@
             ],
             "type": "string"
           },
+          "held": {
+            "description": "Suspended by an administrator: its reseller cannot resume or delete it",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -34,10 +38,18 @@
           "name": {
             "type": "string"
           },
+          "own_limits": {
+            "description": "Has no package but keeps the limits of one it had",
+            "type": "boolean"
+          },
           "owner": {
             "$ref": "#/components/schemas/AccountOwner"
           },
           "package_id": {
+            "type": "string"
+          },
+          "package_name": {
+            "description": "Only in lists",
             "type": "string"
           },
           "php_default": {
@@ -77,6 +89,8 @@
           "status",
           "desired_status",
           "php_default",
+          "own_limits",
+          "held",
           "owner",
           "created_at",
           "updated_at"
@@ -351,6 +365,67 @@
         },
         "required": [
           "added"
+        ],
+        "type": "object"
+      },
+      "Allowance": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "description": "Hosting accounts",
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "apps": {
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cpu_millis": {
+            "description": "The most CPU one account may have, in thousandths of a core",
+            "format": "int64",
+            "maximum": 64000,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "databases": {
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "disk_mb": {
+            "description": "Disk space of all accounts together, in MiB",
+            "format": "int64",
+            "maximum": 1048576000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mailboxes": {
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memory_mb": {
+            "description": "The most memory one account may have, in MiB",
+            "format": "int64",
+            "maximum": 65536,
+            "minimum": 128,
+            "type": "integer"
+          },
+          "sites": {
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accounts"
         ],
         "type": "object"
       },
@@ -4250,6 +4325,23 @@
       "OutBody": {
         "additionalProperties": false,
         "properties": {
+          "allowance": {
+            "$ref": "#/components/schemas/Allowance"
+          },
+          "given": {
+            "$ref": "#/components/schemas/UsedBody",
+            "description": "What the reseller's accounts may use together"
+          }
+        },
+        "required": [
+          "allowance",
+          "given"
+        ],
+        "type": "object"
+      },
+      "OutBody1": {
+        "additionalProperties": false,
+        "properties": {
           "expires_at": {
             "format": "date-time",
             "type": "string"
@@ -6011,6 +6103,44 @@
         "required": [
           "used",
           "limit"
+        ],
+        "type": "object"
+      },
+      "UsedBody": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "apps": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "databases": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "disk_mb": {
+            "description": "Missing when an account has no disk limit",
+            "format": "int64",
+            "type": "integer"
+          },
+          "mailboxes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sites": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accounts",
+          "sites",
+          "databases",
+          "mailboxes",
+          "apps"
         ],
         "type": "object"
       },
@@ -8525,7 +8655,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OutBody"
+                  "$ref": "#/components/schemas/OutBody1"
                 }
               }
             },
@@ -14663,6 +14793,107 @@
           }
         ],
         "summary": "Change a user's name, role or reseller",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/allowance": {
+      "get": {
+        "operationId": "getAllowance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "What a reseller may give out, and has",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "operationId": "setAllowance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Allowance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Set what a reseller may give out; accounts above it stay",
         "tags": [
           "users"
         ]

@@ -1,16 +1,17 @@
 -- name: ListPackages :many
 SELECT sqlc.embed(p), (SELECT count(*) FROM hosting_accounts a WHERE a.package_id = p.id) AS accounts
-FROM packages p ORDER BY lower(p.name);
+FROM packages p WHERE p.owner_id IS NOT DISTINCT FROM sqlc.narg(owner) ORDER BY lower(p.name);
 
 -- name: GetPackageForShare :one
 -- Holds off changes to the package while an account takes over its limits.
-SELECT * FROM packages WHERE id = $1 FOR SHARE;
+-- owner NULL: one of the server's packages.
+SELECT * FROM packages WHERE id = @id AND owner_id IS NOT DISTINCT FROM sqlc.narg(owner) FOR SHARE;
 
 -- name: GetPackageForUpdate :one
-SELECT * FROM packages WHERE id = $1 FOR UPDATE;
+SELECT * FROM packages WHERE id = @id AND owner_id IS NOT DISTINCT FROM sqlc.narg(owner) FOR UPDATE;
 
 -- name: CreatePackage :one
-INSERT INTO packages (name, limits) VALUES (@name, @limits) RETURNING *;
+INSERT INTO packages (name, limits, owner_id) VALUES (@name, @limits, sqlc.narg(owner)) RETURNING *;
 
 -- name: UpdatePackage :one
 UPDATE packages SET name = @name, limits = @limits, updated_at = now() WHERE id = @id RETURNING *;
@@ -41,3 +42,24 @@ SELECT coalesce((SELECT p.name FROM packages p WHERE p.id = a.package_id), '')::
   (SELECT count(*) FROM mailboxes m JOIN mail_domains md ON md.id = m.domain_id WHERE md.account_id = a.id) AS mailboxes,
   (SELECT count(*) FROM apps x WHERE x.account_id = a.id) AS apps
 FROM hosting_accounts a WHERE a.id = $1;
+
+-- name: ListResellerAccountLimits :many
+-- The accounts a reseller answers for: their own and their customers'.
+SELECT a.id, a.package_id, a.limits
+FROM hosting_accounts a JOIN users u ON u.id = a.owner_id
+WHERE a.owner_id = @reseller::uuid OR u.parent_id = @reseller::uuid;
+
+-- name: SetResellerLimits :one
+UPDATE users SET reseller_limits = @reseller_limits, updated_at = now() WHERE id = @id AND role = 'reseller' RETURNING *;
+
+-- name: DetachResellerPackages :exec
+-- Takes a user's accounts out of the packages of every reseller but the one
+-- given. They keep the limits they have.
+UPDATE hosting_accounts a SET package_id = NULL, updated_at = now()
+FROM packages p WHERE p.id = a.package_id AND a.owner_id = @owner::uuid
+  AND p.owner_id IS NOT NULL AND p.owner_id IS DISTINCT FROM sqlc.narg(reseller)::uuid;
+
+-- name: EndReselling :exec
+-- For a user who is no longer a reseller, after DetachResellerPackages.
+WITH gone AS (DELETE FROM packages WHERE owner_id = @id::uuid)
+UPDATE users SET reseller_limits = NULL WHERE id = @id::uuid;
