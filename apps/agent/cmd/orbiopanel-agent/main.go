@@ -64,6 +64,10 @@ func run() error {
 	malwareDB := flag.String("malware-db", "", "host folder freshclam keeps signatures in, mounted over the image's own; empty uses the image's")
 	firewall := flag.String("firewall", "", `nftables firewall: "host" manages the host's table "inet orbiopanel"; "container:<name>" uses that container's network namespace (development); empty turns it off`)
 	crowdsec := flag.String("crowdsec", "", `CrowdSec decisions through cscli: "host" runs /usr/bin/cscli; "container:<name>" runs it in that container (development); empty turns it off`)
+	mailMode := flag.String("mail", "", `mail server set up by deploy/mail/setup.sh: "host" uses the host's Postfix, Dovecot and Rspamd; "container:<name>" runs their tools in that container (development); empty turns mail off`)
+	mailDir := flag.String("mail-dir", "/etc/orbiopanel/mail", "directory for the lists the mail server reads")
+	mailRoot := flag.String("mail-root", "/var/vmail", "directory that holds the mail")
+	mailGID := flag.Uint("mail-gid", 5001, "gid of the group orbio-mail, which may read --mail-dir")
 	sshPort := flag.Uint("ssh-port", 22, "SSH port the firewall always keeps open")
 	backupRoot := flag.String("backup-root", "/var/lib/orbiopanel/backups", "directory that holds each account's backup repository")
 	mariadbSocket := flag.String("mariadb-socket", "", "MariaDB's Unix socket for customer databases (e.g. /run/mysqld/mysqld.sock); empty turns databases off")
@@ -205,6 +209,25 @@ func run() error {
 		svc.CrowdSec = commands.CrowdSecConfig{Cscli: commands.ContainerCscli(docker, strings.TrimPrefix(*crowdsec, "container:"))}
 	case *crowdsec != "":
 		return fmt.Errorf("--crowdsec %q: want host or container:<name> (with a runtime image)", *crowdsec)
+	}
+	if *mailMode != "" {
+		if *mailGID == 0 || *mailGID > 1<<31-1 {
+			return errors.New("--mail-gid must be a group other than root's")
+		}
+		svc.Mail = commands.MailConfig{Dir: filepath.Clean(*mailDir), Root: filepath.Clean(*mailRoot), GID: int(*mailGID)} // #nosec G115 -- checked above
+		for _, d := range []string{svc.Mail.Dir, svc.Mail.Root} {
+			if !filepath.IsAbs(d) || d == "/" || d == accounts.Root || d == rt.Root {
+				return fmt.Errorf("mail directory %q must be an absolute directory of its own", d)
+			}
+		}
+	}
+	switch {
+	case *mailMode == "host":
+		svc.Mail.Run = commands.HostMail
+	case strings.HasPrefix(*mailMode, "container:") && docker != nil:
+		svc.Mail.Run = commands.ContainerMail(docker, strings.TrimPrefix(*mailMode, "container:"))
+	case *mailMode != "":
+		return fmt.Errorf("--mail %q: want host or container:<name> (with a runtime image)", *mailMode)
 	}
 	if *mariadbSocket == "" {
 		log.Warn("agent.databases_off", "reason", "no --mariadb-socket")

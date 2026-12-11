@@ -81,6 +81,8 @@ else
     --backup-root /srv/orbiopanel-dev/backups --backup-allow-http \
     --firewall "${ORBIO_FIREWALL:-container:orbiopanel-dev-fw-1}" \
     --crowdsec "${ORBIO_CROWDSEC:-container:orbiopanel-dev-crowdsec-1}" \
+    --mail "${ORBIO_MAIL:-container:orbiopanel-dev-mail-1}" \
+    --mail-dir /srv/orbiopanel-dev/mail/config --mail-root /srv/orbiopanel-dev/mail/vmail \
     --malware-image "${ORBIO_MALWARE_IMAGE:-clamav/clamav:stable@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56}"
   for _ in $(seq 1 50); do [ -r /srv/orbiopanel-dev/edge/caddy.json ] && break; sleep 0.1; done
   # Caddy keeps its certificates and ACME account under deploy/dev/run/caddy.

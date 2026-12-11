@@ -86,6 +86,9 @@ const (
 	AgentService_MalwareAct_FullMethodName             = "/orbiopanel.agent.v1.AgentService/MalwareAct"
 	AgentService_CrowdSecStatus_FullMethodName         = "/orbiopanel.agent.v1.AgentService/CrowdSecStatus"
 	AgentService_CrowdSecDeleteDecision_FullMethodName = "/orbiopanel.agent.v1.AgentService/CrowdSecDeleteDecision"
+	AgentService_MailApply_FullMethodName              = "/orbiopanel.agent.v1.AgentService/MailApply"
+	AgentService_MailRemoveData_FullMethodName         = "/orbiopanel.agent.v1.AgentService/MailRemoveData"
+	AgentService_MailUsage_FullMethodName              = "/orbiopanel.agent.v1.AgentService/MailUsage"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -304,6 +307,18 @@ type AgentServiceClient interface {
 	// number of bouncers that enforce them; lifting one decision.
 	CrowdSecStatus(ctx context.Context, in *CrowdSecStatusRequest, opts ...grpc.CallOption) (*CrowdSecStatusResponse, error)
 	CrowdSecDeleteDecision(ctx context.Context, in *CrowdSecDeleteDecisionRequest, opts ...grpc.CallOption) (*CrowdSecDeleteDecisionResponse, error)
+	// Mail (Phase 4, PLAN §17): Postfix, Dovecot and Rspamd read lists the
+	// agent writes. MailApply replaces all of them with the complete state it
+	// is given (a domain or mailbox left out stops working, its mail stays),
+	// reloads the servers and signs out mailboxes that were removed, disabled
+	// or got a new password. Idempotent: nothing is reloaded when nothing
+	// changed.
+	MailApply(ctx context.Context, in *MailApplyRequest, opts ...grpc.CallOption) (*MailApplyResponse, error)
+	// MailRemoveData deletes the stored mail of one mailbox, one domain or a
+	// whole account. Refused while MailApply's last state still has it.
+	MailRemoveData(ctx context.Context, in *MailRemoveDataRequest, opts ...grpc.CallOption) (*MailRemoveDataResponse, error)
+	// MailUsage reports how much of its quota each mailbox uses.
+	MailUsage(ctx context.Context, in *MailUsageRequest, opts ...grpc.CallOption) (*MailUsageResponse, error)
 }
 
 type agentServiceClient struct {
@@ -974,6 +989,36 @@ func (c *agentServiceClient) CrowdSecDeleteDecision(ctx context.Context, in *Cro
 	return out, nil
 }
 
+func (c *agentServiceClient) MailApply(ctx context.Context, in *MailApplyRequest, opts ...grpc.CallOption) (*MailApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MailApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_MailApply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MailRemoveData(ctx context.Context, in *MailRemoveDataRequest, opts ...grpc.CallOption) (*MailRemoveDataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MailRemoveDataResponse)
+	err := c.cc.Invoke(ctx, AgentService_MailRemoveData_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MailUsage(ctx context.Context, in *MailUsageRequest, opts ...grpc.CallOption) (*MailUsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MailUsageResponse)
+	err := c.cc.Invoke(ctx, AgentService_MailUsage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -1190,6 +1235,18 @@ type AgentServiceServer interface {
 	// number of bouncers that enforce them; lifting one decision.
 	CrowdSecStatus(context.Context, *CrowdSecStatusRequest) (*CrowdSecStatusResponse, error)
 	CrowdSecDeleteDecision(context.Context, *CrowdSecDeleteDecisionRequest) (*CrowdSecDeleteDecisionResponse, error)
+	// Mail (Phase 4, PLAN §17): Postfix, Dovecot and Rspamd read lists the
+	// agent writes. MailApply replaces all of them with the complete state it
+	// is given (a domain or mailbox left out stops working, its mail stays),
+	// reloads the servers and signs out mailboxes that were removed, disabled
+	// or got a new password. Idempotent: nothing is reloaded when nothing
+	// changed.
+	MailApply(context.Context, *MailApplyRequest) (*MailApplyResponse, error)
+	// MailRemoveData deletes the stored mail of one mailbox, one domain or a
+	// whole account. Refused while MailApply's last state still has it.
+	MailRemoveData(context.Context, *MailRemoveDataRequest) (*MailRemoveDataResponse, error)
+	// MailUsage reports how much of its quota each mailbox uses.
+	MailUsage(context.Context, *MailUsageRequest) (*MailUsageResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -1388,6 +1445,15 @@ func (UnimplementedAgentServiceServer) CrowdSecStatus(context.Context, *CrowdSec
 }
 func (UnimplementedAgentServiceServer) CrowdSecDeleteDecision(context.Context, *CrowdSecDeleteDecisionRequest) (*CrowdSecDeleteDecisionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CrowdSecDeleteDecision not implemented")
+}
+func (UnimplementedAgentServiceServer) MailApply(context.Context, *MailApplyRequest) (*MailApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MailApply not implemented")
+}
+func (UnimplementedAgentServiceServer) MailRemoveData(context.Context, *MailRemoveDataRequest) (*MailRemoveDataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MailRemoveData not implemented")
+}
+func (UnimplementedAgentServiceServer) MailUsage(context.Context, *MailUsageRequest) (*MailUsageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MailUsage not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -2512,6 +2578,60 @@ func _AgentService_CrowdSecDeleteDecision_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_MailApply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MailApplyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MailApply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MailApply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MailApply(ctx, req.(*MailApplyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MailRemoveData_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MailRemoveDataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MailRemoveData(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MailRemoveData_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MailRemoveData(ctx, req.(*MailRemoveDataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MailUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MailUsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MailUsage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MailUsage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MailUsage(ctx, req.(*MailUsageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2754,6 +2874,18 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CrowdSecDeleteDecision",
 			Handler:    _AgentService_CrowdSecDeleteDecision_Handler,
+		},
+		{
+			MethodName: "MailApply",
+			Handler:    _AgentService_MailApply_Handler,
+		},
+		{
+			MethodName: "MailRemoveData",
+			Handler:    _AgentService_MailRemoveData_Handler,
+		},
+		{
+			MethodName: "MailUsage",
+			Handler:    _AgentService_MailUsage_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

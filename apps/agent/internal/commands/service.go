@@ -43,6 +43,8 @@ type Service struct {
 	CrowdSec CrowdSecConfig
 	// Malware configures ClamAV scans (Phase 3); an empty Image turns them off.
 	Malware MalwareConfig
+	// Mail manages the mail server's lists (Phase 4); a nil Run turns it off.
+	Mail MailConfig
 
 	host   hostOps
 	docker dockerOps // nil when no runtime image is configured
@@ -50,6 +52,10 @@ type Service struct {
 	db     dbOps     // nil when databases are off
 	// edgeMu serialises ApplyEdge: writing and loading must not interleave.
 	edgeMu sync.Mutex
+	// mailMu serialises mail changes; mailLoaded is false until the servers
+	// have reloaded the lists as they are on disk.
+	mailMu     sync.Mutex
+	mailLoaded bool
 	// fileOps bounds concurrent file calls; nil means no bound (tests).
 	fileOps chan struct{}
 }
@@ -130,6 +136,7 @@ func (s *Service) SystemInfo(_ context.Context, _ *agentv1.SystemInfoRequest) (*
 		Firewall:             s.Firewall.Nft != nil,
 		Malware:              s.docker != nil && s.Malware.Image != "",
 		Crowdsec:             s.CrowdSec.Cscli != nil,
+		Mail:                 s.Mail.Run != nil,
 	}, nil
 }
 

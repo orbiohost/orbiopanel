@@ -42,6 +42,10 @@ const (
 	Nft Binary = "/usr/sbin/nft"
 	// cscli, to list and lift CrowdSec's decisions (Run, fixed arguments).
 	Cscli Binary = "/usr/bin/cscli"
+	// The mail server: reload its lists, sign mailboxes out, read quotas.
+	Postfix  Binary = "/usr/sbin/postfix"
+	Doveadm  Binary = "/usr/bin/doveadm"
+	Rspamadm Binary = "/usr/bin/rspamadm"
 )
 
 var allowed = map[Binary]bool{
@@ -54,6 +58,10 @@ var allowed = map[Binary]bool{
 
 	Nft:   true,
 	Cscli: true,
+
+	Postfix:  true,
+	Doveadm:  true,
+	Rspamadm: true,
 }
 
 // Limits.

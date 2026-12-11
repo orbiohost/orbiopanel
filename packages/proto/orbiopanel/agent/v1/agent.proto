@@ -282,6 +282,19 @@ service AgentService {
   // number of bouncers that enforce them; lifting one decision.
   rpc CrowdSecStatus(CrowdSecStatusRequest) returns (CrowdSecStatusResponse);
   rpc CrowdSecDeleteDecision(CrowdSecDeleteDecisionRequest) returns (CrowdSecDeleteDecisionResponse);
+
+  // Mail (Phase 4, PLAN §17): Postfix, Dovecot and Rspamd read lists the
+  // agent writes. MailApply replaces all of them with the complete state it
+  // is given (a domain or mailbox left out stops working, its mail stays),
+  // reloads the servers and signs out mailboxes that were removed, disabled
+  // or got a new password. Idempotent: nothing is reloaded when nothing
+  // changed.
+  rpc MailApply(MailApplyRequest) returns (MailApplyResponse);
+  // MailRemoveData deletes the stored mail of one mailbox, one domain or a
+  // whole account. Refused while MailApply's last state still has it.
+  rpc MailRemoveData(MailRemoveDataRequest) returns (MailRemoveDataResponse);
+  // MailUsage reports how much of its quota each mailbox uses.
+  rpc MailUsage(MailUsageRequest) returns (MailUsageResponse);
 }
 
 enum FileKind {
@@ -714,6 +727,8 @@ message SystemInfoResponse {
   bool malware = 20;
   // Whether CrowdSec is configured (--crowdsec).
   bool crowdsec = 21;
+  // Whether the agent manages the mail server (--mail).
+  bool mail = 22;
 }
 
 // A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.
@@ -1518,3 +1533,74 @@ message CrowdSecDeleteDecisionRequest {
 }
 
 message CrowdSecDeleteDecisionResponse {}
+
+message MailApplyRequest {
+  RequestMeta meta = 1;
+  // At most 2,000 domains, each once; 10,000 mailboxes in all.
+  repeated MailDomain domains = 2;
+}
+
+message MailDomain {
+  AccountRef account = 1;
+  // Lower-case ASCII (punycode) domain name.
+  string name = 2;
+  // DKIM: ^[a-z0-9]{1,32}$, and an RSA private key in PEM (PKCS #8).
+  string dkim_selector = 3;
+  string dkim_private_key = 4;
+  repeated Mailbox mailboxes = 5;
+  repeated MailAlias aliases = 6;
+}
+
+message Mailbox {
+  // The part before the @: lower-case letters, digits and . _ - (not at
+  // the ends, no two dots in a row), at most 64.
+  string local = 1;
+  // Argon2id in PHC form, parallelism 1 (what Dovecot can check).
+  string password_hash = 2;
+  // 1 to 1,048,576 MiB.
+  uint32 quota_mb = 3;
+  // False: mail is still delivered, but the mailbox can neither sign in nor
+  // send (suspended).
+  bool login = 4;
+}
+
+message MailAlias {
+  // As for a mailbox, or "*" for every address of the domain that has
+  // neither a mailbox nor an alias.
+  string local = 1;
+  // 1 to 20 full addresses. An alias with a mailbox's own address decides
+  // what that mailbox gets (list the address itself to keep a copy).
+  repeated string destinations = 2;
+}
+
+message MailApplyResponse {
+  // Whether any list changed.
+  bool changed = 1;
+}
+
+message MailRemoveDataRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // Empty: all the account's mail.
+  string domain = 3;
+  // Empty: the whole domain.
+  string local = 4;
+}
+
+message MailRemoveDataResponse {
+  bool removed = 1;
+}
+
+message MailUsageRequest {
+  RequestMeta meta = 1;
+}
+
+message MailUsageResponse {
+  repeated MailboxUsage mailboxes = 1;
+}
+
+message MailboxUsage {
+  string address = 1;
+  uint64 bytes = 2;
+  uint64 messages = 3;
+}

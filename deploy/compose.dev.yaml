@@ -162,10 +162,35 @@ services:
       interval: 5s
       retries: 10
 
+  # Mail (PLAN §17): Postfix, Dovecot and Rspamd in one container, configured
+  # like a production server. Mail for other domains goes to Mailpit, never to
+  # the internet. The dev agent writes /srv/orbiopanel-dev/mail/config.
+  mail:
+    build: { context: ., dockerfile: dev/mail/Dockerfile }
+    image: orbiopanel/mail:dev
+    hostname: mail.orbiopanel.test
+    init: true
+    restart: unless-stopped
+    depends_on: [mailpit]
+    ports:
+      - "127.0.0.1:2525:25" # incoming mail
+      - "127.0.0.1:2465:465" # sending, TLS
+      - "127.0.0.1:2587:587" # sending, STARTTLS
+      - "127.0.0.1:2993:993" # IMAP, TLS
+    volumes:
+      - /srv/orbiopanel-dev/mail/config:/etc/orbiopanel/mail
+      - /srv/orbiopanel-dev/mail/vmail:/var/vmail
+      - mailtls:/etc/orbiopanel/mail-tls
+    healthcheck:
+      test: ["CMD-SHELL", "doveadm service status imap-login >/dev/null && postfix status 2>/dev/null && rspamadm control stat >/dev/null"]
+      interval: 5s
+      retries: 20
+
 networks:
   fwnet:
 
 volumes:
+  mailtls:
   s3data:
   crowdsecconfig:
   crowdsecdata:
