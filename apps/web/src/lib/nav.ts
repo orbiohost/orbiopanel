@@ -42,6 +42,8 @@ export type Section = {
   /** True once the section works, before its whole phase has shipped. */
   live?: true
   group: "overview" | "hosting" | "tools" | "admin"
+  /** Not shown to customers. The API decides what anybody may do. */
+  staff?: true
 }
 
 /** Whether a section still says "Soon" in the sidebar. */
@@ -63,9 +65,14 @@ export const sections: readonly Section[] = [
   { key: "cron", href: "/cron", icon: Clock, phase: 1, live: true, group: "tools" },
   { key: "backups", href: "/backups", icon: Archive, phase: 3, live: true, group: "tools" },
   { key: "security", href: "/security", icon: ShieldCheck, phase: 3, live: true, group: "admin" },
-  { key: "users", href: "/users", icon: Users, phase: 5, group: "admin" },
+  { key: "users", href: "/users", icon: Users, phase: 5, live: true, group: "admin", staff: true },
   { key: "settings", href: "/settings", icon: Settings, phase: 0, group: "admin" },
 ]
+
+/** The sections shown to somebody with this role. */
+export function sectionsFor(role: string): readonly Section[] {
+  return sections.filter((s) => !s.staff || role !== "user")
+}
 
 export function sectionFor(pathname: string): Section | undefined {
   return sections.find((s) => pathname === s.href || pathname.startsWith(`${s.href}/`))

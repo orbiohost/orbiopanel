@@ -22,6 +22,7 @@ import { Spinner } from "@orbiopanel/ui/components/spinner"
 import { cn } from "@orbiopanel/ui/lib/utils"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { MoreHorizontal, Pause, Play, Plus, RefreshCw, RotateCcw, Server, Trash2 } from "lucide-react"
+import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
@@ -74,7 +75,9 @@ function AccountsManager() {
   const errorMessage = useErrorMessage()
   const qc = useQueryClient()
   const withReauth = useReauth()
-  const [creating, setCreating] = useState(false)
+  // "New hosting account" on the Users page comes here with the owner's email.
+  const owner = useSearchParams().get("owner") ?? ""
+  const [creating, setCreating] = useState(owner !== "")
   const [confirm, setConfirm] = useState<Confirm>(null)
   const [job, setJob] = useState<RunningJob>(null)
 
@@ -96,7 +99,7 @@ function AccountsManager() {
 
   const form = useForm<z.input<typeof accountCreateSchema>>({
     resolver: zodResolver(accountCreateSchema),
-    defaultValues: { name: "", owner_email: "" },
+    defaultValues: { name: "", owner_email: owner },
   })
   const create = useMutation({
     mutationFn: (v: z.output<typeof accountCreateSchema>) =>
@@ -107,7 +110,7 @@ function AccountsManager() {
       ),
     onSuccess: (res) => {
       setCreating(false)
-      form.reset()
+      form.reset({ name: "", owner_email: "" })
       started(res)
     },
     onError,

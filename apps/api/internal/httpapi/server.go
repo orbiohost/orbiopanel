@@ -112,6 +112,7 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerPasskeys()
 	s.registerMe()
 	s.registerSystem()
+	s.registerUsers()
 	s.registerAccounts()
 	s.registerSites()
 	s.registerFiles()

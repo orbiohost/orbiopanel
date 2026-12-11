@@ -32,6 +32,9 @@ import (
 // ResetTokenTTL is how long a password reset link stays valid.
 const ResetTokenTTL = 30 * time.Minute
 
+// InviteTTL is how long a new user's first link stays valid.
+const InviteTTL = 72 * time.Hour
+
 // Worker holds the dependencies of task handlers.
 type Worker struct {
 	Pool  *pgxpool.Pool
@@ -201,16 +204,26 @@ func (w *Worker) passwordReset(ctx context.Context, t *asynq.Task) error {
 	if err != nil {
 		return err
 	}
+	ttl := ResetTokenTTL
+	if p.Invite {
+		if u.PasswordHash != nil {
+			return nil // joined in the meantime
+		}
+		ttl = InviteTTL
+	}
 	token := auth.NewToken()
 	if err := w.Q.CreatePasswordResetToken(ctx, sqlc.CreatePasswordResetTokenParams{
-		UserID: u.ID, TokenHash: auth.HashToken(token), ExpiresAt: time.Now().Add(ResetTokenTTL),
+		UserID: u.ID, TokenHash: auth.HashToken(token), ExpiresAt: time.Now().Add(ttl),
 	}); err != nil {
 		return err
 	}
 	// The token travels in the URL fragment, which browsers never send to servers
 	// or put in Referer headers; the page posts it in the request body.
 	link := w.PublicURL + "/reset-password#token=" + token
-	subject, body := mail.PasswordReset(u.Locale, u.Name, link, ResetTokenTTL)
+	subject, body := mail.PasswordReset(u.Locale, u.Name, link, ttl)
+	if p.Invite {
+		subject, body = mail.Invite(u.Locale, u.Name, u.Email, w.PublicURL, link, ttl)
+	}
 	if err := w.Mail.Send(ctx, u.Email, subject, body); err != nil {
 		w.Log.Error("mail.password_reset.failed", "user_id", u.ID, "err", err)
 		return err

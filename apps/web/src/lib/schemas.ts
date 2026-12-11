@@ -36,6 +36,15 @@ export const loginSchema = z.object({
   password: z.string().min(1, "required").max(512, "password_max"),
 })
 
+/** A panel user, added by email. Editing one leaves the email as it is. */
+export const userSchema = z.object({
+  email,
+  name: z.string().trim().min(1, "required").max(100, "name_max"),
+  role: z.enum(["user", "reseller", "admin"]),
+  reseller: z.string(),
+  locale: z.enum(["en", "hi"]),
+})
+
 export const forgotSchema = z.object({ email })
 
 export const resetSchema = z

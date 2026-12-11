@@ -2250,6 +2250,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List panel users: all for admins, their own customers for resellers */
+        get: operations["listUsers"];
+        put?: never;
+        /** Add a panel user and email them a link to choose a password */
+        post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a user who owns no hosting accounts and manages no users */
+        delete: operations["deleteUser"];
+        options?: never;
+        head?: never;
+        /** Change a user's name, role or reseller */
+        patch: operations["updateUser"];
+        trace?: never;
+    };
+    "/api/v1/users/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn off a user's sign-in and end their sessions; their websites keep running */
+        post: operations["disableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn a user's sign-in on again */
+        post: operations["enableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email the link to choose a password again */
+        post: operations["inviteUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/reset-2fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove a user's authenticator app, passkeys and backup codes, for someone who lost them */
+        post: operations["resetUserTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2634,6 +2738,16 @@ export interface components {
             path: string;
         };
         CreateInBody: {
+            email: string;
+            /** @description Language of the invitation and the panel: en or hi */
+            locale?: string;
+            name: string;
+            /** @description The reseller who manages this user; admins only */
+            reseller_id?: string;
+            /** @description admin, reseller or user (the default); resellers can only add users */
+            role?: string;
+        };
+        CreateInBody1: {
             /**
              * @description 3–16 lowercase letters and digits, starting with a letter
              * @example shop1
@@ -2645,7 +2759,7 @@ export interface components {
              */
             owner_email?: string;
         };
-        CreateInBody1: {
+        CreateInBody2: {
             /** @description Also serve www.<domain> */
             add_www?: boolean;
             /** @description Document root relative to the account home; default sites/<domain>/public */
@@ -2661,7 +2775,7 @@ export interface components {
              */
             php_version?: string;
         };
-        CreateInBody2: {
+        CreateInBody3: {
             /**
              * @description Run with bash in the account's home, as its user, inside its container
              * @example wp cron event run --due-now
@@ -2676,7 +2790,7 @@ export interface components {
              */
             schedule: string;
         };
-        CreateInBody3: {
+        CreateInBody4: {
             /** @description Run in a build container; empty to skip */
             build_cmd: string;
             /** @example main */
@@ -2713,19 +2827,19 @@ export interface components {
             /** @description Starts the app; it must listen on $PORT */
             start_cmd: string;
         };
-        CreateInBody4: {
+        CreateInBody5: {
             /** @description Add A/AAAA records for the zone and www pointing at this server (default true) */
             defaults?: boolean;
             /** @example example.com */
             name: string;
         };
-        CreateInBody5: {
+        CreateInBody6: {
             /** @description Add the missing MX, SPF, DKIM and DMARC records if the domain's zone is on this server (default true) */
             dns?: boolean;
             /** @example example.com */
             name: string;
         };
-        CreateInBody6: {
+        CreateInBody7: {
             /**
              * @description The part before the @
              * @example ann
@@ -2738,7 +2852,7 @@ export interface components {
              */
             quota_mb?: number;
         };
-        CreateInBody7: {
+        CreateInBody8: {
             /** @description Full addresses. For a mailbox's own address, list it too to keep a copy there */
             destinations: string[] | null;
             /**
@@ -2871,13 +2985,17 @@ export interface components {
             database_name: string;
         };
         DeleteInBody: {
+            /** @description Must equal the user's email */
+            confirm: string;
+        };
+        DeleteInBody1: {
             /**
              * @description Must equal the account name
              * @example shop1
              */
             confirm: string;
         };
-        DeleteInBody1: {
+        DeleteInBody2: {
             /**
              * @description Must equal the site's primary domain
              * @example example.com
@@ -3371,12 +3489,15 @@ export interface components {
             items: components["schemas"]["PasskeyItem"][] | null;
         };
         ListOutBody1: {
-            items: components["schemas"]["AccountBody"][] | null;
+            items: components["schemas"]["UserBody"][] | null;
         };
         ListOutBody2: {
-            items: components["schemas"]["SiteBody"][] | null;
+            items: components["schemas"]["AccountBody"][] | null;
         };
         ListOutBody3: {
+            items: components["schemas"]["SiteBody"][] | null;
+        };
+        ListOutBody4: {
             entries: components["schemas"]["FileEntryBody"][] | null;
             /**
              * Format: int32
@@ -3387,7 +3508,7 @@ export interface components {
             /** @description The folder holds more than 10,000 entries; only the first are listed */
             truncated: boolean;
         };
-        ListOutBody4: {
+        ListOutBody5: {
             items: components["schemas"]["CronJobBody"][] | null;
             /**
              * Format: int64
@@ -3400,7 +3521,7 @@ export interface components {
              */
             timezone: string;
         };
-        ListOutBody5: {
+        ListOutBody6: {
             items: components["schemas"]["AppBody"][] | null;
             /**
              * Format: int64
@@ -3408,7 +3529,7 @@ export interface components {
              */
             limit: number;
         };
-        ListOutBody6: {
+        ListOutBody7: {
             /** @description Whether this server hosts DNS */
             enabled: boolean;
             items: components["schemas"]["DnsZoneBody"][] | null;
@@ -3418,7 +3539,7 @@ export interface components {
             /** @description New zones point their name and www here */
             server_ips: string[] | null;
         };
-        ListOutBody7: {
+        ListOutBody8: {
             /** @description Whether this server handles mail */
             enabled: boolean;
             hostname: string;
@@ -3991,6 +4112,13 @@ export interface components {
             ids: string[] | null;
         };
         UpdateInBody: {
+            name: string;
+            /** @description Admins only; empty for none */
+            reseller_id?: string;
+            /** @description Admins only */
+            role?: string;
+        };
+        UpdateInBody1: {
             /** @description New document root relative to the account home */
             doc_root?: string;
             /**
@@ -3999,7 +4127,7 @@ export interface components {
              */
             php_version?: string;
         };
-        UpdateInBody1: {
+        UpdateInBody2: {
             /** @description Update WordPress itself to the newest version */
             core?: boolean;
             /** @description Plugin slugs to update */
@@ -4007,23 +4135,23 @@ export interface components {
             /** @description Theme slugs to update */
             themes?: string[] | null;
         };
-        UpdateInBody2: {
+        UpdateInBody3: {
             command?: string;
             enabled?: boolean;
             notify_on_failure?: boolean;
             schedule?: string;
         };
-        UpdateInBody3: {
+        UpdateInBody4: {
             enabled: boolean;
             /** @description Empty keeps the current one; a new one signs the mailbox out everywhere */
             password?: string;
             /** Format: int64 */
             quota_mb: number;
         };
-        UpdateInBody4: {
+        UpdateInBody5: {
             destinations: string[] | null;
         };
-        UpdateInBody5: {
+        UpdateInBody6: {
             enabled: boolean;
             /** Format: int32 */
             keep_daily: number;
@@ -4037,7 +4165,7 @@ export interface components {
              */
             run_time: string;
         };
-        UpdateInBody6: {
+        UpdateInBody7: {
             enabled: boolean;
             /** @description Besides SSH, 80 and 443, which are always open */
             tcp_ports: number[] | null;
@@ -4076,6 +4204,37 @@ export interface components {
             received: number;
             /** Format: int64 */
             size: number;
+        };
+        UserBody: {
+            /**
+             * Format: int64
+             * @description Hosting accounts this user owns
+             */
+            accounts: number;
+            /** Format: date-time */
+            created_at: string;
+            email: string;
+            id: string;
+            /** Format: date-time */
+            last_login?: string;
+            name: string;
+            /** @description The name of the reseller who manages this user */
+            reseller?: string;
+            reseller_id?: string;
+            /** @enum {string} */
+            role: "admin" | "reseller" | "user";
+            /**
+             * @description invited: has not chosen a password yet
+             * @enum {string}
+             */
+            status: "invited" | "active" | "disabled";
+            /** @description Has an authenticator app or a passkey */
+            two_factor: boolean;
+            /**
+             * Format: int64
+             * @description Users this reseller manages
+             */
+            users: number;
         };
         VarIn: {
             name: string;
@@ -4176,6 +4335,7 @@ export type CreateInBody4 = components['schemas']['CreateInBody4'];
 export type CreateInBody5 = components['schemas']['CreateInBody5'];
 export type CreateInBody6 = components['schemas']['CreateInBody6'];
 export type CreateInBody7 = components['schemas']['CreateInBody7'];
+export type CreateInBody8 = components['schemas']['CreateInBody8'];
 export type CronJobBody = components['schemas']['CronJobBody'];
 export type CronRunBody = components['schemas']['CronRunBody'];
 export type CrowdSecBody = components['schemas']['CrowdSecBody'];
@@ -4189,6 +4349,7 @@ export type DbUserBody = components['schemas']['DbUserBody'];
 export type DbUserGrantBody = components['schemas']['DbUserGrantBody'];
 export type DeleteInBody = components['schemas']['DeleteInBody'];
 export type DeleteInBody1 = components['schemas']['DeleteInBody1'];
+export type DeleteInBody2 = components['schemas']['DeleteInBody2'];
 export type DeployInBody = components['schemas']['DeployInBody'];
 export type DeployKeyBody = components['schemas']['DeployKeyBody'];
 export type DnsImportProblem = components['schemas']['DnsImportProblem'];
@@ -4243,6 +4404,7 @@ export type ListOutBody4 = components['schemas']['ListOutBody4'];
 export type ListOutBody5 = components['schemas']['ListOutBody5'];
 export type ListOutBody6 = components['schemas']['ListOutBody6'];
 export type ListOutBody7 = components['schemas']['ListOutBody7'];
+export type ListOutBody8 = components['schemas']['ListOutBody8'];
 export type ListUsersOutBody = components['schemas']['ListUsersOutBody'];
 export type LogLine = components['schemas']['LogLine'];
 export type LoginInputBody = components['schemas']['LoginInputBody'];
@@ -4321,10 +4483,12 @@ export type UpdateInBody3 = components['schemas']['UpdateInBody3'];
 export type UpdateInBody4 = components['schemas']['UpdateInBody4'];
 export type UpdateInBody5 = components['schemas']['UpdateInBody5'];
 export type UpdateInBody6 = components['schemas']['UpdateInBody6'];
+export type UpdateInBody7 = components['schemas']['UpdateInBody7'];
 export type UploadInBody = components['schemas']['UploadInBody'];
 export type UploadInBody1 = components['schemas']['UploadInBody1'];
 export type UploadOutBody = components['schemas']['UploadOutBody'];
 export type UploadStatusOutBody = components['schemas']['UploadStatusOutBody'];
+export type UserBody = components['schemas']['UserBody'];
 export type VarIn = components['schemas']['VarIn'];
 export type WebhookBody = components['schemas']['WebhookBody'];
 export type WebhookOutBody = components['schemas']['WebhookOutBody'];
@@ -4347,7 +4511,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody1"];
+                    "application/json": components["schemas"]["ListOutBody2"];
                 };
             };
             /** @description Error */
@@ -4370,7 +4534,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInBody"];
+                "application/json": components["schemas"]["CreateInBody1"];
             };
         };
         responses: {
@@ -4436,7 +4600,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DeleteInBody"];
+                "application/json": components["schemas"]["DeleteInBody1"];
             };
         };
         responses: {
@@ -4477,7 +4641,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody5"];
+                    "application/json": components["schemas"]["ListOutBody6"];
                 };
             };
             /** @description Error */
@@ -4502,7 +4666,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInBody3"];
+                "application/json": components["schemas"]["CreateInBody4"];
             };
         };
         responses: {
@@ -4568,7 +4732,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInBody5"];
+                "application/json": components["schemas"]["UpdateInBody6"];
             };
         };
         responses: {
@@ -4640,7 +4804,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody4"];
+                    "application/json": components["schemas"]["ListOutBody5"];
                 };
             };
             /** @description Error */
@@ -4665,7 +4829,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInBody2"];
+                "application/json": components["schemas"]["CreateInBody3"];
             };
         };
         responses: {
@@ -4838,7 +5002,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody6"];
+                    "application/json": components["schemas"]["ListOutBody7"];
                 };
             };
             /** @description Error */
@@ -4863,7 +5027,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInBody4"];
+                "application/json": components["schemas"]["CreateInBody5"];
             };
         };
         responses: {
@@ -4907,7 +5071,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody3"];
+                    "application/json": components["schemas"]["ListOutBody4"];
                 };
             };
             /** @description Error */
@@ -5442,7 +5606,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody7"];
+                    "application/json": components["schemas"]["ListOutBody8"];
                 };
             };
             /** @description Error */
@@ -5467,7 +5631,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInBody5"];
+                "application/json": components["schemas"]["CreateInBody6"];
             };
         };
         responses: {
@@ -5626,7 +5790,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInBody1"];
+                "application/json": components["schemas"]["CreateInBody2"];
             };
         };
         responses: {
@@ -6992,7 +7156,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInBody2"];
+                "application/json": components["schemas"]["UpdateInBody3"];
             };
         };
         responses: {
@@ -7799,7 +7963,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInBody4"];
+                "application/json": components["schemas"]["UpdateInBody5"];
             };
         };
         responses: {
@@ -7923,7 +8087,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInBody7"];
+                "application/json": components["schemas"]["CreateInBody8"];
             };
         };
         responses: {
@@ -8020,7 +8184,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInBody6"];
+                "application/json": components["schemas"]["CreateInBody7"];
             };
         };
         responses: {
@@ -8086,7 +8250,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInBody3"];
+                "application/json": components["schemas"]["UpdateInBody4"];
             };
         };
         responses: {
@@ -8912,7 +9076,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInBody6"];
+                "application/json": components["schemas"]["UpdateInBody7"];
             };
         };
         responses: {
@@ -9077,7 +9241,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody2"];
+                    "application/json": components["schemas"]["ListOutBody3"];
                 };
             };
             /** @description Error */
@@ -9162,7 +9326,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DeleteInBody1"];
+                "application/json": components["schemas"]["DeleteInBody2"];
             };
         };
         responses: {
@@ -9197,7 +9361,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInBody"];
+                "application/json": components["schemas"]["UpdateInBody1"];
             };
         };
         responses: {
@@ -9495,7 +9659,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInBody1"];
+                "application/json": components["schemas"]["UpdateInBody2"];
             };
         };
         responses: {
@@ -9625,6 +9789,260 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody1"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteInBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    disableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    enableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    inviteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    resetUserTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
                 };
             };
             /** @description Error */

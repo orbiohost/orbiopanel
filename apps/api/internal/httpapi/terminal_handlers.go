@@ -59,6 +59,9 @@ const (
 	terminalMaxRows     = 500
 )
 
+// terminalEndWait is how long opening waits for an earlier terminal to end.
+const terminalEndWait = 2 * time.Second
+
 // Overridden by tests.
 var (
 	terminalIdleAfter    = terminalIdle
@@ -134,12 +137,23 @@ func (s *Server) registerTerminal() {
 		if err := s.limit(ctx, ratelimit.TerminalPerUser, p.UserID.String()); err != nil {
 			return nil, err
 		}
-		n, err := s.Redis.Exists(ctx, terminalLockKey(p.UserID, a.ID)).Result()
-		if err != nil {
-			return nil, apiErr(http.StatusServiceUnavailable, "unavailable")
-		}
-		if n > 0 {
-			return nil, apiErr(http.StatusConflict, "terminal_already_open")
+		// One that was closed a moment ago may still be ending.
+		for wait := terminalEndWait; ; wait -= 100 * time.Millisecond {
+			n, err := s.Redis.Exists(ctx, terminalLockKey(p.UserID, a.ID)).Result()
+			if err != nil {
+				return nil, apiErr(http.StatusServiceUnavailable, "unavailable")
+			}
+			if n == 0 {
+				break
+			}
+			if wait <= 0 {
+				return nil, apiErr(http.StatusConflict, "terminal_already_open")
+			}
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(100 * time.Millisecond):
+			}
 		}
 		b := make([]byte, 32)
 		_, _ = rand.Read(b)

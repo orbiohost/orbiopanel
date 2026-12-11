@@ -27,6 +27,19 @@ const (
 	JobRead           Action = "job.read"
 )
 
+// Phase 5 actions: panel users. The resource is the user acted on, so a
+// reseller reaches only users whose parent they are; nobody reaches
+// themselves this way (that is SelfRead and SelfWrite).
+const (
+	UserList  Action = "user.list" // what is listed depends on the caller
+	UserRead  Action = "user.read"
+	UserWrite Action = "user.write" // rename, invite again, sign-in on and off, reset 2FA, delete
+	// UserInvite adds a customer; resellers may, for themselves.
+	UserInvite Action = "user.invite"
+	// UserAdmin sets roles and resellers.
+	UserAdmin Action = "user.admin"
+)
+
 // Phase 1 actions: hosting accounts.
 const (
 	AccountCreate   Action = "account.create"
@@ -118,6 +131,12 @@ var policy = map[Action]rule{
 	SystemInfo:        {roles: roles(RoleAdmin)},
 	SystemDiagnostics: {roles: roles(RoleAdmin)},
 	JobRead:           {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+
+	UserList:   {roles: roles(RoleAdmin, RoleReseller)},
+	UserRead:   {roles: roles(RoleAdmin), resellerOn: true},
+	UserWrite:  {roles: roles(RoleAdmin), resellerOn: true},
+	UserInvite: {roles: roles(RoleAdmin, RoleReseller)},
+	UserAdmin:  {roles: roles(RoleAdmin)},
 
 	// Creating, suspending and deleting accounts uses server resources and
 	// stays with admins until packages exist (Phase 5).

@@ -134,12 +134,23 @@ func (c *Client) EnqueueDbImport(ctx context.Context, owner, accountID, database
 
 type resetPayload struct {
 	UserID uuid.UUID `json:"user_id"`
+	// Invite sends a new user's first link instead, which lasts longer.
+	Invite bool `json:"invite,omitempty"`
 }
 
 // EnqueuePasswordReset queues a reset email. The token is created by the
 // worker, so it never sits in the queue.
 func (c *Client) EnqueuePasswordReset(ctx context.Context, userID uuid.UUID) error {
-	b, _ := json.Marshal(resetPayload{UserID: userID})
+	return c.enqueueLink(ctx, resetPayload{UserID: userID})
+}
+
+// EnqueueInvite queues the email with which a new user chooses a password.
+func (c *Client) EnqueueInvite(ctx context.Context, userID uuid.UUID) error {
+	return c.enqueueLink(ctx, resetPayload{UserID: userID, Invite: true})
+}
+
+func (c *Client) enqueueLink(ctx context.Context, p resetPayload) error {
+	b, _ := json.Marshal(p)
 	_, err := c.a.EnqueueContext(ctx, asynq.NewTask(TypePasswordReset, b), asynq.MaxRetry(3), asynq.Timeout(time.Minute))
 	return err
 }

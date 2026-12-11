@@ -1080,6 +1080,39 @@
       "CreateInBody": {
         "additionalProperties": false,
         "properties": {
+          "email": {
+            "maxLength": 254,
+            "type": "string"
+          },
+          "locale": {
+            "description": "Language of the invitation and the panel: en or hi",
+            "maxLength": 2,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "reseller_id": {
+            "description": "The reseller who manages this user; admins only",
+            "maxLength": 36,
+            "type": "string"
+          },
+          "role": {
+            "description": "admin, reseller or user (the default); resellers can only add users",
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CreateInBody1": {
+        "additionalProperties": false,
+        "properties": {
           "name": {
             "description": "3–16 lowercase letters and digits, starting with a letter",
             "examples": [
@@ -1100,7 +1133,7 @@
         ],
         "type": "object"
       },
-      "CreateInBody1": {
+      "CreateInBody2": {
         "additionalProperties": false,
         "properties": {
           "add_www": {
@@ -1135,7 +1168,7 @@
         ],
         "type": "object"
       },
-      "CreateInBody2": {
+      "CreateInBody3": {
         "additionalProperties": false,
         "properties": {
           "command": {
@@ -1170,7 +1203,7 @@
         ],
         "type": "object"
       },
-      "CreateInBody3": {
+      "CreateInBody4": {
         "additionalProperties": false,
         "properties": {
           "build_cmd": {
@@ -1264,7 +1297,7 @@
         ],
         "type": "object"
       },
-      "CreateInBody4": {
+      "CreateInBody5": {
         "additionalProperties": false,
         "properties": {
           "defaults": {
@@ -1285,7 +1318,7 @@
         ],
         "type": "object"
       },
-      "CreateInBody5": {
+      "CreateInBody6": {
         "additionalProperties": false,
         "properties": {
           "dns": {
@@ -1306,7 +1339,7 @@
         ],
         "type": "object"
       },
-      "CreateInBody6": {
+      "CreateInBody7": {
         "additionalProperties": false,
         "properties": {
           "local": {
@@ -1337,7 +1370,7 @@
         ],
         "type": "object"
       },
-      "CreateInBody7": {
+      "CreateInBody8": {
         "additionalProperties": false,
         "properties": {
           "destinations": {
@@ -1744,6 +1777,20 @@
         "additionalProperties": false,
         "properties": {
           "confirm": {
+            "description": "Must equal the user's email",
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "DeleteInBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
             "description": "Must equal the account name",
             "examples": [
               "shop1"
@@ -1757,7 +1804,7 @@
         ],
         "type": "object"
       },
-      "DeleteInBody1": {
+      "DeleteInBody2": {
         "additionalProperties": false,
         "properties": {
           "confirm": {
@@ -3177,7 +3224,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/AccountBody"
+              "$ref": "#/components/schemas/UserBody"
             },
             "type": [
               "array",
@@ -3195,7 +3242,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/SiteBody"
+              "$ref": "#/components/schemas/AccountBody"
             },
             "type": [
               "array",
@@ -3209,6 +3256,24 @@
         "type": "object"
       },
       "ListOutBody3": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SiteBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListOutBody4": {
         "additionalProperties": false,
         "properties": {
           "entries": {
@@ -3241,7 +3306,7 @@
         ],
         "type": "object"
       },
-      "ListOutBody4": {
+      "ListOutBody5": {
         "additionalProperties": false,
         "properties": {
           "items": {
@@ -3273,7 +3338,7 @@
         ],
         "type": "object"
       },
-      "ListOutBody5": {
+      "ListOutBody6": {
         "additionalProperties": false,
         "properties": {
           "items": {
@@ -3297,7 +3362,7 @@
         ],
         "type": "object"
       },
-      "ListOutBody6": {
+      "ListOutBody7": {
         "additionalProperties": false,
         "properties": {
           "enabled": {
@@ -3346,7 +3411,7 @@
         ],
         "type": "object"
       },
-      "ListOutBody7": {
+      "ListOutBody8": {
         "additionalProperties": false,
         "properties": {
           "enabled": {
@@ -5437,6 +5502,29 @@
       "UpdateInBody": {
         "additionalProperties": false,
         "properties": {
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "reseller_id": {
+            "description": "Admins only; empty for none",
+            "maxLength": 36,
+            "type": "string"
+          },
+          "role": {
+            "description": "Admins only",
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "UpdateInBody1": {
+        "additionalProperties": false,
+        "properties": {
           "doc_root": {
             "description": "New document root relative to the account home",
             "maxLength": 255,
@@ -5453,7 +5541,7 @@
         },
         "type": "object"
       },
-      "UpdateInBody1": {
+      "UpdateInBody2": {
         "additionalProperties": false,
         "properties": {
           "core": {
@@ -5485,7 +5573,7 @@
         },
         "type": "object"
       },
-      "UpdateInBody2": {
+      "UpdateInBody3": {
         "additionalProperties": false,
         "properties": {
           "command": {
@@ -5507,7 +5595,7 @@
         },
         "type": "object"
       },
-      "UpdateInBody3": {
+      "UpdateInBody4": {
         "additionalProperties": false,
         "properties": {
           "enabled": {
@@ -5531,7 +5619,7 @@
         ],
         "type": "object"
       },
-      "UpdateInBody4": {
+      "UpdateInBody5": {
         "additionalProperties": false,
         "properties": {
           "destinations": {
@@ -5550,7 +5638,7 @@
         ],
         "type": "object"
       },
-      "UpdateInBody5": {
+      "UpdateInBody6": {
         "additionalProperties": false,
         "properties": {
           "enabled": {
@@ -5592,7 +5680,7 @@
         ],
         "type": "object"
       },
-      "UpdateInBody6": {
+      "UpdateInBody7": {
         "additionalProperties": false,
         "properties": {
           "enabled": {
@@ -5711,6 +5799,78 @@
         "required": [
           "received",
           "size"
+        ],
+        "type": "object"
+      },
+      "UserBody": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "description": "Hosting accounts this user owns",
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_login": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reseller": {
+            "description": "The name of the reseller who manages this user",
+            "type": "string"
+          },
+          "reseller_id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "reseller",
+              "user"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "invited: has not chosen a password yet",
+            "enum": [
+              "invited",
+              "active",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "two_factor": {
+            "description": "Has an authenticator app or a passkey",
+            "type": "boolean"
+          },
+          "users": {
+            "description": "Users this reseller manages",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role",
+          "status",
+          "accounts",
+          "users",
+          "two_factor",
+          "created_at"
         ],
         "type": "object"
       },
@@ -5927,7 +6087,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody1"
+                  "$ref": "#/components/schemas/ListOutBody2"
                 }
               }
             },
@@ -5960,7 +6120,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInBody"
+                "$ref": "#/components/schemas/CreateInBody1"
               }
             }
           },
@@ -6017,7 +6177,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeleteInBody"
+                "$ref": "#/components/schemas/DeleteInBody1"
               }
             }
           },
@@ -6119,7 +6279,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody5"
+                  "$ref": "#/components/schemas/ListOutBody6"
                 }
               }
             },
@@ -6162,7 +6322,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInBody3"
+                "$ref": "#/components/schemas/CreateInBody4"
               }
             }
           },
@@ -6263,7 +6423,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInBody5"
+                "$ref": "#/components/schemas/UpdateInBody6"
               }
             }
           },
@@ -6368,7 +6528,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody4"
+                  "$ref": "#/components/schemas/ListOutBody5"
                 }
               }
             },
@@ -6411,7 +6571,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInBody2"
+                "$ref": "#/components/schemas/CreateInBody3"
               }
             }
           },
@@ -6671,7 +6831,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody6"
+                  "$ref": "#/components/schemas/ListOutBody7"
                 }
               }
             },
@@ -6714,7 +6874,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInBody4"
+                "$ref": "#/components/schemas/CreateInBody5"
               }
             }
           },
@@ -6783,7 +6943,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody3"
+                  "$ref": "#/components/schemas/ListOutBody4"
                 }
               }
             },
@@ -7641,7 +7801,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody7"
+                  "$ref": "#/components/schemas/ListOutBody8"
                 }
               }
             },
@@ -7684,7 +7844,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInBody5"
+                "$ref": "#/components/schemas/CreateInBody6"
               }
             }
           },
@@ -7928,7 +8088,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInBody1"
+                "$ref": "#/components/schemas/CreateInBody2"
               }
             }
           },
@@ -9929,7 +10089,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInBody2"
+                "$ref": "#/components/schemas/UpdateInBody3"
               }
             }
           },
@@ -11214,7 +11374,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInBody4"
+                "$ref": "#/components/schemas/UpdateInBody5"
               }
             }
           },
@@ -11355,7 +11515,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInBody7"
+                "$ref": "#/components/schemas/CreateInBody8"
               }
             }
           },
@@ -11503,7 +11663,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInBody6"
+                "$ref": "#/components/schemas/CreateInBody7"
               }
             }
           },
@@ -11645,7 +11805,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInBody3"
+                "$ref": "#/components/schemas/UpdateInBody4"
               }
             }
           },
@@ -12739,7 +12899,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInBody6"
+                "$ref": "#/components/schemas/UpdateInBody7"
               }
             }
           },
@@ -12970,7 +13130,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody2"
+                  "$ref": "#/components/schemas/ListOutBody3"
                 }
               }
             },
@@ -13051,7 +13211,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeleteInBody1"
+                "$ref": "#/components/schemas/DeleteInBody2"
               }
             }
           },
@@ -13150,7 +13310,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInBody"
+                "$ref": "#/components/schemas/UpdateInBody1"
               }
             }
           },
@@ -13626,7 +13786,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInBody1"
+                "$ref": "#/components/schemas/UpdateInBody2"
               }
             }
           },
@@ -13828,6 +13988,380 @@
         "summary": "Check every hosting account against the server and repair drift",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "operationId": "listUsers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutBody1"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List panel users: all for admins, their own customers for resellers",
+        "tags": [
+          "users"
+        ]
+      },
+      "post": {
+        "operationId": "createUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Add a panel user and email them a link to choose a password",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}": {
+      "delete": {
+        "operationId": "deleteUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete a user who owns no hosting accounts and manages no users",
+        "tags": [
+          "users"
+        ]
+      },
+      "patch": {
+        "operationId": "updateUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Change a user's name, role or reseller",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/disable": {
+      "post": {
+        "operationId": "disableUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Turn off a user's sign-in and end their sessions; their websites keep running",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/enable": {
+      "post": {
+        "operationId": "enableUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Turn a user's sign-in on again",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/invite": {
+      "post": {
+        "operationId": "inviteUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Email the link to choose a password again",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/reset-2fa": {
+      "post": {
+        "operationId": "resetUserTwoFactor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Remove a user's authenticator app, passkeys and backup codes, for someone who lost them",
+        "tags": [
+          "users"
         ]
       }
     }

@@ -4,7 +4,8 @@ A secure, modern web hosting control panel: a simpler alternative to cPanel,
 built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
 > **Status: Phases 1 (core hosting), 2 (apps) and 3 (DNS, security centre,
-> backups) complete; Phase 4 (email) works in development.** Hosting accounts, sites and domains,
+> backups) complete; Phase 4 (email) works in development; Phase 5 (users,
+> resellers, packages, billing) has begun with users.** Hosting accounts, sites and domains,
 > automatic HTTPS, the file manager, databases, WordPress, the terminal, cron,
 > usage charts and Node.js, Python and Ruby apps deployed from Git (public or
 > private, by hand or on push) work end to end on a development server.
@@ -13,6 +14,14 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 > later say so in the panel ("Available in Phase N") and show no fake data.
 
 ## What works now
+
+**Users (Phase 5, begun)**
+
+- **Administrators, resellers and customers:** add people by email; they choose
+  their own password from a link that works for 72 hours. A reseller adds and
+  manages only their own customers.
+- **Turn sign-in off** without touching the person's websites, reset a lost
+  second factor, or delete somebody who owns no hosting accounts.
 
 **Email (Phase 4)**
 
@@ -141,9 +150,9 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 | 0     | Foundation: monorepo, auth with 2FA, design system, API and agent skeleton (**done**)                                                                  |
 | 1     | Core hosting: sites, domains, OpenLiteSpeed, SSL, WordPress + LiteSpeed Cache, PHP versions, databases, file manager, terminal, cron, stats (**done**) |
 | 2     | Apps: Node.js, Python, Django, Ruby/Rails, Git deploy with deploy keys and webhooks, logs, rollback (**done**)                                         |
-| 3     | DNS manager, security centre, backups and restore                                                                                                      |
-| 4     | Email hosting                                                                                                                                          |
-| 5     | Users, resellers, packages, billing, white-label, multi-server                                                                                         |
+| 3     | DNS manager, security centre, backups and restore (**done**)                                                                                           |
+| 4     | Email hosting (**done in development**, untried on a real server)                                                                                      |
+| 5     | Users, resellers, packages, billing, white-label, multi-server (**users done**)                                                                        |
 | 6     | Hardening, penetration-test fixes, docs, installer, update channel                                                                                     |
 
 The detailed plan, the decisions behind it, what changed while building it and

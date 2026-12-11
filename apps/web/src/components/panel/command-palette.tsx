@@ -29,7 +29,7 @@ import { useEffect } from "react"
 
 import type { ThemeChoice } from "@/components/theme-toggle"
 import { commandScore } from "@/lib/command-filter"
-import { sections } from "@/lib/nav"
+import { sectionsFor } from "@/lib/nav"
 import { useMeData } from "@/lib/queries"
 
 import { useLogout, useUpdateProfile } from "./use-profile"
@@ -113,7 +113,7 @@ export function CommandPalette({
         <CommandList>
           <CommandEmpty>{t("empty")}</CommandEmpty>
           <CommandGroup heading={t("go_to")}>
-            {sections.map((s) => (
+            {sectionsFor(me.role).map((s) => (
               <CommandItem
                 key={s.key}
                 value={tn(s.key)}

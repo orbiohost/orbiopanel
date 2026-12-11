@@ -957,3 +957,29 @@ Scope from the roadmap: **mail domains, mailboxes, aliases and forwarders, DNS r
 | P4-C9  | The webmail container is read-only, without root or capabilities, and Roundcube's code belongs to root. It reaches only the mail server, as any mail program does: TLS, with the user's own mailbox password, which is kept encrypted in the session. Signing in from the panel without that password is left out: it would need a master password for all mail.              |
 | P4-C10 | All webmail visitors reach Dovecot from one address. A small plugin passes on each visitor's own address, so that only the one who guesses passwords is slowed down or banned. Dovecot believes it only from the webmail's fixed network, 10.213.7.0/28.                                                                                                                      |
 | P4-C11 | Deleting a mailbox, mail domain or account also deletes Roundcube's contacts and settings for those addresses, before the mail; the next owner of an address must not see them. Addresses that still have a mailbox elsewhere are left alone, because two accounts may claim a domain until one proves it.                                                                    |
+
+## 18. Phase 5 plan: users, resellers, packages, billing, white-label, multi-server
+
+Written 2026-12-11. Decisions are taken as recommended, as you asked. Two are yours and stay open: the payment provider (step 6), and a second server to try multi-server on (step 7).
+
+### 18.1 Decisions (recommended, taken)
+
+| #     | Decision                  | Choice                                                                                                                                                                                                       | Why                                                                          |
+| ----- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| P5-D1 | Who manages whom          | Administrators manage everybody. A reseller sees and manages only the customers they added, and cannot give roles. Others are "not found" to them                                                            | `users.parent_id` and `authz.Can` already work this way for hosting accounts |
+| P5-D2 | Passwords of new users    | An emailed link that works for 72 hours; nobody sets or sees another's password                                                                                                                              | A password sent by somebody else is known to two people                      |
+| P5-D3 | Turning sign-in off       | Ends all sessions at once; websites, mail and jobs go on. Suspending the hosting account is a separate step                                                                                                  | Locking a person out must not take their customers' websites down            |
+| P5-D4 | Protection from lock-out  | Nobody does this to themselves, and the last administrator who can sign in stays. Changes of users wait for each other (an advisory lock), so two administrators cannot remove each other at the same moment | A panel without an administrator can only be repaired from the server        |
+| P5-D5 | Deleting                  | Only without hosting accounts and customers, typing the email, with step-up. The activity log keeps what they did                                                                                            | Deleting a person must never delete websites by surprise                     |
+| P5-D6 | Lost second factor        | An administrator or the person's reseller can reset it: authenticator, passkeys and backup codes go, sessions end, and it is audited                                                                         | Otherwise a lost phone needs database access                                 |
+| P5-D7 | Changing an email address | Left out for now                                                                                                                                                                                             | It is the way back into an account, so both addresses must confirm it        |
+
+### 18.2 Delivery order
+
+1. Users: add, edit, invite, turn off and on, reset the second factor, delete. **Done 2026-12-11.**
+2. Packages and limits (sites, databases, mailboxes, disk quota enforced).
+3. Resellers create hosting accounts within their own package.
+4. API keys.
+5. White-label: name, logo and colours per reseller.
+6. Billing and invoices. The payment provider is your choice.
+7. Multi-server: the agent over mTLS with pinned certificates.

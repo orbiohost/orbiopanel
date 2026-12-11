@@ -48,6 +48,10 @@ var (
 	// CronPerUser bounds cron job changes; each one rewrites the account's
 	// crontab through the agent.
 	CronPerUser = Rule{"cron_user", 60, time.Minute}
+	// UsersPerUser bounds changes to panel users, and InvitesPerUser the
+	// emails they send to addresses somebody typed.
+	UsersPerUser   = Rule{"users_user", 60, time.Minute}
+	InvitesPerUser = Rule{"invites_user", 30, time.Hour}
 	// DNSPerUser bounds DNS changes; each one rewrites a zone in PowerDNS.
 	DNSPerUser = Rule{"dns_user", 120, time.Minute}
 	// MailPerUser bounds mail changes; each one hashes a password or reloads
