@@ -254,6 +254,20 @@ func TestAppWebhook(t *testing.T) {
 	}
 	e.runAppJob(agent, jobs.TypeAppDeploy, map[string]any{"id": r["job_id"]}, acc.ID, appRef)
 
+	// A refused deploy is audited too.
+	if _, err := e.pool.Exec(ctx, "UPDATE hosting_accounts SET status = 'suspended' WHERE id = $1", acc.ID); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := gh("push", push); c != 409 {
+		t.Fatalf("suspended account: %d", c)
+	}
+	if err := e.pool.QueryRow(ctx, "SELECT metadata->>'trigger' FROM audit_log WHERE action = 'app.deploy' AND target_id = $1 AND result = 'error' AND metadata->>'reason' = 'account_suspended'", id).Scan(&meta); err != nil || meta != "webhook" {
+		t.Fatalf("refused deploy not audited: %q %v", meta, err)
+	}
+	if _, err := e.pool.Exec(ctx, "UPDATE hosting_accounts SET status = 'active' WHERE id = $1", acc.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	// Too large, a new secret, then off.
 	if c, _ := e.hook(path, map[string]string{"X-Gitlab-Token": secret}, bytes.Repeat([]byte("a"), 2<<20)); c != 413 {
 		t.Fatalf("large body: %d", c)

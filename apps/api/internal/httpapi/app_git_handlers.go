@@ -353,7 +353,7 @@ func (s *Server) webhookDeploy(ctx context.Context, app sqlc.App, commit, provid
 	}
 	fail := func(status int, code string) (int, uuid.UUID, error) {
 		meta["reason"] = code
-		_ = s.Audit.Write(ctx, audit.Entry{Action: "app.deploy", TargetType: "app", TargetID: app.ID.String(), Result: "failure", Metadata: meta})
+		_ = s.Audit.Write(ctx, audit.Entry{Action: "app.deploy", TargetType: "app", TargetID: app.ID.String(), Result: audit.Error, Metadata: meta})
 		return status, uuid.Nil, errors.New(code)
 	}
 	if a.Status != "active" {
