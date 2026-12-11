@@ -58,6 +58,9 @@ type Config struct {
 	// e.g. mail.example.com), which mail domains' MX records point to and
 	// mail programs connect to. Empty turns mail off.
 	MailHostname string
+	// WebmailURL is where mailbox users read mail in the browser
+	// (ORBIO_WEBMAIL_URL, e.g. https://mail.example.com/). Empty: no webmail.
+	WebmailURL string
 }
 
 // Resolver returns the resolver for DNS checks.
@@ -171,6 +174,13 @@ func Load() (*Config, error) {
 			errs = append(errs, fmt.Errorf("ORBIO_MAIL_HOSTNAME: %q is not a host name", h))
 		}
 		c.MailHostname = n
+	}
+	if w := os.Getenv("ORBIO_WEBMAIL_URL"); w != "" {
+		u, err := url.Parse(w)
+		if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && (u.Scheme != "http" || u.Hostname() != "localhost")) || u.RawQuery != "" || u.Fragment != "" {
+			errs = append(errs, fmt.Errorf("ORBIO_WEBMAIL_URL: %q is not an https:// address", w))
+		}
+		c.WebmailURL = w
 	}
 	c.EdgeTLSAddr = env("ORBIO_EDGE_TLS_ADDR", "127.0.0.1:443")
 	return c, errors.Join(errs...)

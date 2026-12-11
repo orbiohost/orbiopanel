@@ -253,6 +253,20 @@ func TestApplyEdgeBuildsRoutes(t *testing.T) {
 	}
 }
 
+func TestApplyEdgeWebmail(t *testing.T) {
+	s, _, c := newEdgeService(t)
+	s.Edge.Webmail = "127.0.0.1:8083"
+	if err := s.Edge.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ApplyEdge(context.Background(), &agentv1.ApplyEdgeRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(c.loaded[0]), `"dial": "127.0.0.1:8083"`) || strings.Contains(string(c.loaded[0]), "for mail programs") {
+		t.Errorf("webmail is not served: %s", c.loaded[0])
+	}
+}
+
 func TestApplyEdgeSiteKeepsMailHost(t *testing.T) {
 	s, _, c := newEdgeService(t)
 	if _, err := s.ApplyEdge(context.Background(), &agentv1.ApplyEdgeRequest{Hosts: []*agentv1.EdgeHost{
@@ -423,6 +437,8 @@ func TestEdgeConfigValidate(t *testing.T) {
 		"bad port":       func(c *EdgeConfig) { c.HTTPAddr = ":http" },
 		"bad panel":      func(c *EdgeConfig) { c.PanelHost = "panel" },
 		"bad mail host":  func(c *EdgeConfig) { c.MailHost = "mail_host" },
+		"bad webmail":    func(c *EdgeConfig) { c.Webmail = "localhost" },
+		"only webmail":   func(c *EdgeConfig) { c.MailHost, c.Webmail = "", "127.0.0.1:8083" },
 		"bad upstream":   func(c *EdgeConfig) { c.PanelAPI = "localhost" },
 		"plain ACME CA":  func(c *EdgeConfig) { c.ACMECA = "http://ca.example" },
 		"relative root":  func(c *EdgeConfig) { c.ACMECARoot = "pebble.pem" },
@@ -452,6 +468,7 @@ func TestEdgeConfigDump(t *testing.T) {
 	s.Edge.Dir = dir
 	s.Edge.AdminSocket = filepath.Join(dir, "admin.sock")
 	s.Edge.LogDir = dir
+	s.Edge.Webmail = "127.0.0.1:8083"
 	s.Edge.ACMECA = "https://localhost:14000/dir"
 	s.Edge.ACMECARoot = filepath.Join(dir, "ca.pem")
 	ca, _ := selfSigned(t, time.Now().Add(time.Hour), "localhost")

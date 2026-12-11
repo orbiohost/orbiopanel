@@ -20,7 +20,7 @@ import {
 } from "@orbiopanel/ui/components/dropdown-menu"
 import { Skeleton } from "@orbiopanel/ui/components/skeleton"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, Copy, MoreHorizontal, Plus, RefreshCw } from "lucide-react"
+import { ArrowLeft, Copy, ExternalLink, MoreHorizontal, Plus, RefreshCw } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 import { useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
@@ -79,9 +79,18 @@ export function MailDomainDetail({
         <Skeleton className="h-48 w-full" />
       ) : (
         <>
-          <h2 className="text-xl font-semibold" data-testid="mail-domain-name">
-            {d.domain.name}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold" data-testid="mail-domain-name">
+              {d.domain.name}
+            </h2>
+            {d.webmail_url ? (
+              <Button asChild variant="outline" size="sm">
+                <a href={d.webmail_url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink /> {t("webmail")}
+                </a>
+              </Button>
+            ) : null}
+          </div>
           {d.domain.verified ? null : (
             <VerifyCard domain={d.domain} hostname={d.hostname} readOnly={readOnly} onVerified={refresh} />
           )}

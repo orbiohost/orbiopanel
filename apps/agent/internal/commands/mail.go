@@ -42,6 +42,9 @@ type MailConfig struct {
 	GID int
 	// Run runs one of the mail programs; nil means off.
 	Run func(ctx context.Context, bin execsafe.Binary, args ...string) ([]byte, error)
+	// Forget deletes what the webmail keeps of addresses ("ann@a.test", or
+	// "@a.test" for a whole domain); nil means there is no webmail.
+	Forget func(ctx context.Context, addrs []string) error
 }
 
 // Paths as the mail server sees them, fixed in deploy/mail.
@@ -93,6 +96,22 @@ func ContainerMail(d *Docker, name string) func(ctx context.Context, bin execsaf
 			return nil, fmt.Errorf("%s exited with %d: %s", bin, res.ExitCode, strings.TrimSpace(string(res.Stderr)))
 		}
 		return res.Stdout, nil
+	}
+}
+
+// WebmailForget runs deploy/webmail/forget.php in the webmail's container.
+func WebmailForget(d *Docker, name string) func(ctx context.Context, addrs []string) error {
+	return func(ctx context.Context, addrs []string) error {
+		ctx, cancel := context.WithTimeout(ctx, mailTimeout)
+		defer cancel()
+		res, err := d.exec(ctx, name, execSpec{User: "33:33", Cmd: append([]string{"php", "/opt/orbiopanel/forget.php"}, addrs...), MaxStdout: 4096, MaxStderr: 4096})
+		if err != nil {
+			return err
+		}
+		if res.ExitCode != 0 {
+			return fmt.Errorf("forget.php exited with %d: %s", res.ExitCode, strings.TrimSpace(string(res.Stderr)))
+		}
+		return nil
 	}
 }
 
@@ -420,7 +439,7 @@ func (s *Service) writeMail(files map[string][]byte) (bool, []string, error) {
 }
 
 // MailRemoveData deletes stored mail.
-func (s *Service) MailRemoveData(_ context.Context, req *agentv1.MailRemoveDataRequest) (*agentv1.MailRemoveDataResponse, error) {
+func (s *Service) MailRemoveData(ctx context.Context, req *agentv1.MailRemoveDataRequest) (*agentv1.MailRemoveDataResponse, error) {
 	if s.Mail.Run == nil {
 		return nil, errMailOff
 	}
@@ -458,6 +477,11 @@ func (s *Service) MailRemoveData(_ context.Context, req *agentv1.MailRemoveDataR
 		return nil, errMailFailed
 	}
 	defer func() { _ = r.Close() }()
+	// Before the mail, so that a failed call can simply be repeated.
+	if err := s.forgetWebmail(ctx, r, rel, string(users)); err != nil {
+		slog.Error("mail.webmail_forget", "err", err)
+		return nil, errMailFailed
+	}
 	if _, err := r.Lstat(rel); errors.Is(err, fs.ErrNotExist) {
 		return &agentv1.MailRemoveDataResponse{}, nil
 	}
@@ -466,6 +490,46 @@ func (s *Service) MailRemoveData(_ context.Context, req *agentv1.MailRemoveDataR
 		return nil, errMailFailed
 	}
 	return &agentv1.MailRemoveDataResponse{Removed: true}, nil
+}
+
+// forgetWebmail removes the webmail's contacts and settings of the mailboxes
+// under rel (<account>[/<domain>[/<mailbox>]]), so that the next owner of an
+// address does not get them. Addresses that have a mailbox now are left alone:
+// two accounts may claim a domain until one of them proves it.
+func (s *Service) forgetWebmail(ctx context.Context, r *os.Root, rel, users string) error {
+	if s.Mail.Forget == nil {
+		return nil
+	}
+	p := strings.Split(rel, "/")
+	var addrs []string
+	switch len(p) {
+	case 3:
+		addrs = []string{p[2] + "@" + p[1]}
+	case 2:
+		addrs = []string{"@" + p[1]}
+	default:
+		ds, err := fs.ReadDir(r.FS(), rel)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		for _, d := range ds {
+			if validMailDomain(d.Name()) {
+				addrs = append(addrs, "@"+d.Name())
+			}
+		}
+	}
+	addrs = slices.DeleteFunc(addrs, func(a string) bool {
+		for l := range strings.SplitSeq(users, "\n") {
+			if u, _, _ := strings.Cut(l, ":"); u == a || a[0] == '@' && strings.HasSuffix(u, a) {
+				return true
+			}
+		}
+		return false
+	})
+	if len(addrs) == 0 {
+		return nil
+	}
+	return s.Mail.Forget(ctx, addrs)
 }
 
 // MailUsage reads every mailbox's quota use from Dovecot.

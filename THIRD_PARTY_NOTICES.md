@@ -90,13 +90,14 @@ The Ruby app image (`deploy/images/ruby/Dockerfile`) contains, unmodified:
 These run as separate programs from their official images, pinned by digest,
 and are not linked into or distributed with the panel:
 
-| Component                       | Used for                        | Licence      |
-| ------------------------------- | ------------------------------- | ------------ |
-| restic 0.19.1 (`restic/restic`) | account backups                 | BSD-2-Clause |
-| PowerDNS Authoritative 5.1.7    | DNS hosting (dev container)     | GPL-2.0      |
-| ClamAV 1.5.5 (`clamav/clamav`)  | malware scans                   | GPL-2.0      |
-| Versity S3 Gateway 1.12.0       | S3 backup tests (dev container) | Apache-2.0   |
-| CrowdSec 1.8.3 (`cscli`)        | ban decisions (dev container)   | MIT          |
+| Component                                   | Used for                           | Licence                                       |
+| ------------------------------------------- | ---------------------------------- | --------------------------------------------- |
+| restic 0.19.1 (`restic/restic`)             | account backups                    | BSD-2-Clause                                  |
+| PowerDNS Authoritative 5.1.7                | DNS hosting (dev container)        | GPL-2.0                                       |
+| ClamAV 1.5.5 (`clamav/clamav`)              | malware scans                      | GPL-2.0                                       |
+| Versity S3 Gateway 1.12.0                   | S3 backup tests (dev container)    | Apache-2.0                                    |
+| CrowdSec 1.8.3 (`cscli`)                    | ban decisions (dev container)      | MIT                                           |
+| Roundcube 1.7.7 (`roundcube/roundcubemail`) | webmail, run as a separate program | GPL-3.0 with exceptions for skins and plugins |
 
 The mail server uses Ubuntu 24.04's own packages, run as separate programs and
 configured by `deploy/mail/setup.sh`: Postfix 3.8 (IPL-1.0 or EPL-2.0), Dovecot

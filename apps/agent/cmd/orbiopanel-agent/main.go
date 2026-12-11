@@ -52,6 +52,8 @@ func run() error {
 	edgeHTTP := flag.String("edge-http-addr", ":80", "Caddy's HTTP listen address")
 	edgeHTTPS := flag.String("edge-https-addr", ":443", "Caddy's HTTPS listen address")
 	mailHost := flag.String("mail-host", "", "the mail server's public name, for which Caddy keeps a certificate (empty: none)")
+	webmail := flag.String("webmail", "", "the webmail's address, e.g. 127.0.0.1:8083, which Caddy serves at --mail-host (empty: none)")
+	webmailContainer := flag.String("webmail-container", "orbiopanel-webmail-1", "the webmail's container, in which the data of deleted mailboxes is removed")
 	panelHost := flag.String("panel-host", "", "the panel's own host name, served by Caddy (empty: none, as in development)")
 	panelAPI := flag.String("panel-api-upstream", "127.0.0.1:8081", "the panel API's address")
 	panelWeb := flag.String("panel-web-upstream", "127.0.0.1:3000", "the panel web app's address")
@@ -142,7 +144,7 @@ func run() error {
 
 	edge := commands.EdgeConfig{
 		Dir: *edgeDir, AdminSocket: *caddySocket, HTTPAddr: *edgeHTTP, HTTPSAddr: *edgeHTTPS,
-		PanelHost: *panelHost, PanelAPI: *panelAPI, PanelWeb: *panelWeb, MailHost: *mailHost,
+		PanelHost: *panelHost, PanelAPI: *panelAPI, PanelWeb: *panelWeb, MailHost: *mailHost, Webmail: *webmail,
 		ACMEEmail: *acmeEmail, ACMECA: *acmeCA, ACMECARoot: *acmeCARoot, LogDir: *edgeLogDir,
 	}
 	if edge.Dir != "" {
@@ -229,6 +231,12 @@ func run() error {
 		svc.Mail.Run = commands.ContainerMail(docker, strings.TrimPrefix(*mailMode, "container:"))
 	case *mailMode != "":
 		return fmt.Errorf("--mail %q: want host or container:<name> (with a runtime image)", *mailMode)
+	}
+	if *webmail != "" {
+		if docker == nil {
+			return errors.New("--webmail needs a runtime image")
+		}
+		svc.Mail.Forget = commands.WebmailForget(docker, *webmailContainer)
 	}
 	if *mariadbSocket == "" {
 		log.Warn("agent.databases_off", "reason", "no --mariadb-socket")

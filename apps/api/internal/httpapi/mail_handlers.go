@@ -77,6 +77,7 @@ type mailDomainDetail struct {
 	Mailboxes []mailboxBody   `json:"mailboxes"`
 	Aliases   []mailAliasBody `json:"aliases"`
 	Hostname  string          `json:"hostname" doc:"The mail server's name, for mail programs"`
+	Webmail   string          `json:"webmail_url" doc:"Where to read mail in the browser; empty if there is no webmail"`
 }
 
 func toMailDomain(d sqlc.MailDomain, boxes, aliases int) mailDomainBody {
@@ -250,7 +251,7 @@ func (s *Server) mailDetail(ctx context.Context, d sqlc.MailDomain) (*mailDomain
 	}
 	out := &mailDomainDetail{Domain: toMailDomain(d, len(boxes), len(aliases)), Mailboxes: make([]mailboxBody, 0, len(boxes)), Aliases: make([]mailAliasBody, 0, len(aliases))}
 	if s.Cfg != nil {
-		out.Hostname = s.Cfg.MailHostname
+		out.Hostname, out.Webmail = s.Cfg.MailHostname, s.Cfg.WebmailURL
 	}
 	usage, usageErr := map[string]mailUse{}, errors.New("off")
 	if len(boxes) > 0 && s.mailOn() {

@@ -3628,13 +3628,18 @@
               "array",
               "null"
             ]
+          },
+          "webmail_url": {
+            "description": "Where to read mail in the browser; empty if there is no webmail",
+            "type": "string"
           }
         },
         "required": [
           "domain",
           "mailboxes",
           "aliases",
-          "hostname"
+          "hostname",
+          "webmail_url"
         ],
         "type": "object"
       },

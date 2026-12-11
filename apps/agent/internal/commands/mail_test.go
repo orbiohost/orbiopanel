@@ -204,6 +204,8 @@ func TestMailApplyRefuses(t *testing.T) {
 func TestMailRemoveData(t *testing.T) {
 	s, _ := newMailService(t)
 	ctx := context.Background()
+	var forgot []string
+	s.Mail.Forget = func(_ context.Context, a []string) error { forgot = append(forgot, a...); return nil }
 	outside := t.TempDir()
 	if err := os.WriteFile(filepath.Join(outside, "keep"), nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -239,11 +241,27 @@ func TestMailRemoveData(t *testing.T) {
 	if r, err := rm("a.test", "ann"); err != nil || r.GetRemoved() {
 		t.Fatalf("again: %v %v", r, err)
 	}
+	// Another account's unproven claim to a.test ends: bob, who has a mailbox
+	// there, keeps his webmail data.
+	if _, err := s.MailRemoveData(ctx, &agentv1.MailRemoveDataRequest{Account: mailRef("shop2", 2), Domain: "a.test"}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(forgot, []string{"ann@a.test", "ann@a.test"}) {
+		t.Fatalf("webmail forgot %q", forgot)
+	}
 	if _, err := s.MailApply(ctx, &agentv1.MailApplyRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	if r, err := rm("", ""); err != nil || !r.GetRemoved() {
 		t.Fatalf("account: %v %v", r, err)
+	}
+	if forgot[len(forgot)-1] != "@a.test" {
+		t.Errorf("webmail forgot %q", forgot)
+	}
+	// A webmail that does not answer stops the deletion, so it is repeated.
+	s.Mail.Forget = func(context.Context, []string) error { return errors.New("down") }
+	if _, err := s.MailRemoveData(ctx, &agentv1.MailRemoveDataRequest{Account: mailRef("shop2", 2), Domain: "c.test"}); !errors.Is(err, errMailFailed) {
+		t.Errorf("webmail down: %v", err)
 	}
 	for _, p := range []string{filepath.Join(s.Mail.Root, "shop2/c.test/x"), filepath.Join(outside, "keep")} {
 		if _, err := os.Stat(p); err != nil {

@@ -43,6 +43,9 @@ type EdgeConfig struct {
 	// short text there, so that it gets and renews the certificate, which
 	// deploy/mail/sync-cert.sh copies for Postfix and Dovecot.
 	MailHost string
+	// Webmail is the webmail's address (127.0.0.1:port), served at MailHost
+	// instead of the text. Empty: none.
+	Webmail string
 	// ACMEEmail is the ACME account contact. ACMECA, if set, replaces the
 	// default CAs (Let's Encrypt, then ZeroSSL), e.g. Pebble in development;
 	// ACMECARoot is a PEM file Caddy trusts for that CA's HTTPS.
@@ -224,6 +227,14 @@ func (c EdgeConfig) Validate() error {
 	if c.MailHost != "" && !ValidHostname(c.MailHost) {
 		return fmt.Errorf("mail host %q is not a valid host name", c.MailHost)
 	}
+	if c.Webmail != "" {
+		if c.MailHost == "" {
+			return errors.New("webmail needs the mail host name")
+		}
+		if _, err := portOf(c.Webmail); err != nil {
+			return fmt.Errorf("webmail: %w", err)
+		}
+	}
 	for _, p := range []string{c.ACMECARoot, c.LogDir} {
 		if p != "" && !path.IsAbs(p) {
 			return fmt.Errorf("%q must be an absolute path", p)
@@ -369,12 +380,16 @@ func (s *Service) renderEdge(hosts []edgeHost) ([]byte, map[string][]byte, error
 	// it would stop every change to every site.
 	_, taken := secure[c.MailHost]
 	if c.MailHost != "" && c.MailHost != c.PanelHost && !taken {
-		httpsRoutes = append(httpsRoutes, jsonObj{
-			"match": matchHosts([]string{c.MailHost}),
-			"handle": []jsonObj{staticResponse(http.StatusNotFound,
-				map[string][]string{"Content-Type": {"text/plain; charset=utf-8"}}, mailBody)},
-			"terminal": true,
-		})
+		handle := []jsonObj{staticResponse(http.StatusNotFound,
+			map[string][]string{"Content-Type": {"text/plain; charset=utf-8"}}, mailBody)}
+		if c.Webmail != "" {
+			handle = []jsonObj{
+				{"handler": "headers", "response": jsonObj{"delete": []string{"Server", "X-Powered-By"}, "deferred": true}},
+				{"handler": "request_body", "max_size": webmailBody},
+				{"handler": "reverse_proxy", "upstreams": []jsonObj{{"dial": c.Webmail}}},
+			}
+		}
+		httpsRoutes = append(httpsRoutes, jsonObj{"match": matchHosts([]string{c.MailHost}), "handle": handle, "terminal": true})
 		redirectToHTTPS = append(redirectToHTTPS, c.MailHost)
 	}
 	httpsRoutes = append(httpsRoutes, build(tlsHosts)...)
@@ -455,6 +470,7 @@ func (s *Service) renderEdge(hosts []edgeHost) ([]byte, map[string][]byte, error
 const (
 	panelBody         = 1 << 20
 	panelBigBody      = 8 << 20
+	webmailBody       = 41 << 20 // post_max_size in deploy/webmail/php.ini, and a little
 	panelBigBodyPaths = `^/api/v1/accounts/[0-9a-f-]{36}/files/(content|uploads/[0-9a-f-]{36})$`
 )
 

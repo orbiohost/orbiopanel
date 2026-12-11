@@ -33,6 +33,7 @@ postconf -e \
   "lmtp_destination_recipient_limit = 1" "message_size_limit = 52428800" "virtual_mailbox_limit = 0" \
   "disable_vrfy_command = yes" "smtpd_helo_required = yes" "strict_rfc821_envelopes = yes" \
   "smtpd_forbid_bare_newline = normalize" "smtpd_client_connection_rate_limit = 120" "smtpd_client_auth_rate_limit = 30" \
+  "smtpd_client_event_limit_exceptions = \$mynetworks, 10.213.7.0/28" \
   "smtpd_relay_restrictions = reject_unauth_destination" \
   "smtpd_recipient_restrictions = reject_non_fqdn_recipient, reject_unauth_destination, check_policy_service unix:private/dovecot-quota" \
   "smtpd_sender_restrictions = reject_non_fqdn_sender" \

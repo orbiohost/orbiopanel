@@ -5,7 +5,15 @@ import type { Page } from "@playwright/test"
 import { createAccount, deleteAccount } from "./support/accounts"
 import { axe } from "./support/axe"
 import { expect, signIn, test } from "./support/fixtures"
-import { inbox, MAIL_HOST, rcptReply, sendMail, subscribedFolders } from "./support/mail"
+import {
+  inbox,
+  MAIL_HOST,
+  rcptReply,
+  sendMail,
+  subscribedFolders,
+  throughCaddy,
+  webmailUsers,
+} from "./support/mail"
 
 // Phase 4: a mail domain made in the panel works on the dev mail server:
 // its mailboxes sign in, send and receive, and stop when they are told to.
@@ -91,6 +99,34 @@ test("a mail domain sends and receives mail", async ({ page, user }) => {
     expect(await sendMail({ user: bob, password, from: ann, to: ann, subject })).toMatch(/^553 /)
     expect(await inbox(ann, "a wrong password")).toBeNull()
 
+    // Webmail: Ann reads the message and answers Bob.
+    const [webmail] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByRole("link", { name: "Open webmail" }).click(),
+    ])
+    await webmail.locator("#rcmloginuser").fill(ann)
+    await webmail.locator("#rcmloginpwd").fill("a wrong password")
+    await webmail.locator("#rcmloginsubmit").click()
+    await expect(webmail.getByText("Login failed.")).toBeVisible({ timeout: 30_000 })
+    await webmail.locator("#rcmloginuser").fill(ann)
+    await webmail.locator("#rcmloginpwd").fill(password)
+    await webmail.locator("#rcmloginsubmit").click()
+    await expect(webmail.locator("#messagelist")).toContainText(subject, { timeout: 30_000 })
+    await webmail.goto(new URL("/?_task=mail&_action=compose", webmail.url()).href)
+    await webmail.locator("#compose_to input").fill(`${bob},`)
+    await webmail.locator("#compose-subject").fill(`Re: ${subject}`)
+    await webmail.locator("#composebody").fill("Sent from the webmail.")
+    await expect(webmail.getByText("Maximum allowed file size is 35 MB")).toBeVisible()
+    await webmail.locator(".btn.send:visible").click({ timeout: 10_000 })
+    await expect.poll(() => inbox(bob, password), { timeout: 30_000 }).toContain(`Subject: Re: ${subject}`)
+    expect(webmailUsers(domain)).toBe(1)
+    await webmail.close()
+    // The same, as the world sees it: behind Caddy, over HTTPS.
+    const front = await throughCaddy(MAIL_HOST)
+    expect(front.status).toBe(200)
+    expect(front.body).toContain("rcmloginuser")
+    expect(front.cookies.join()).toMatch(/roundcube_sessid=.*; secure; HttpOnly/i)
+
     // A backup has the mail; restoring puts it in a folder of its own and
     // leaves the inbox alone.
     const mailPage = page.url()
@@ -107,7 +143,8 @@ test("a mail domain sends and receives mail", async ({ page, user }) => {
     await expect(page.getByTestId("job-status")).toHaveAttribute("data-status", "succeeded", {
       timeout: 60_000,
     })
-    await expect(page.getByRole("log", { name: "Job log" })).toContainText("Restored 1 message(s)")
+    // Bob's message, and the copy of Ann's answer in her Sent folder.
+    await expect(page.getByRole("log", { name: "Job log" })).toContainText("Restored 2 message(s)")
     const folder = /Restored-[0-9a-f]{8}/.exec(await subscribedFolders(ann, password))?.[0]
     expect(folder).toBeTruthy()
     expect(await inbox(ann, password, folder)).toContain(`Subject: ${subject}`)
@@ -136,6 +173,8 @@ test("a mail domain sends and receives mail", async ({ page, user }) => {
     await confirm.getByRole("button", { name: "Delete mail domain" }).click()
     await expect(page.getByText("Mail domain deleted")).toBeVisible({ timeout: 30_000 })
     expect(await inbox(ann, password)).toBeNull()
+    // Nor does the webmail keep Ann's contacts for whoever is ann@ next.
+    expect(webmailUsers(domain)).toBe(0)
     expect(await rcptReply(ann)).toMatch(/^55\d /)
     await expect.poll(() => dns.resolveMx(domain).catch(() => [])).toEqual([])
   } finally {

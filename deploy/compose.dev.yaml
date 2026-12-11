@@ -169,6 +169,9 @@ services:
     build: { context: ., dockerfile: dev/mail/Dockerfile }
     image: orbiopanel/mail:dev
     hostname: mail.orbiopanel.test
+    networks:
+      default:
+      webmail: { aliases: [mail.orbiopanel.test] }
     init: true
     restart: unless-stopped
     depends_on: [mailpit]
@@ -190,10 +193,41 @@ services:
       interval: 5s
       retries: 20
 
+  # Webmail: Roundcube for the mail container's mailboxes, built as on a
+  # server (deploy/webmail). http://localhost:8083, or through the dev Caddy
+  # as https://mail.orbiopanel.test:8443.
+  webmail:
+    build: ./webmail
+    image: orbiopanel/webmail:dev
+    restart: unless-stopped
+    depends_on: { mail: { condition: service_healthy } }
+    environment:
+      WEBMAIL_HOST: mail.orbiopanel.test
+      WEBMAIL_KEY: ${WEBMAIL_KEY:?run make dev-env}
+      WEBMAIL_CA: /mail-tls/cert.pem # self-signed; its key is readable only by root
+    ports: ["127.0.0.1:8083:8000"]
+    networks: [webmail]
+    volumes:
+      - webmaildb:/var/roundcube/db
+      - mailtls:/mail-tls:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:uid=33,gid=33,mode=0700,size=256m
+      - /var/run/apache2:uid=33,gid=33,mode=0755,size=1m
+      - /var/lock/apache2:uid=33,gid=33,mode=0755,size=1m
+    mem_limit: 512m
+    pids_limit: 200
+
 networks:
   fwnet:
+  webmail:
+    ipam:
+      config: [{ subnet: 10.213.7.0/28, gateway: 10.213.7.1 }]
 
 volumes:
+  webmaildb:
   mailtls:
   s3data:
   crowdsecconfig:

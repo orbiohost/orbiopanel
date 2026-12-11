@@ -2024,6 +2024,7 @@
     "dns_status_missing": "नहीं मिला",
     "dns_status_different": "अलग है",
     "dns_status_error": "जाँच नहीं हो सकी",
+    "webmail": "वेबमेल खोलें",
     "client_title": "मेल प्रोग्राम की सेटिंग",
     "client_desc": "Outlook, Thunderbird, Apple Mail और फ़ोन के लिए।",
     "client_imap": "आने वाली (IMAP)",

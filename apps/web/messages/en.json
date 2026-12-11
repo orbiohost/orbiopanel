@@ -2024,6 +2024,7 @@
     "dns_status_missing": "Missing",
     "dns_status_different": "Different",
     "dns_status_error": "Could not check",
+    "webmail": "Open webmail",
     "client_title": "Mail program settings",
     "client_desc": "For Outlook, Thunderbird, Apple Mail and phones.",
     "client_imap": "Incoming (IMAP)",

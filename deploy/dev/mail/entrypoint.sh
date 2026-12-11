@@ -11,6 +11,7 @@ if [ ! -e "$tls/key.pem" ]; then
     -subj /CN=mail.orbiopanel.test -addext subjectAltName=DNS:mail.orbiopanel.test \
     -keyout "$tls/key.pem" -out "$tls/cert.pem")
 fi
+chmod 0644 "$tls/cert.pem" # the webmail container checks it
 # Until the agent has written its files: no domains, no mailboxes.
 m=/etc/orbiopanel/mail
 mkdir -p $m/postfix $m/dovecot $m/rspamd

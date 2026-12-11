@@ -3491,6 +3491,8 @@ export interface components {
             /** @description The mail server's name, for mail programs */
             hostname: string;
             mailboxes: components["schemas"]["MailboxBody"][] | null;
+            /** @description Where to read mail in the browser; empty if there is no webmail */
+            webmail_url: string;
         };
         MailRecordBody: {
             content: string;

@@ -38,4 +38,6 @@ export ORBIO_PDNS_API_KEY_FILE="$_orbio_dev_dir/pdns-api.key"
 export ORBIO_DNS_NAMESERVERS=ns1.orbiopanel.test,ns2.orbiopanel.test
 # Mail (Phase 4): the dev mail container's name.
 export ORBIO_MAIL_HOSTNAME=mail.orbiopanel.test
+# Webmail: straight to its container, as browsers cannot resolve .test names.
+export ORBIO_WEBMAIL_URL=http://localhost:8083/
 unset _orbio_dev_dir

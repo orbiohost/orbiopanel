@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process"
+import https from "node:https"
 import net from "node:net"
 import tls from "node:tls"
 
@@ -138,4 +140,43 @@ export async function subscribedFolders(user: string, password: string): Promise
   } finally {
     l.close()
   }
+}
+
+/** How many of a domain's addresses the webmail keeps data of. */
+export function webmailUsers(domain: string): number {
+  const php = `$db = new PDO("sqlite:/var/roundcube/db/roundcube.db");
+    $q = $db->prepare("SELECT count(*) FROM users WHERE username LIKE ?");
+    $q->execute(["%@" . $argv[1]]); echo $q->fetchColumn();`
+  return Number(
+    execFileSync("docker", ["exec", "orbiopanel-dev-webmail-1", "php", "-r", php, domain], {
+      encoding: "utf8",
+    }),
+  )
+}
+
+/** The front page of `host`, from the dev Caddy over HTTPS. */
+export function throughCaddy(host: string): Promise<{ status: number; body: string; cookies: string[] }> {
+  return new Promise((resolve, reject) => {
+    https
+      .get(
+        {
+          host: HOST,
+          port: 8443,
+          servername: host,
+          headers: { Host: host },
+          rejectUnauthorized: false,
+          agent: false,
+        },
+        (res) => {
+          let body = ""
+          res.setEncoding("utf8")
+          res.on("data", (d: string) => (body += d))
+          res.on("end", () =>
+            resolve({ status: res.statusCode ?? 0, body, cookies: res.headers["set-cookie"] ?? [] }),
+          )
+          res.on("error", reject)
+        },
+      )
+      .on("error", reject)
+  })
 }

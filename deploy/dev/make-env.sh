@@ -17,6 +17,10 @@ fi
 if [[ -e .env ]] && ! grep -q '^S3_DEV_SECRET=' .env; then
   echo "S3_DEV_SECRET=$(rand)" >> .env
 fi
+# The webmail's session key, added to an existing .env as well.
+if [[ -e .env ]] && ! grep -q '^WEBMAIL_KEY=' .env; then
+  echo "WEBMAIL_KEY=$(rand)" >> .env
+fi
 if [[ -e .env && ! -e pdns-api.key ]]; then
   grep '^PDNS_API_KEY=' .env | cut -d= -f2- > pdns-api.key
   chmod 600 pdns-api.key
@@ -35,6 +39,7 @@ ORBIO_APP_PASSWORD=$(rand)
 REDIS_PASSWORD=$(rand)
 PDNS_API_KEY=$(rand)
 S3_DEV_SECRET=$(rand)
+WEBMAIL_KEY=$(rand)
 EOF
 grep '^PDNS_API_KEY=' .env | cut -d= -f2- > pdns-api.key
 

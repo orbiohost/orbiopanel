@@ -4,7 +4,7 @@ A secure, modern web hosting control panel: a simpler alternative to cPanel,
 built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
 > **Status: Phases 1 (core hosting), 2 (apps) and 3 (DNS, security centre,
-> backups) complete; Phase 4 (email) works without webmail.** Hosting accounts, sites and domains,
+> backups) complete; Phase 4 (email) works in development.** Hosting accounts, sites and domains,
 > automatic HTTPS, the file manager, databases, WordPress, the terminal, cron,
 > usage charts and Node.js, Python and Ruby apps deployed from Git (public or
 > private, by hand or on push) work end to end on a development server.
@@ -26,7 +26,8 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
   before the server takes mail for it.
 - **Backups include mail,** and a mailbox can be brought back from a snapshot
   into a folder of its own.
-- Not yet: webmail.
+- **Webmail:** Roundcube in a locked-down container, on the mail server's own
+  host name, apart from the panel.
 
 **DNS (Phase 3)**
 
@@ -200,7 +201,8 @@ make dev           # agent (as root, via sudo), API, worker, web, Caddy and the 
 
 Open <http://localhost:8080> and sign in. Emails (password reset) appear in Mailpit
 at <http://localhost:8025>. Sites are served by Caddy on `127.0.0.1:8480` (HTTP)
-and `127.0.0.1:8443` (HTTPS, certificates from the Pebble test CA).
+and `127.0.0.1:8443` (HTTPS, certificates from the Pebble test CA). Webmail for
+the dev mailboxes is at <http://localhost:8083>.
 
 In development the agent runs as **root** (it creates Linux users and
 containers), but it is confined to `/srv/orbiopanel-dev`: account homes, server
