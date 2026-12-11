@@ -60,6 +60,10 @@ type hostOps interface {
 	// removeHome deletes root/name and everything in it; false if it did not exist.
 	removeHome(root, name string) (bool, error)
 	listHomes(root string) ([]string, error)
+	// diskQuotaOn reports whether root's file system enforces user quotas.
+	diskQuotaOn(root string) bool
+	// setDiskLimit sets uid's quota there, in MiB; 0 removes it.
+	setDiskLimit(root string, uid uint32, mb uint64) error
 	// writeRuntime makes root/name (root:gid, 0750) hold exactly files
 	// (paths relative to it, files root:gid 0640), replacing changed files
 	// atomically and deleting stale ones under ols/vhosts.
@@ -263,6 +267,9 @@ func (s *Service) DeleteAccount(ctx context.Context, req *agentv1.DeleteAccountR
 	gone, err := s.host.removeHome(s.Accounts.Root, name)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "remove home directory")
+	}
+	if s.diskQuotaOn() {
+		_ = s.host.setDiskLimit(s.Accounts.Root, uid, 0) // uids are never used again; this only tidies up
 	}
 	return &agentv1.DeleteAccountResponse{Removed: removed || gone}, nil
 }

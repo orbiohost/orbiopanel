@@ -27,6 +27,7 @@ const (
 	AgentService_EnsureAccount_FullMethodName          = "/orbiopanel.agent.v1.AgentService/EnsureAccount"
 	AgentService_DeleteAccount_FullMethodName          = "/orbiopanel.agent.v1.AgentService/DeleteAccount"
 	AgentService_SetAccountSuspended_FullMethodName    = "/orbiopanel.agent.v1.AgentService/SetAccountSuspended"
+	AgentService_SetDiskLimit_FullMethodName           = "/orbiopanel.agent.v1.AgentService/SetDiskLimit"
 	AgentService_ListAccounts_FullMethodName           = "/orbiopanel.agent.v1.AgentService/ListAccounts"
 	AgentService_EnsureAccountRuntime_FullMethodName   = "/orbiopanel.agent.v1.AgentService/EnsureAccountRuntime"
 	AgentService_RemoveAccountRuntime_FullMethodName   = "/orbiopanel.agent.v1.AgentService/RemoveAccountRuntime"
@@ -107,6 +108,10 @@ type AgentServiceClient interface {
 	DeleteAccount(ctx context.Context, in *DeleteAccountRequest, opts ...grpc.CallOption) (*DeleteAccountResponse, error)
 	// Locks or unlocks the Linux user. Later phases also stop the account's container.
 	SetAccountSuspended(ctx context.Context, in *SetAccountSuspendedRequest, opts ...grpc.CallOption) (*SetAccountSuspendedResponse, error)
+	// Sets how much the account's Linux user may store on the file system that
+	// holds the homes (a kernel user quota). Changes nothing, and says so, when
+	// that file system has no quotas.
+	SetDiskLimit(ctx context.Context, in *SetDiskLimitRequest, opts ...grpc.CallOption) (*SetDiskLimitResponse, error)
 	// Lists the account users and home directories the agent can see, for the
 	// panel's reconcile job. Read-only.
 	ListAccounts(ctx context.Context, in *ListAccountsRequest, opts ...grpc.CallOption) (*ListAccountsResponse, error)
@@ -367,6 +372,16 @@ func (c *agentServiceClient) SetAccountSuspended(ctx context.Context, in *SetAcc
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetAccountSuspendedResponse)
 	err := c.cc.Invoke(ctx, AgentService_SetAccountSuspended_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetDiskLimit(ctx context.Context, in *SetDiskLimitRequest, opts ...grpc.CallOption) (*SetDiskLimitResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetDiskLimitResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetDiskLimit_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1048,6 +1063,10 @@ type AgentServiceServer interface {
 	DeleteAccount(context.Context, *DeleteAccountRequest) (*DeleteAccountResponse, error)
 	// Locks or unlocks the Linux user. Later phases also stop the account's container.
 	SetAccountSuspended(context.Context, *SetAccountSuspendedRequest) (*SetAccountSuspendedResponse, error)
+	// Sets how much the account's Linux user may store on the file system that
+	// holds the homes (a kernel user quota). Changes nothing, and says so, when
+	// that file system has no quotas.
+	SetDiskLimit(context.Context, *SetDiskLimitRequest) (*SetDiskLimitResponse, error)
 	// Lists the account users and home directories the agent can see, for the
 	// panel's reconcile job. Read-only.
 	ListAccounts(context.Context, *ListAccountsRequest) (*ListAccountsResponse, error)
@@ -1285,6 +1304,9 @@ func (UnimplementedAgentServiceServer) DeleteAccount(context.Context, *DeleteAcc
 }
 func (UnimplementedAgentServiceServer) SetAccountSuspended(context.Context, *SetAccountSuspendedRequest) (*SetAccountSuspendedResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetAccountSuspended not implemented")
+}
+func (UnimplementedAgentServiceServer) SetDiskLimit(context.Context, *SetDiskLimitRequest) (*SetDiskLimitResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetDiskLimit not implemented")
 }
 func (UnimplementedAgentServiceServer) ListAccounts(context.Context, *ListAccountsRequest) (*ListAccountsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAccounts not implemented")
@@ -1564,6 +1586,24 @@ func _AgentService_SetAccountSuspended_Handler(srv interface{}, ctx context.Cont
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).SetAccountSuspended(ctx, req.(*SetAccountSuspendedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetDiskLimit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetDiskLimitRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetDiskLimit(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetDiskLimit_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetDiskLimit(ctx, req.(*SetDiskLimitRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2692,6 +2732,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetAccountSuspended",
 			Handler:    _AgentService_SetAccountSuspended_Handler,
+		},
+		{
+			MethodName: "SetDiskLimit",
+			Handler:    _AgentService_SetDiskLimit_Handler,
 		},
 		{
 			MethodName: "ListAccounts",

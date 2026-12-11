@@ -16,6 +16,7 @@ export type LoginItem = components["schemas"]["LoginItem"]
 export type ActivityItem = components["schemas"]["ActivityItem"]
 export type PasskeyItem = components["schemas"]["PasskeyItem"]
 export type PanelUser = components["schemas"]["UserBody"]
+export type HostingPackage = components["schemas"]["PackageBody"]
 export type HostingAccount = components["schemas"]["AccountBody"]
 export type Site = components["schemas"]["SiteBody"]
 export type SiteDetail = components["schemas"]["SiteDetail"]
@@ -63,6 +64,8 @@ export const keys = {
   activity: ["me", "activity"] as const,
   systemInfo: ["system", "info"] as const,
   accounts: ["accounts"] as const,
+  packages: ["packages"] as const,
+  accountUsage: (id: string) => ["accounts", id, "usage"] as const,
   sites: ["sites"] as const,
   site: (id: string) => ["sites", id] as const,
   siteOptions: ["sites", "options"] as const,

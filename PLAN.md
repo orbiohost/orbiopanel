@@ -977,9 +977,21 @@ Written 2026-12-11. Decisions are taken as recommended, as you asked. Two are yo
 ### 18.2 Delivery order
 
 1. Users: add, edit, invite, turn off and on, reset the second factor, delete. **Done 2026-12-11.**
-2. Packages and limits (sites, databases, mailboxes, disk quota enforced).
+2. Packages and limits (sites, databases, mailboxes, apps, memory, CPU, disk quota enforced). **Done 2026-12-11**; quotas are tested on ext4, untried on XFS and under the systemd sandbox.
 3. Resellers create hosting accounts within their own package.
 4. API keys.
 5. White-label: name, logo and colours per reseller.
 6. Billing and invoices. The payment provider is your choice.
 7. Multi-server: the agent over mTLS with pinned certificates.
+
+### 18.3 Packages as built
+
+| #     | Note                                                                                                                                                                                                                                                           |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P5-C1 | `packages` holds named limits; an account points to one and carries a copy in `hosting_accounts.limits`, written in the same transaction. Everything keeps checking the account's own row. A missing count means the server's maximum, 0 means none            |
+| P5-C2 | A changed package changes its accounts at once. One job applies disk, memory and CPU to each of them, waits for accounts that are busy, and leaves accounts whose last change failed for a retry. New counts need no job                                       |
+| P5-C3 | Smaller limits delete nothing: an account above its limit keeps what it has and cannot add more                                                                                                                                                                |
+| P5-C4 | Disk limits are kernel user quotas, set with `quotactl_fd` (no extra program, no device path) on the file system of the homes. The account's uid owns its files, so a website, an app, the file manager, the terminal and a restore all stop at the same limit |
+| P5-C5 | The server must have quotas turned on for that file system; the panel says when they are off. The agent needs CAP_SYS_ADMIN for it, so this is a drop-in to opt into, like the firewall                                                                        |
+| P5-C6 | Limits are set again every hour with the disk measurement, so turning quotas on later needs nothing else                                                                                                                                                       |
+| P5-C7 | Apps take new memory and CPU at their next deploy. Databases do not count towards the disk limit: MariaDB owns their files                                                                                                                                     |

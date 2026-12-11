@@ -40,6 +40,12 @@ const (
 	UserAdmin Action = "user.admin"
 )
 
+// Packages: the limits accounts are given.
+const (
+	PackageManage  Action = "package.manage"
+	AccountPackage Action = "account.package"
+)
+
 // Phase 1 actions: hosting accounts.
 const (
 	AccountCreate   Action = "account.create"
@@ -137,6 +143,9 @@ var policy = map[Action]rule{
 	UserWrite:  {roles: roles(RoleAdmin), resellerOn: true},
 	UserInvite: {roles: roles(RoleAdmin, RoleReseller)},
 	UserAdmin:  {roles: roles(RoleAdmin)},
+
+	PackageManage:  {roles: roles(RoleAdmin)},
+	AccountPackage: {roles: roles(RoleAdmin)},
 
 	// Creating, suspending and deleting accounts uses server resources and
 	// stays with admins until packages exist (Phase 5).

@@ -43,10 +43,12 @@ linters:
             - pkg: crypto/sha1
               desc: only TOTP (RFC 6238) needs SHA-1, through pquerna/otp
         unsafe:
-          files: ["$all"]
+          # One exception: quotactl_fd(2) takes a pointer to a struct and
+          # golang.org/x/sys has no wrapper for it.
+          files: ["$all", "!**/apps/agent/internal/commands/diskquota_linux.go"]
           deny:
             - pkg: unsafe
-              desc: not needed anywhere in this project
+              desc: only the disk quota system call needs it
     forbidigo:
       analyze-types: true
       forbid:

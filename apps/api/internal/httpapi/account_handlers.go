@@ -34,6 +34,7 @@ type accountBody struct {
 	LastError     string       `json:"last_error,omitempty" doc:"Stable error code from the last failed change"`
 	PHPDefault    string       `json:"php_default" example:"8.4" doc:"PHP version for new sites in this account"`
 	RuntimeState  string       `json:"runtime_state,omitempty" example:"running" doc:"Web server container state when last checked; empty before the first apply"`
+	PackageID     *uuid.UUID   `json:"package_id,omitempty"`
 	Owner         accountOwner `json:"owner"`
 	CreatedAt     time.Time    `json:"created_at"`
 	UpdatedAt     time.Time    `json:"updated_at"`
@@ -42,7 +43,7 @@ type accountBody struct {
 func toAccountBody(a sqlc.HostingAccount, owner accountOwner) accountBody {
 	b := accountBody{
 		ID: a.ID, Name: a.Name, LinuxUser: "h_" + a.Name, LinuxUID: a.LinuxUid,
-		Status: a.Status, DesiredStatus: a.DesiredStatus, PHPDefault: a.PhpDefault, Owner: owner,
+		Status: a.Status, DesiredStatus: a.DesiredStatus, PHPDefault: a.PhpDefault, PackageID: a.PackageID, Owner: owner,
 		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
 	}
 	if a.LastError != nil {
@@ -160,6 +161,7 @@ func (s *Server) registerAccounts() {
 		Body struct {
 			Name       string `json:"name" pattern:"^[a-z][a-z0-9]{2,15}$" example:"shop1" doc:"3–16 lowercase letters and digits, starting with a letter"`
 			OwnerEmail string `json:"owner_email,omitempty" format:"email" maxLength:"254" doc:"Panel user who will own the account; defaults to you"`
+			PackageID  string `json:"package_id,omitempty" maxLength:"36" doc:"Package whose limits the account gets; empty for the server's own limits"`
 		}
 	}
 	create := op("createAccount", http.MethodPost, "/api/v1/accounts", "Create a hosting account", []string{"accounts"}, false)
@@ -186,9 +188,20 @@ func (s *Server) registerAccounts() {
 		if err != nil {
 			return nil, errInternal()
 		}
-		a, err := s.Q.CreateHostingAccount(ctx, sqlc.CreateHostingAccountParams{OwnerID: ownerID, Name: in.Body.Name})
+		var a sqlc.HostingAccount
+		err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+			q := s.Q.WithTx(tx)
+			pkg, lim, err := packageFor(ctx, q, in.Body.PackageID)
+			if err != nil {
+				return err
+			}
+			a, err = q.CreateHostingAccount(ctx, sqlc.CreateHostingAccountParams{OwnerID: ownerID, Name: in.Body.Name, PackageID: pkg, Limits: lim})
+			return err
+		})
 		var pgErr *pgconn.PgError
 		switch {
+		case isAPIError(err):
+			return nil, err
 		case errors.As(err, &pgErr) && pgErr.Code == "23505":
 			return nil, apiErr(http.StatusConflict, "account_name_taken")
 		case errors.As(err, &pgErr) && pgErr.Code == "2200H": // sequence exhausted
@@ -201,7 +214,7 @@ func (s *Server) registerAccounts() {
 			return nil, errInternal()
 		}
 		_ = s.Audit.Write(ctx, audit.Entry{Action: "account.create", TargetType: "hosting_account", TargetID: a.ID.String(),
-			Metadata: map[string]any{"name": a.Name, "owner_id": ownerID.String(), "job_id": job.ID.String()}})
+			Metadata: map[string]any{"name": a.Name, "owner_id": ownerID.String(), "package_id": a.PackageID, "job_id": job.ID.String()}})
 		out := &accountChange{}
 		out.Body.Account = toAccountBody(a, accountOwner{ID: owner.ID, Email: owner.Email, Name: owner.Name})
 		out.Body.Job = toJobBody(job)

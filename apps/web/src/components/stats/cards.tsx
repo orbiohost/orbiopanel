@@ -24,6 +24,7 @@ import { formatBytes } from "@/lib/format"
 import { keys, type AccountDisk, type StatsRange } from "@/lib/queries"
 import { formatCount, formatPercent, latest, statsRefetchMs, toRows } from "@/lib/stats"
 
+import { AccountLimits } from "./account-limits"
 import { MetricChart, RangePicker, ViewToggle } from "./index"
 
 /** Percent at which disk use shows as a warning (the worker warns too). */
@@ -289,6 +290,7 @@ export function AccountStatsCard({ accountId, picker }: { accountId: string; pic
             ) : (
               <p className="text-muted-foreground text-xs">{t("disk_pending")}</p>
             )}
+            <AccountLimits accountId={accountId} />
           </>
         )}
       </CardContent>

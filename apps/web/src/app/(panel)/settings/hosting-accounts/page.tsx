@@ -21,7 +21,17 @@ import {
 import { Spinner } from "@orbiopanel/ui/components/spinner"
 import { cn } from "@orbiopanel/ui/lib/utils"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { MoreHorizontal, Pause, Play, Plus, RefreshCw, RotateCcw, Server, Trash2 } from "lucide-react"
+import {
+  MoreHorizontal,
+  Package,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Server,
+  Trash2,
+} from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useMemo, useState } from "react"
@@ -32,7 +42,7 @@ import type { z } from "zod"
 import { ConfirmDestructive } from "@/components/confirm-destructive"
 import { columnHelper, DataTable } from "@/components/data-table/data-table"
 import { DateTime } from "@/components/date-time"
-import { TextField } from "@/components/form-field"
+import { SelectField, TextField } from "@/components/form-field"
 import { JobProgress } from "@/components/job-progress/job-progress"
 import { ReauthCancelled, useReauth } from "@/components/reauth"
 import { SideSheetForm } from "@/components/side-sheet-form"
@@ -66,6 +76,8 @@ export default function HostingAccountsPage() {
   return <AccountsManager />
 }
 
+const NO_PACKAGE = "none"
+
 type Confirm = { kind: "suspend" | "delete"; account: HostingAccount } | null
 type RunningJob = { id: string; title: string } | null
 
@@ -88,6 +100,16 @@ function AccountsManager() {
     refetchInterval: (q) => ((q.state.data?.items ?? []).some((a) => BUSY.includes(a.status)) ? 3000 : false),
   })
   const refresh = () => qc.invalidateQueries({ queryKey: keys.accounts })
+  const packages = useQuery({ queryKey: keys.packages, queryFn: () => call(api.GET("/api/v1/packages")) })
+  const packageName = useMemo(
+    () => new Map((packages.data?.items ?? []).map((p) => [p.id, p.name])),
+    [packages.data],
+  )
+  const packageOptions = [
+    { value: NO_PACKAGE, label: t("no_package") },
+    ...(packages.data?.items ?? []).map((p) => ({ value: p.id, label: p.name })),
+  ]
+  const [packaging, setPackaging] = useState<HostingAccount | null>(null)
   const onError = (e: unknown) => {
     if (!(e instanceof ReauthCancelled)) toast.error(errorMessage(e))
   }
@@ -99,22 +121,44 @@ function AccountsManager() {
 
   const form = useForm<z.input<typeof accountCreateSchema>>({
     resolver: zodResolver(accountCreateSchema),
-    defaultValues: { name: "", owner_email: owner },
+    defaultValues: { name: "", owner_email: owner, package_id: NO_PACKAGE },
   })
   const create = useMutation({
     mutationFn: (v: z.output<typeof accountCreateSchema>) =>
       call(
         api.POST("/api/v1/accounts", {
-          body: { name: v.name, ...(v.owner_email ? { owner_email: v.owner_email } : {}) },
+          body: {
+            name: v.name,
+            ...(v.owner_email ? { owner_email: v.owner_email } : {}),
+            ...(v.package_id !== NO_PACKAGE ? { package_id: v.package_id } : {}),
+          },
         }),
       ),
     onSuccess: (res) => {
       setCreating(false)
-      form.reset({ name: "", owner_email: "" })
+      form.reset({ name: "", owner_email: "", package_id: NO_PACKAGE })
       started(res)
     },
     onError,
   })
+
+  const packageForm = useForm<{ package_id: string }>({ defaultValues: { package_id: NO_PACKAGE } })
+  const assign = useMutation({
+    mutationFn: ({ a, id }: { a: HostingAccount; id: string }) =>
+      call(
+        api.PUT("/api/v1/accounts/{id}/package", {
+          params: { path: { id: a.id } },
+          body: { package_id: id === NO_PACKAGE ? "" : id },
+        }),
+      ),
+    onSuccess: (res) => {
+      setPackaging(null)
+      started(res)
+      void qc.invalidateQueries({ queryKey: keys.packages })
+    },
+    onError,
+  })
+  const resetPackage = packageForm.reset
 
   const act = useMutation({
     mutationFn: ({ a, action }: { a: HostingAccount; action: "suspend" | "resume" | "retry" }) => {
@@ -201,6 +245,11 @@ function AccountsManager() {
           )
         },
       }),
+      h.accessor((r) => (r.package_id ? (packageName.get(r.package_id) ?? "") : ""), {
+        id: "package",
+        header: () => t("col_package"),
+        cell: (c) => c.getValue() || <span className="text-muted-foreground">{t("no_package")}</span>,
+      }),
       h.accessor("created_at", {
         header: () => t("col_created"),
         sortFn: "datetime",
@@ -235,6 +284,14 @@ function AccountsManager() {
                   </DropdownMenuItem>
                 ) : null}
                 <DropdownMenuItem
+                  onSelect={() => {
+                    resetPackage({ package_id: a.package_id ?? NO_PACKAGE })
+                    setPackaging(a)
+                  }}
+                >
+                  <Package /> {t("change_package")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   variant="destructive"
                   onSelect={() => setConfirm({ kind: "delete", account: a })}
                 >
@@ -246,7 +303,7 @@ function AccountsManager() {
         },
       }),
     ])
-  }, [t, te, runAction])
+  }, [t, te, runAction, packageName, resetPackage])
 
   const target = confirm?.account
 
@@ -324,6 +381,32 @@ function AccountsManager() {
           label={t("owner_label")}
           description={t("owner_help")}
           autoComplete="off"
+        />
+        <SelectField
+          control={form.control}
+          name="package_id"
+          label={t("package_label")}
+          description={t("package_help")}
+          options={packageOptions}
+        />
+      </SideSheetForm>
+
+      <SideSheetForm
+        open={packaging !== null}
+        onOpenChange={(o) => !o && setPackaging(null)}
+        title={t("package_title", { name: packaging?.name ?? "" })}
+        description={t("package_desc")}
+        submitLabel={t("package_save")}
+        pending={assign.isPending}
+        onSubmit={packageForm.handleSubmit(
+          (v) => packaging && assign.mutate({ a: packaging, id: v.package_id }),
+        )}
+      >
+        <SelectField
+          control={packageForm.control}
+          name="package_id"
+          label={t("package_label")}
+          options={packageOptions}
         />
       </SideSheetForm>
 

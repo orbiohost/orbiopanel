@@ -74,6 +74,7 @@ jobs:
       # Linux-only tests (peer credentials, openat2 path safety) run here.
       - run: make test-go
       - run: make test-agent-root
+      - run: make test-agent-quota
       # The agent's generated edge config, loaded by the pinned Caddy release.
       - run: make test-edge-config
       - run: make test-web

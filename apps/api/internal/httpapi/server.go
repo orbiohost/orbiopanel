@@ -114,6 +114,7 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerSystem()
 	s.registerUsers()
 	s.registerAccounts()
+	s.registerPackages()
 	s.registerSites()
 	s.registerFiles()
 	s.registerDatabases()

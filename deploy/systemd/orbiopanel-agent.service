@@ -33,6 +33,9 @@ Group=orbio-agent
 # deploy/systemd/crowdsec/orbiopanel-crowdsec.conf. Empty: off.
 # ORBIO_MAIL: "host" manages the mail server set up by deploy/mail/setup.sh;
 # it needs the drop-in deploy/systemd/mail/orbiopanel-mail.conf. Empty: off.
+# ORBIO_DISK_QUOTA: "host" enforces packages' disk limits with user quotas;
+# it needs the drop-in deploy/systemd/quota/orbiopanel-quota.conf. Empty:
+# disk use is only measured.
 # ORBIO_MAIL_HOSTNAME: the mail server's public name, the same as in api.env;
 # Caddy gets a certificate for it.
 # ORBIO_WEBMAIL: the webmail's address (127.0.0.1:8083, see
@@ -55,7 +58,7 @@ ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/runtim
 ExecStartPre=+/usr/bin/install -d -m 0700 -o root -g root /var/lib/orbiopanel/backups
 # The edge: the agent writes Caddy's config to /etc/caddy/orbiopanel (see
 # caddy.service.d/orbiopanel.conf) and loads it through Caddy's admin socket.
-ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --node-image "${ORBIO_NODE_IMAGE}" --python-image "${ORBIO_PYTHON_IMAGE}" --ruby-image "${ORBIO_RUBY_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy --max-upload-mb 2048 --mariadb-socket /run/mysqld/mysqld.sock --backup-image "${ORBIO_BACKUP_IMAGE}" --backup-root /var/lib/orbiopanel/backups --firewall "${ORBIO_FIREWALL}" --crowdsec "${ORBIO_CROWDSEC}" --malware-image "${ORBIO_MALWARE_IMAGE}" --malware-db "${ORBIO_MALWARE_DB}" --mail "${ORBIO_MAIL}" --mail-host "${ORBIO_MAIL_HOSTNAME}" --webmail "${ORBIO_WEBMAIL}"
+ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --node-image "${ORBIO_NODE_IMAGE}" --python-image "${ORBIO_PYTHON_IMAGE}" --ruby-image "${ORBIO_RUBY_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy --max-upload-mb 2048 --mariadb-socket /run/mysqld/mysqld.sock --backup-image "${ORBIO_BACKUP_IMAGE}" --backup-root /var/lib/orbiopanel/backups --firewall "${ORBIO_FIREWALL}" --crowdsec "${ORBIO_CROWDSEC}" --malware-image "${ORBIO_MALWARE_IMAGE}" --malware-db "${ORBIO_MALWARE_DB}" --disk-quota "${ORBIO_DISK_QUOTA}" --mail "${ORBIO_MAIL}" --mail-host "${ORBIO_MAIL_HOSTNAME}" --webmail "${ORBIO_WEBMAIL}"
 Restart=on-failure
 RestartSec=2s
 

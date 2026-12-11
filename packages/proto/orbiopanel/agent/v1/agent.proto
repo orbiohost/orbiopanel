@@ -34,6 +34,10 @@ service AgentService {
   rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
   // Locks or unlocks the Linux user. Later phases also stop the account's container.
   rpc SetAccountSuspended(SetAccountSuspendedRequest) returns (SetAccountSuspendedResponse);
+  // Sets how much the account's Linux user may store on the file system that
+  // holds the homes (a kernel user quota). Changes nothing, and says so, when
+  // that file system has no quotas.
+  rpc SetDiskLimit(SetDiskLimitRequest) returns (SetDiskLimitResponse);
   // Lists the account users and home directories the agent can see, for the
   // panel's reconcile job. Read-only.
   rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
@@ -654,6 +658,18 @@ message EnsureAccountResponse {
   string home = 2;
 }
 
+message SetDiskLimitRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // MiB; 0 removes the limit.
+  uint64 limit_mb = 3;
+}
+
+message SetDiskLimitResponse {
+  // False when the file system has no user quotas or --disk-quota is off.
+  bool enforced = 1;
+}
+
 message DeleteAccountRequest {
   RequestMeta meta = 1;
   AccountRef account = 2;
@@ -732,6 +748,9 @@ message SystemInfoResponse {
   bool crowdsec = 21;
   // Whether the agent manages the mail server (--mail).
   bool mail = 22;
+  // Whether disk limits are enforced (--disk-quota and a file system with
+  // user quotas).
+  bool disk_quota = 23;
 }
 
 // A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.

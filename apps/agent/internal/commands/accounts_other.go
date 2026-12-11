@@ -24,6 +24,8 @@ func (otherHost) run(context.Context, execsafe.Binary, []string) error {
 func (otherHost) ensureHome(string, string, uint32, uint32) error { return errUnsupported }
 func (otherHost) removeHome(string, string) (bool, error)         { return false, errUnsupported }
 func (otherHost) listHomes(string) ([]string, error)              { return nil, errUnsupported }
+func (otherHost) diskQuotaOn(string) bool                         { return false }
+func (otherHost) setDiskLimit(string, uint32, uint64) error       { return errUnsupported }
 func (otherHost) writeRuntime(string, string, uint32, map[string][]byte) error {
 	return errUnsupported
 }

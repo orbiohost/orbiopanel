@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/agentclient"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/limits"
 )
 
 // Stats (PLAN P1-D13). Every minute the worker reads counters from the
@@ -410,14 +410,8 @@ func (w *Worker) statsHourly(ctx context.Context, _ *asynq.Task) error {
 }
 
 // DiskLimitBytes returns limits.disk_mb in bytes, 0 when unset.
-func DiskLimitBytes(limits []byte) int64 {
-	var l struct {
-		DiskMB int64 `json:"disk_mb"`
-	}
-	if len(limits) == 0 || json.Unmarshal(limits, &l) != nil || l.DiskMB <= 0 {
-		return 0
-	}
-	return l.DiskMB << 20
+func DiskLimitBytes(raw []byte) int64 {
+	return limits.Parse(raw).Disk() << 20
 }
 
 func (w *Worker) measureDisk(ctx context.Context, a sqlc.StatsAccountsRow) error {
@@ -430,6 +424,11 @@ func (w *Worker) measureDisk(ctx context.Context, a sqlc.StatsAccountsRow) error
 		return err
 	}
 	limit := DiskLimitBytes(a.Limits)
+	// Again every hour, so that quotas turned on later, or a restored disk,
+	// get the limits without anybody asking.
+	if _, err := w.Agent.SetDiskLimit(ctx, agentclient.Account{Name: a.Name, UID: uint32(a.LinuxUid)}, uint64(limit>>20)); err != nil { //nolint:gosec // as above, and never negative
+		w.Log.Warn("stats.disk_limit", "account", a.Name, "code", agentclient.ErrorCode(err))
+	}
 	if limit == 0 || used*100 < limit*DiskWarnPercent {
 		return nil
 	}

@@ -45,6 +45,8 @@ type Service struct {
 	Malware MalwareConfig
 	// Mail manages the mail server's lists (Phase 4); a nil Run turns it off.
 	Mail MailConfig
+	// DiskQuota lets the agent set user quotas on the accounts' file system.
+	DiskQuota bool
 
 	host   hostOps
 	docker dockerOps // nil when no runtime image is configured
@@ -137,6 +139,7 @@ func (s *Service) SystemInfo(_ context.Context, _ *agentv1.SystemInfoRequest) (*
 		Malware:              s.docker != nil && s.Malware.Image != "",
 		Crowdsec:             s.CrowdSec.Cscli != nil,
 		Mail:                 s.Mail.Run != nil,
+		DiskQuota:            s.diskQuotaOn(),
 	}, nil
 }
 

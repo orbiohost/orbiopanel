@@ -37,6 +37,9 @@
           "owner": {
             "$ref": "#/components/schemas/AccountOwner"
           },
+          "package_id": {
+            "type": "string"
+          },
           "php_default": {
             "description": "PHP version for new sites in this account",
             "examples": [
@@ -718,6 +721,20 @@
         ],
         "type": "object"
       },
+      "AssignInBody": {
+        "additionalProperties": false,
+        "properties": {
+          "package_id": {
+            "description": "Empty: no package, the server's own limits",
+            "maxLength": 36,
+            "type": "string"
+          }
+        },
+        "required": [
+          "package_id"
+        ],
+        "type": "object"
+      },
       "BackupCodesOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -1125,6 +1142,11 @@
             "description": "Panel user who will own the account; defaults to you",
             "format": "email",
             "maxLength": 254,
+            "type": "string"
+          },
+          "package_id": {
+            "description": "Package whose limits the account gets; empty for the server's own limits",
+            "maxLength": 36,
             "type": "string"
           }
         },
@@ -3177,6 +3199,61 @@
         ],
         "type": "object"
       },
+      "Limits": {
+        "additionalProperties": false,
+        "properties": {
+          "apps": {
+            "description": "Missing: 10",
+            "format": "int64",
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cpu_millis": {
+            "description": "CPU of the web server, and of each app, in thousandths of a core; missing: 1000",
+            "format": "int64",
+            "maximum": 64000,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "databases": {
+            "description": "Missing: as many as the server allows",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "disk_mb": {
+            "description": "Disk space in MiB; missing: no limit",
+            "format": "int64",
+            "maximum": 104857600,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "mailboxes": {
+            "description": "Missing: as many as the server allows",
+            "format": "int64",
+            "maximum": 500,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memory_mb": {
+            "description": "Memory of the web server, and of each app, in MiB; missing: 1024",
+            "format": "int64",
+            "maximum": 65536,
+            "minimum": 128,
+            "type": "integer"
+          },
+          "sites": {
+            "description": "Missing: as many as the server allows",
+            "format": "int64",
+            "maximum": 200,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "ListDBOutBody": {
         "additionalProperties": false,
         "properties": {
@@ -3258,6 +3335,29 @@
       "ListOutBody3": {
         "additionalProperties": false,
         "properties": {
+          "disk_enforced": {
+            "description": "Whether the server's file system stops an account at its disk limit; otherwise use is only measured",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PackageBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "disk_enforced"
+        ],
+        "type": "object"
+      },
+      "ListOutBody4": {
+        "additionalProperties": false,
+        "properties": {
           "items": {
             "items": {
               "$ref": "#/components/schemas/SiteBody"
@@ -3273,7 +3373,7 @@
         ],
         "type": "object"
       },
-      "ListOutBody4": {
+      "ListOutBody5": {
         "additionalProperties": false,
         "properties": {
           "entries": {
@@ -3306,7 +3406,7 @@
         ],
         "type": "object"
       },
-      "ListOutBody5": {
+      "ListOutBody6": {
         "additionalProperties": false,
         "properties": {
           "items": {
@@ -3338,7 +3438,7 @@
         ],
         "type": "object"
       },
-      "ListOutBody6": {
+      "ListOutBody7": {
         "additionalProperties": false,
         "properties": {
           "items": {
@@ -3362,7 +3462,7 @@
         ],
         "type": "object"
       },
-      "ListOutBody7": {
+      "ListOutBody8": {
         "additionalProperties": false,
         "properties": {
           "enabled": {
@@ -3411,7 +3511,7 @@
         ],
         "type": "object"
       },
-      "ListOutBody8": {
+      "ListOutBody9": {
         "additionalProperties": false,
         "properties": {
           "enabled": {
@@ -4161,6 +4261,54 @@
         "required": [
           "ticket",
           "expires_at"
+        ],
+        "type": "object"
+      },
+      "PackageBody": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "description": "Hosting accounts with this package",
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "limits",
+          "accounts",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "PackageInput": {
+        "additionalProperties": false,
+        "properties": {
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "name": {
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "limits"
         ],
         "type": "object"
       },
@@ -5717,6 +5865,22 @@
         ],
         "type": "object"
       },
+      "UpdateOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobBody",
+            "description": "Applies the new disk space, memory or CPU to the accounts; missing when nothing changes on the server"
+          },
+          "package": {
+            "$ref": "#/components/schemas/PackageBody"
+          }
+        },
+        "required": [
+          "package"
+        ],
+        "type": "object"
+      },
       "UploadInBody": {
         "additionalProperties": false,
         "properties": {
@@ -5799,6 +5963,54 @@
         "required": [
           "received",
           "size"
+        ],
+        "type": "object"
+      },
+      "UsageOutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "apps": {
+            "$ref": "#/components/schemas/Used"
+          },
+          "databases": {
+            "$ref": "#/components/schemas/Used"
+          },
+          "mailboxes": {
+            "$ref": "#/components/schemas/Used"
+          },
+          "package": {
+            "description": "The package's name; empty without one",
+            "type": "string"
+          },
+          "sites": {
+            "$ref": "#/components/schemas/Used"
+          }
+        },
+        "required": [
+          "package",
+          "sites",
+          "databases",
+          "mailboxes",
+          "apps"
+        ],
+        "type": "object"
+      },
+      "Used": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "0: none allowed",
+            "format": "int64",
+            "type": "integer"
+          },
+          "used": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "used",
+          "limit"
         ],
         "type": "object"
       },
@@ -6279,7 +6491,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody6"
+                  "$ref": "#/components/schemas/ListOutBody7"
                 }
               }
             },
@@ -6528,7 +6740,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody5"
+                  "$ref": "#/components/schemas/ListOutBody6"
                 }
               }
             },
@@ -6831,7 +7043,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody7"
+                  "$ref": "#/components/schemas/ListOutBody8"
                 }
               }
             },
@@ -6943,7 +7155,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody4"
+                  "$ref": "#/components/schemas/ListOutBody5"
                 }
               }
             },
@@ -7801,7 +8013,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody8"
+                  "$ref": "#/components/schemas/ListOutBody9"
                 }
               }
             },
@@ -7974,6 +8186,63 @@
         "summary": "Scan an account's home for malware now",
         "tags": [
           "malware"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/package": {
+      "put": {
+        "operationId": "setAccountPackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountChangeBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Give a hosting account another package",
+        "tags": [
+          "accounts"
         ]
       }
     },
@@ -8282,6 +8551,52 @@
         "summary": "Get a ticket to open a terminal (step-up required)",
         "tags": [
           "terminal"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/usage": {
+      "get": {
+        "operationId": "getAccountUsage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "What a hosting account has and may have",
+        "tags": [
+          "accounts"
         ]
       }
     },
@@ -12748,6 +13063,182 @@
         ]
       }
     },
+    "/api/v1/packages": {
+      "get": {
+        "operationId": "listPackages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutBody3"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List packages",
+        "tags": [
+          "packages"
+        ]
+      },
+      "post": {
+        "operationId": "createPackage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Create a package",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/v1/packages/{id}": {
+      "delete": {
+        "operationId": "deletePackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Delete a package no account has",
+        "tags": [
+          "packages"
+        ]
+      },
+      "put": {
+        "operationId": "updatePackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateOutBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Change a package and the limits of its accounts",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
     "/api/v1/readyz": {
       "get": {
         "operationId": "readyz",
@@ -13130,7 +13621,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutBody3"
+                  "$ref": "#/components/schemas/ListOutBody4"
                 }
               }
             },

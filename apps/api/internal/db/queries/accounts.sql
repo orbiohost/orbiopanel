@@ -1,5 +1,6 @@
 -- name: CreateHostingAccount :one
-INSERT INTO hosting_accounts (owner_id, name) VALUES ($1, $2) RETURNING *;
+INSERT INTO hosting_accounts (owner_id, name, package_id, limits)
+VALUES (@owner_id, @name, sqlc.narg(package_id), coalesce(sqlc.narg(limits)::jsonb, '{}')) RETURNING *;
 
 -- name: GetHostingAccount :one
 SELECT * FROM hosting_accounts WHERE id = $1;

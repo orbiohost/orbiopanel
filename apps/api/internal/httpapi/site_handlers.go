@@ -21,16 +21,14 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/dnscheck"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/limits"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/validate"
 )
 
-// Limits on what one account may hold. The agent refuses more than 200 sites
-// and 100 names per site; an account's limits.sites can lower the first.
-const (
-	maxSitesPerAccount = 200
-	maxDomainsPerSite  = 100
-)
+// The agent refuses more names per site. How many sites an account may have
+// is in internal/limits.
+const maxDomainsPerSite = 100
 
 type siteBody struct {
 	ID          uuid.UUID `json:"id"`
@@ -430,19 +428,13 @@ func (s *Server) registerSites() {
 			if err != nil {
 				return nil, err
 			}
-			siteLimit := maxSitesPerAccount
-			var lim struct {
-				Sites int `json:"sites"`
-			}
-			if json.Unmarshal(a.Limits, &lim) == nil && lim.Sites > 0 {
-				siteLimit = min(lim.Sites, maxSitesPerAccount)
-			}
+			siteLimit := limits.Parse(a.Limits).MaxSites()
 			return s.changeSites(ctx, a, "site.create", map[string]any{"domain": names[0]}, func(q *sqlc.Queries) (sqlc.Site, error) {
 				n, err := q.CountSitesForAccount(ctx, a.ID)
 				if err != nil {
 					return sqlc.Site{}, err
 				}
-				if int(n) >= siteLimit {
+				if int64(n) >= siteLimit {
 					return sqlc.Site{}, apiErr(http.StatusConflict, "site_limit_reached")
 				}
 				site, err := q.CreateSite(ctx, sqlc.CreateSiteParams{AccountID: a.ID, DocRoot: docRoot, PhpVersion: php})

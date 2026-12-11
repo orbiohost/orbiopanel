@@ -37,9 +37,22 @@ type fakeHost struct {
 	cron map[string]map[string][]byte
 	// homeDir is the real directory openHome opens (file tests).
 	homeDir string
+	// quota turns user quotas on; quotas holds the limits set.
+	quota  bool
+	quotas map[uint32]uint64
 }
 
 func (f *fakeHost) isRoot() bool { return f.root }
+
+func (f *fakeHost) diskQuotaOn(string) bool { return f.quota }
+
+func (f *fakeHost) setDiskLimit(_ string, uid uint32, mb uint64) error {
+	if f.quotas == nil {
+		f.quotas = map[uint32]uint64{}
+	}
+	f.quotas[uid] = mb
+	return nil
+}
 
 func (f *fakeHost) writeEdge(_ string, _ uint32, files map[string][]byte, prune bool) (bool, error) {
 	f.edgeCalls++
@@ -417,4 +430,38 @@ func (f *fakeHost) openHome(home string, _ uint32) (*os.Root, error) {
 		return nil, errMissing
 	}
 	return os.OpenRoot(f.homeDir)
+}
+
+func TestSetDiskLimit(t *testing.T) {
+	ctx := context.Background()
+	h := &fakeHost{root: true, quota: true}
+	s := &Service{Accounts: DefaultAccounts, host: h}
+	set := func(uid uint32, mb uint64) (bool, error) {
+		r, err := s.SetDiskLimit(ctx, &agentv1.SetDiskLimitRequest{Meta: meta(), Account: ref("shop", uid), LimitMb: mb})
+		return r.GetEnforced(), err
+	}
+	if on, err := set(20010, 500); on || err != nil || len(h.quotas) != 0 {
+		t.Fatalf("without --disk-quota: %v %v %v", on, err, h.quotas)
+	}
+	s.DiskQuota = true
+	if on, err := set(20010, 500); !on || err != nil || h.quotas[20010] != 500 {
+		t.Fatalf("%v %v %v", on, err, h.quotas)
+	}
+	// Never for root or anybody who is not an account.
+	for _, uid := range []uint32{0, 1000, 60000} {
+		if _, err := set(uid, 1); status.Code(err) != codes.InvalidArgument {
+			t.Errorf("uid %d: %v", uid, err)
+		}
+	}
+	if _, err := set(20010, maxDiskLimitMB+1); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("too large: %v", err)
+	}
+	h.quota = false
+	if on, err := set(20010, 700); on || err != nil || h.quotas[20010] != 500 {
+		t.Fatalf("no quotas: %v %v %v", on, err, h.quotas)
+	}
+	h.root = false
+	if _, err := set(20010, 1); status.Code(err) != codes.FailedPrecondition {
+		t.Errorf("not root: %v", err)
+	}
 }

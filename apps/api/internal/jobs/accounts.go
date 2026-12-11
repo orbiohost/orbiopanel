@@ -110,6 +110,9 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		} else {
 			rec.Log(ctx, "info", "✓ User and home directory %s are in place", r.GetHome())
 		}
+		if err := w.applyDiskLimit(ctx, rec, a); err != nil {
+			return a, false, err
+		}
 		suspend := a.DesiredStatus == DesireSuspended
 		if err := w.Agent.SetAccountSuspended(ctx, ag, suspend); err != nil {
 			return a, false, agentFailure(err)
@@ -350,6 +353,10 @@ func (w *Worker) runReconcile(ctx context.Context, rec *Recorder) error {
 			wantRunning := a.Status == AccountActive
 			if (st.container == "running") != wantRunning || st.container == "" {
 				rec.Log(ctx, "warn", "Account %s: container is %q; repairing", a.Name, st.container)
+			}
+			if err := w.applyDiskLimit(ctx, rec, a); err != nil {
+				rec.Log(ctx, "error", "✗ Could not set %s's disk limit: %v", a.Name, err)
+				failed++
 			}
 			if recreated, err := w.applyRuntime(ctx, rec, a); err != nil {
 				rec.Log(ctx, "error", "✗ Could not repair %s's container: %v", a.Name, err)

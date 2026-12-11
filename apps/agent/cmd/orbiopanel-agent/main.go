@@ -71,6 +71,7 @@ func run() error {
 	mailDir := flag.String("mail-dir", "/etc/orbiopanel/mail", "directory for the lists the mail server reads")
 	mailRoot := flag.String("mail-root", "/var/vmail", "directory that holds the mail")
 	mailGID := flag.Uint("mail-gid", 5001, "gid of the group orbio-mail, which may read --mail-dir")
+	diskQuota := flag.String("disk-quota", "", `disk limits: "host" sets user quotas on the file system of --accounts-root, if it has them; empty only measures`)
 	sshPort := flag.Uint("ssh-port", 22, "SSH port the firewall always keeps open")
 	backupRoot := flag.String("backup-root", "/var/lib/orbiopanel/backups", "directory that holds each account's backup repository")
 	mariadbSocket := flag.String("mariadb-socket", "", "MariaDB's Unix socket for customer databases (e.g. /run/mysqld/mysqld.sock); empty turns databases off")
@@ -223,6 +224,13 @@ func run() error {
 				return fmt.Errorf("mail directory %q must be an absolute directory of its own", d)
 			}
 		}
+	}
+	switch *diskQuota {
+	case "":
+	case "host":
+		svc.DiskQuota = true
+	default:
+		return fmt.Errorf("--disk-quota %q: want host", *diskQuota)
 	}
 	switch {
 	case *mailMode == "host":

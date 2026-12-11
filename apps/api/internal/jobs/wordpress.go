@@ -19,6 +19,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/agentclient"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/audit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/limits"
 )
 
 // WordPress jobs (PLAN P1-D8). Every WordPress action is a job: WP-CLI
@@ -41,13 +42,7 @@ const (
 
 // DatabaseLimit is the account's limits.databases, capped at the server's.
 func DatabaseLimit(a sqlc.HostingAccount) int {
-	var lim struct {
-		Databases int `json:"databases"`
-	}
-	if json.Unmarshal(a.Limits, &lim) == nil && lim.Databases > 0 {
-		return min(lim.Databases, MaxDatabasesPerAccount)
-	}
-	return MaxDatabasesPerAccount
+	return int(limits.Parse(a.Limits).MaxDatabases())
 }
 
 // WpSecretAAD binds a sealed admin password to its site, so it cannot be

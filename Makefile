@@ -83,7 +83,7 @@ gen-check: gen ## Fail if generated files are out of date
 	git diff --exit-code -- apps/api/internal/db/sqlc packages/proto/gen apps/api/openapi.json packages/types/src
 
 ## --- checks ------------------------------------------------------------
-.PHONY: lint test test-go test-agent-root test-edge-config test-go-integration test-web e2e fuzz security check
+.PHONY: lint test test-go test-agent-root test-agent-quota test-edge-config test-go-integration test-web e2e fuzz security check
 lint: ## Lint Go, proto and TypeScript
 	golangci-lint run ./apps/api/... ./apps/agent/... ./packages/proto/...
 	cd packages/proto && buf lint
@@ -102,6 +102,14 @@ test-agent-root: ## Agent tests that need root (real users, ownership, symlink c
 	  ORBIO_TEST_OLS_IMAGE="$(ORBIO_TEST_OLS_IMAGE)" ORBIO_TEST_MARIADB_SOCKET="$(ORBIO_TEST_MARIADB_SOCKET)" \
 	  ORBIO_TEST_WORDPRESS="$(ORBIO_TEST_WORDPRESS)" \
 	  go test -count=1 -timeout 30m -run '$(or $(RUN),Linux)' ./apps/agent/internal/commands/
+
+test-agent-quota: ## Disk limits on a real file system: a temporary ext4 image with quotas, mounted only for the test (needs root)
+	@dir=$$(mktemp -d) && trap "sudo umount -l $$dir/mnt 2>/dev/null; rm -rf $$dir" EXIT && \
+	  mkdir $$dir/mnt && chmod 711 $$dir && truncate -s 400M $$dir/disk.img && \
+	  mkfs.ext4 -q -O quota -E quotatype=usrquota $$dir/disk.img && \
+	  sudo mount -o loop,usrquota $$dir/disk.img $$dir/mnt && sudo chmod 711 $$dir/mnt && \
+	  sudo env "PATH=$$PATH" GOCACHE=/tmp/orbiopanel-root-gocache GOMODCACHE="$$(go env GOMODCACHE)" \
+	  ORBIO_TEST_QUOTA_ROOT="$$dir/mnt" go test -count=1 -v -run '^TestLinuxDiskLimit' ./apps/agent/internal/commands/
 
 test-edge-config: bin/caddy ## Render a sample edge config and check it with the real Caddy
 	@dir=$$(mktemp -d) && trap "rm -rf $$dir" EXIT && \

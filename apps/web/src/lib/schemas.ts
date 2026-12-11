@@ -161,6 +161,7 @@ export const accountCreateSchema = z.object({
     .trim()
     .max(254, "email")
     .refine((v) => v === "" || z.email().safeParse(v).success, "email"),
+  package_id: z.string(),
 })
 
 /** The part of a database or database user name after "<account>_" (the agent's rule). */
@@ -336,6 +337,27 @@ export const backupSettingsSchema = z.object({
   keep_daily: intText(1, 60, "keep_daily"),
   keep_weekly: intText(0, 52, "keep_weekly"),
   keep_monthly: intText(0, 36, "keep_monthly"),
+})
+
+/** A whole number in a package; empty means no limit of its own. */
+const packageLimit = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === "" || (/^[0-9]{1,9}$/.test(v) && Number(v) >= min && Number(v) <= max),
+      "package_limit",
+    )
+
+export const packageSchema = z.object({
+  name: z.string().trim().min(1, "required").max(60, "name_max"),
+  sites: packageLimit(0, 200),
+  databases: packageLimit(0, 100),
+  mailboxes: packageLimit(0, 500),
+  apps: packageLimit(0, 50),
+  disk_mb: packageLimit(100, 104_857_600),
+  memory_mb: packageLimit(128, 65_536),
+  cpu_millis: packageLimit(100, 64_000),
 })
 
 // Email (Phase 4): the API and the agent check every address again.

@@ -260,6 +260,7 @@ type HostingAccount struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	RuntimeState  *string
+	PackageID     *uuid.UUID
 }
 
 type Job struct {
@@ -390,6 +391,14 @@ type Notification struct {
 	Link      *string
 	ReadAt    *time.Time
 	CreatedAt time.Time
+}
+
+type Package struct {
+	ID        uuid.UUID
+	Name      string
+	Limits    []byte
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type PasswordResetToken struct {

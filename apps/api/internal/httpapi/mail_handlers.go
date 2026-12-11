@@ -24,6 +24,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/authz"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/limits"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/reqctx"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/validate"
@@ -36,7 +37,6 @@ import (
 // Limits per account.
 const (
 	MaxMailDomains     = 100
-	MaxMailboxes       = 500
 	MaxMailAliases     = 500
 	DefaultMailQuotaMB = 1024
 	MaxMailQuotaMB     = 102_400
@@ -456,7 +456,7 @@ func (s *Server) registerMailboxes(tags []string) {
 		err = s.mailTx(ctx, a.ID, func(q *sqlc.Queries) error {
 			if n, err := q.CountAccountMailboxes(ctx, a.ID); err != nil {
 				return err
-			} else if n >= MaxMailboxes {
+			} else if n >= limits.Parse(a.Limits).MaxMailboxes() {
 				return apiErr(http.StatusConflict, "mailbox_limit")
 			}
 			var err error

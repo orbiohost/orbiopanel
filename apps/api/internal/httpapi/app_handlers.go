@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -18,15 +17,13 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/authz"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/limits"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/validate"
 )
 
 // Apps (PLAN §15, Phase 2a step 1): the apps themselves. Deploys,
 // releases, domains and logs arrive in later steps.
-
-// MaxAppsPerAccount is the default limit (P2-D11); limits.apps overrides it.
-const MaxAppsPerAccount = 10
 
 // appPreset fills in an app's commands; every field stays editable.
 type appPreset struct {
@@ -163,16 +160,8 @@ func (s *Server) checkRuntimeVersion(ctx context.Context, runtime, v string) err
 	return nil
 }
 
-// appLimit is limits.apps of the account, or the default.
-func appLimit(limits []byte) int64 {
-	var l struct {
-		Apps int64 `json:"apps"`
-	}
-	if len(limits) > 0 && json.Unmarshal(limits, &l) == nil && l.Apps > 0 {
-		return l.Apps
-	}
-	return MaxAppsPerAccount
-}
+// appLimit is how many apps the account may have (P2-D11).
+func appLimit(raw []byte) int64 { return limits.Parse(raw).MaxApps() }
 
 // appAccount loads the account for an app call, as cronAccount does.
 func (s *Server) appAccount(ctx context.Context, id uuid.UUID, write bool) (sqlc.HostingAccount, error) {

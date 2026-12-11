@@ -83,6 +83,7 @@ else
     --crowdsec "${ORBIO_CROWDSEC:-container:orbiopanel-dev-crowdsec-1}" \
     --mail "${ORBIO_MAIL:-container:orbiopanel-dev-mail-1}" \
     --mail-dir /srv/orbiopanel-dev/mail/config --mail-root /srv/orbiopanel-dev/mail/vmail \
+    --disk-quota host \
     --mail-host "$ORBIO_MAIL_HOSTNAME" --webmail 127.0.0.1:8083 --webmail-container orbiopanel-dev-webmail-1 \
     --malware-image "${ORBIO_MALWARE_IMAGE:-clamav/clamav:stable@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56}"
   for _ in $(seq 1 50); do [ -r /srv/orbiopanel-dev/edge/caddy.json ] && break; sleep 0.1; done

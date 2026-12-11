@@ -80,6 +80,7 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	m.HandleFunc(TypePasswordReset, w.passwordReset)
 	m.HandleFunc(TypeAccountApply, w.accountApply)
 	m.HandleFunc(TypeReconcile, w.reconcile)
+	m.HandleFunc(TypeLimitsApply, w.limitsApply)
 	m.HandleFunc(TypeCertCheck, w.certCheck)
 	m.HandleFunc(TypeCronCollect, w.cronCollect)
 	m.HandleFunc(TypeStatsCollect, w.statsCollect)

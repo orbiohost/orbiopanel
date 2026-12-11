@@ -22,6 +22,11 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
   manages only their own customers.
 - **Turn sign-in off** without touching the person's websites, reset a lost
   second factor, or delete somebody who owns no hosting accounts.
+- **Packages:** disk space, sites, databases, mailboxes, apps, memory and CPU
+  under one name. Give a hosting account a package, or change the package and
+  all its accounts follow. The dashboard shows what is used. Disk limits are
+  enforced by the kernel where the file system has user quotas (see
+  `deploy/systemd/quota/orbiopanel-quota.conf`), and only measured elsewhere.
 
 **Email (Phase 4)**
 
@@ -152,7 +157,7 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 | 2     | Apps: Node.js, Python, Django, Ruby/Rails, Git deploy with deploy keys and webhooks, logs, rollback (**done**)                                         |
 | 3     | DNS manager, security centre, backups and restore (**done**)                                                                                           |
 | 4     | Email hosting (**done in development**, untried on a real server)                                                                                      |
-| 5     | Users, resellers, packages, billing, white-label, multi-server (**users done**)                                                                        |
+| 5     | Users, resellers, packages, billing, white-label, multi-server (**users and packages done**)                                                           |
 | 6     | Hardening, penetration-test fixes, docs, installer, update channel                                                                                     |
 
 The detailed plan, the decisions behind it, what changed while building it and
@@ -231,6 +236,7 @@ git-ignored; never commit them.
 | `make fuzz`                | each Go fuzz target for 30 seconds                                                                                     |
 | `make test-go-integration` | API tests against the dev Postgres and Redis (needs `make dev-up migrate`)                                             |
 | `make test-agent-root`     | agent tests that need root: real users, file ownership, symlink checks, containers and databases (uses `sudo`)         |
+| `make test-agent-quota`    | disk limits on a temporary ext4 image with user quotas (uses `sudo`)                                                   |
 | `make e2e`                 | Playwright end to end, including axe accessibility scans in both themes (needs `make dev` running)                     |
 | `make security`            | govulncheck, pnpm audit, Semgrep and its self-test, Trivy                                                              |
 | `make gen-check`           | fails if generated code (sqlc, protobuf, OpenAPI, TypeScript types) is stale                                           |

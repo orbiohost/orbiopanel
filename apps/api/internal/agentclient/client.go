@@ -79,6 +79,18 @@ func (c *Client) DeleteAccount(ctx context.Context, a Account) (*agentv1.DeleteA
 	return c.api.DeleteAccount(ctx, &agentv1.DeleteAccountRequest{Meta: Meta(ctx), Account: a.ref()})
 }
 
+// SetDiskLimit sets the account's disk limit in MiB, 0 for none. It reports
+// whether the server enforces it.
+func (c *Client) SetDiskLimit(ctx context.Context, a Account, mb uint64) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	r, err := c.api.SetDiskLimit(ctx, &agentv1.SetDiskLimitRequest{Meta: Meta(ctx), Account: a.ref(), LimitMb: mb})
+	if status.Code(err) == codes.Unimplemented {
+		return false, nil // an agent from before disk limits
+	}
+	return r.GetEnforced(), err
+}
+
 // SetAccountSuspended locks or unlocks the account.
 func (c *Client) SetAccountSuspended(ctx context.Context, a Account, suspended bool) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
@@ -133,6 +145,7 @@ func (c *Client) ApplyEdge(ctx context.Context, hosts []*agentv1.EdgeHost) (*age
 
 // knownCodes are the agent's stable error messages that are safe to show.
 var knownCodes = map[string]bool{
+	"disk_limit_failed": true, "invalid_disk_limit": true,
 	"invalid_account": true, "agent_not_root": true, "account_conflict": true,
 	"account_missing": true, "account_busy": true, "accounts_root_unsafe": true,
 	"runtime_unavailable": true, "runtime_image_missing": true, "port_in_use": true, "network_pool_exhausted": true,

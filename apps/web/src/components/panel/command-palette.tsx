@@ -21,6 +21,7 @@ import {
   Stethoscope,
   Sun,
   UserRound,
+  Package,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -95,6 +96,12 @@ export function CommandPalette({
             label: t("hosting_accounts"),
             icon: Server,
             kw: ["hosting", "linux user", "customer"],
+          },
+          {
+            href: "/settings/packages",
+            label: t("packages"),
+            icon: Package,
+            kw: ["limits", "plan", "quota", "disk"],
           },
           {
             href: "/settings/diagnostics",

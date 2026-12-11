@@ -441,6 +441,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Give a hosting account another package */
+        put: operations["setAccountPackage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/resume": {
         parameters: {
             query?: never;
@@ -537,6 +554,23 @@ export interface paths {
         put?: never;
         /** Get a ticket to open a terminal (step-up required) */
         post: operations["openTerminal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a hosting account has and may have */
+        get: operations["getAccountUsage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1855,6 +1889,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List packages */
+        get: operations["listPackages"];
+        put?: never;
+        /** Create a package */
+        post: operations["createPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a package and the limits of its accounts */
+        put: operations["updatePackage"];
+        post?: never;
+        /** Delete a package no account has */
+        delete: operations["deletePackage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/readyz": {
         parameters: {
             query?: never;
@@ -2372,6 +2442,7 @@ export interface components {
             linux_user: string;
             name: string;
             owner: components["schemas"]["AccountOwner"];
+            package_id?: string;
             /**
              * @description PHP version for new sites in this account
              * @example 8.4
@@ -2606,6 +2677,10 @@ export interface components {
              */
             skipped: number;
         };
+        AssignInBody: {
+            /** @description Empty: no package, the server's own limits */
+            package_id: string;
+        };
         BackupCodesOutBody: {
             /** @description Shown once. Each code works one time. */
             codes: string[] | null;
@@ -2758,6 +2833,8 @@ export interface components {
              * @description Panel user who will own the account; defaults to you
              */
             owner_email?: string;
+            /** @description Package whose limits the account gets; empty for the server's own limits */
+            package_id?: string;
         };
         CreateInBody2: {
             /** @description Also serve www.<domain> */
@@ -3477,6 +3554,43 @@ export interface components {
         JobOutBody: {
             job: components["schemas"]["JobBody"];
         };
+        Limits: {
+            /**
+             * Format: int64
+             * @description Missing: 10
+             */
+            apps?: number;
+            /**
+             * Format: int64
+             * @description CPU of the web server, and of each app, in thousandths of a core; missing: 1000
+             */
+            cpu_millis?: number;
+            /**
+             * Format: int64
+             * @description Missing: as many as the server allows
+             */
+            databases?: number;
+            /**
+             * Format: int64
+             * @description Disk space in MiB; missing: no limit
+             */
+            disk_mb?: number;
+            /**
+             * Format: int64
+             * @description Missing: as many as the server allows
+             */
+            mailboxes?: number;
+            /**
+             * Format: int64
+             * @description Memory of the web server, and of each app, in MiB; missing: 1024
+             */
+            memory_mb?: number;
+            /**
+             * Format: int64
+             * @description Missing: as many as the server allows
+             */
+            sites?: number;
+        };
         ListDBOutBody: {
             items: components["schemas"]["DatabaseBody"][] | null;
             /**
@@ -3495,9 +3609,14 @@ export interface components {
             items: components["schemas"]["AccountBody"][] | null;
         };
         ListOutBody3: {
-            items: components["schemas"]["SiteBody"][] | null;
+            /** @description Whether the server's file system stops an account at its disk limit; otherwise use is only measured */
+            disk_enforced: boolean;
+            items: components["schemas"]["PackageBody"][] | null;
         };
         ListOutBody4: {
+            items: components["schemas"]["SiteBody"][] | null;
+        };
+        ListOutBody5: {
             entries: components["schemas"]["FileEntryBody"][] | null;
             /**
              * Format: int32
@@ -3508,7 +3627,7 @@ export interface components {
             /** @description The folder holds more than 10,000 entries; only the first are listed */
             truncated: boolean;
         };
-        ListOutBody5: {
+        ListOutBody6: {
             items: components["schemas"]["CronJobBody"][] | null;
             /**
              * Format: int64
@@ -3521,7 +3640,7 @@ export interface components {
              */
             timezone: string;
         };
-        ListOutBody6: {
+        ListOutBody7: {
             items: components["schemas"]["AppBody"][] | null;
             /**
              * Format: int64
@@ -3529,7 +3648,7 @@ export interface components {
              */
             limit: number;
         };
-        ListOutBody7: {
+        ListOutBody8: {
             /** @description Whether this server hosts DNS */
             enabled: boolean;
             items: components["schemas"]["DnsZoneBody"][] | null;
@@ -3539,7 +3658,7 @@ export interface components {
             /** @description New zones point their name and www here */
             server_ips: string[] | null;
         };
-        ListOutBody8: {
+        ListOutBody9: {
             /** @description Whether this server handles mail */
             enabled: boolean;
             hostname: string;
@@ -3746,6 +3865,22 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
             ticket: string;
+        };
+        PackageBody: {
+            /**
+             * Format: int64
+             * @description Hosting accounts with this package
+             */
+            accounts: number;
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            limits: components["schemas"]["Limits"];
+            name: string;
+        };
+        PackageInput: {
+            limits: components["schemas"]["Limits"];
+            name: string;
         };
         PasskeyItem: {
             /** Format: date-time */
@@ -4171,6 +4306,11 @@ export interface components {
             tcp_ports: number[] | null;
             udp_ports: number[] | null;
         };
+        UpdateOutBody: {
+            /** @description Applies the new disk space, memory or CPU to the accounts; missing when nothing changes on the server */
+            job?: components["schemas"]["JobBody"];
+            package: components["schemas"]["PackageBody"];
+        };
         UploadInBody: {
             /** @description PEM certificate chain, the domain's certificate first */
             certificate: string;
@@ -4204,6 +4344,23 @@ export interface components {
             received: number;
             /** Format: int64 */
             size: number;
+        };
+        UsageOutBody: {
+            apps: components["schemas"]["Used"];
+            databases: components["schemas"]["Used"];
+            mailboxes: components["schemas"]["Used"];
+            /** @description The package's name; empty without one */
+            package: string;
+            sites: components["schemas"]["Used"];
+        };
+        Used: {
+            /**
+             * Format: int64
+             * @description 0: none allowed
+             */
+            limit: number;
+            /** Format: int64 */
+            used: number;
         };
         UserBody: {
             /**
@@ -4317,6 +4474,7 @@ export type AppPoint = components['schemas']['AppPoint'];
 export type AppPreset = components['schemas']['AppPreset'];
 export type ArchiveInBody = components['schemas']['ArchiveInBody'];
 export type ArchiveOutBody = components['schemas']['ArchiveOutBody'];
+export type AssignInBody = components['schemas']['AssignInBody'];
 export type BackupCodesOutBody = components['schemas']['BackupCodesOutBody'];
 export type BackupDestinationBody = components['schemas']['BackupDestinationBody'];
 export type BackupSettingsBody = components['schemas']['BackupSettingsBody'];
@@ -4395,6 +4553,7 @@ export type InstallOutBody = components['schemas']['InstallOutBody'];
 export type Item = components['schemas']['Item'];
 export type JobBody = components['schemas']['JobBody'];
 export type JobOutBody = components['schemas']['JobOutBody'];
+export type Limits = components['schemas']['Limits'];
 export type ListDbOutBody = components['schemas']['ListDBOutBody'];
 export type ListOutBody = components['schemas']['ListOutBody'];
 export type ListOutBody1 = components['schemas']['ListOutBody1'];
@@ -4405,6 +4564,7 @@ export type ListOutBody5 = components['schemas']['ListOutBody5'];
 export type ListOutBody6 = components['schemas']['ListOutBody6'];
 export type ListOutBody7 = components['schemas']['ListOutBody7'];
 export type ListOutBody8 = components['schemas']['ListOutBody8'];
+export type ListOutBody9 = components['schemas']['ListOutBody9'];
 export type ListUsersOutBody = components['schemas']['ListUsersOutBody'];
 export type LogLine = components['schemas']['LogLine'];
 export type LoginInputBody = components['schemas']['LoginInputBody'];
@@ -4427,6 +4587,8 @@ export type NotifItem = components['schemas']['NotifItem'];
 export type NotifsOutBody = components['schemas']['NotifsOutBody'];
 export type OptionsOutBody = components['schemas']['OptionsOutBody'];
 export type OutBody = components['schemas']['OutBody'];
+export type PackageBody = components['schemas']['PackageBody'];
+export type PackageInput = components['schemas']['PackageInput'];
 export type PasskeyItem = components['schemas']['PasskeyItem'];
 export type PasskeyOptionsOutBody = components['schemas']['PasskeyOptionsOutBody'];
 export type PasskeyVerifyInBody = components['schemas']['PasskeyVerifyInBody'];
@@ -4484,10 +4646,13 @@ export type UpdateInBody4 = components['schemas']['UpdateInBody4'];
 export type UpdateInBody5 = components['schemas']['UpdateInBody5'];
 export type UpdateInBody6 = components['schemas']['UpdateInBody6'];
 export type UpdateInBody7 = components['schemas']['UpdateInBody7'];
+export type UpdateOutBody = components['schemas']['UpdateOutBody'];
 export type UploadInBody = components['schemas']['UploadInBody'];
 export type UploadInBody1 = components['schemas']['UploadInBody1'];
 export type UploadOutBody = components['schemas']['UploadOutBody'];
 export type UploadStatusOutBody = components['schemas']['UploadStatusOutBody'];
+export type UsageOutBody = components['schemas']['UsageOutBody'];
+export type Used = components['schemas']['Used'];
 export type UserBody = components['schemas']['UserBody'];
 export type VarIn = components['schemas']['VarIn'];
 export type WebhookBody = components['schemas']['WebhookBody'];
@@ -4641,7 +4806,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody6"];
+                    "application/json": components["schemas"]["ListOutBody7"];
                 };
             };
             /** @description Error */
@@ -4804,7 +4969,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody5"];
+                    "application/json": components["schemas"]["ListOutBody6"];
                 };
             };
             /** @description Error */
@@ -5002,7 +5167,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody7"];
+                    "application/json": components["schemas"]["ListOutBody8"];
                 };
             };
             /** @description Error */
@@ -5071,7 +5236,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody4"];
+                    "application/json": components["schemas"]["ListOutBody5"];
                 };
             };
             /** @description Error */
@@ -5606,7 +5771,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody8"];
+                    "application/json": components["schemas"]["ListOutBody9"];
                 };
             };
             /** @description Error */
@@ -5704,6 +5869,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setAccountPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountChangeBody"];
                 };
             };
             /** @description Error */
@@ -5897,6 +6097,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAccountUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOutBody"];
                 };
             };
             /** @description Error */
@@ -8950,6 +9181,132 @@ export interface operations {
             };
         };
     };
+    listPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody3"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updatePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deletePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     readyz: {
         parameters: {
             query?: never;
@@ -9241,7 +9598,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutBody3"];
+                    "application/json": components["schemas"]["ListOutBody4"];
                 };
             };
             /** @description Error */

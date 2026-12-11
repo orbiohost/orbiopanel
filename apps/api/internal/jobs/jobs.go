@@ -63,6 +63,8 @@ func NewClient(q *sqlc.Queries, a *asynq.Client) *Client { return &Client{q: q, 
 type jobPayload struct {
 	JobID     uuid.UUID `json:"job_id"`
 	AccountID uuid.UUID `json:"account_id,omitzero"`
+	// PackageID: apply the limits of every account of this package.
+	PackageID uuid.UUID `json:"package_id,omitzero"`
 	// SiteID is set when a site change started the account apply; failure
 	// notifications then link to the site.
 	SiteID uuid.UUID `json:"site_id,omitzero"`
