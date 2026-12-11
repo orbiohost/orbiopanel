@@ -2,19 +2,63 @@
 # /run/orbiopanel/agent.sock and accepts connections only from the orbio-api
 # user (checked with SO_PEERCRED on every connection).
 #
-# Phase 0 commands only read /proc, so the sandbox below is as tight as it
-# can be. Each later phase adds exactly the capabilities and paths its new
-# commands need, in this file, with a comment saying which command needs it.
+# The sandbox below grants exactly what the current commands need. Each phase
+# adds only the capabilities and paths its new commands need, here, with a
+# comment saying which command needs it. Verified by running useradd,
+# usermod, userdel and the agent's root-only tests under these exact
+# settings with systemd-run (PLAN.md §14, Phase 1a step 1).
 [Unit]
 Description=Orbiopanel root agent
 Documentation=https://github.com/orbiopanel/orbiopanel/blob/main/SECURITY.md
 After=local-fs.target
+# Database commands log in to MariaDB as root over /run/mysqld/mysqld.sock
+# (unix_socket authentication; the server runs with skip-networking). The agent
+# starts without it and those commands fail with databases_unavailable.
+After=mariadb.service
 
 [Service]
 Type=simple
 User=root
 Group=orbio-agent
-ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent
+# ORBIO_OLS_IMAGE: the site image, pinned by digest
+# (orbiopanel/ols@sha256:...). Empty or unset turns account containers off.
+# ORBIO_NODE_IMAGE: the Node.js app image, pinned by digest
+# ORBIO_PYTHON_IMAGE: the Python app image, pinned by digest
+# ORBIO_RUBY_IMAGE: the Ruby app image, pinned by digest
+# (orbiopanel/node@sha256:...). Empty or unset turns apps off.
+# ORBIO_FIREWALL: "host" lets the agent manage the firewall; it needs the
+# drop-in deploy/systemd/firewall/orbiopanel-firewall.conf. Empty: off.
+# ORBIO_CROWDSEC: "host" lists and lifts CrowdSec's decisions with
+# /usr/bin/cscli; it needs the drop-in
+# deploy/systemd/crowdsec/orbiopanel-crowdsec.conf. Empty: off.
+# ORBIO_MAIL: "host" manages the mail server set up by deploy/mail/setup.sh;
+# it needs the drop-in deploy/systemd/mail/orbiopanel-mail.conf. Empty: off.
+# ORBIO_DISK_QUOTA: "host" enforces packages' disk limits with user quotas;
+# it needs the drop-in deploy/systemd/quota/orbiopanel-quota.conf. Empty:
+# disk use is only measured.
+# ORBIO_MAIL_HOSTNAME: the mail server's public name, the same as in api.env;
+# Caddy gets a certificate for it.
+# ORBIO_WEBMAIL: the webmail's address (127.0.0.1:8083, see
+# deploy/webmail/compose.yaml), which Caddy serves at that name. Empty: none.
+# ORBIO_BACKUP_IMAGE: the restic image, pinned by digest
+# (restic/restic:0.19.1@sha256:...). Empty or unset turns backups off.
+# ORBIO_MALWARE_IMAGE: the ClamAV image, pinned by digest
+# (clamav/clamav:stable@sha256:...). Empty or unset turns malware scans off.
+# ORBIO_MALWARE_DB: a folder freshclam keeps up to date (e.g. /var/lib/clamav
+# from the clamav-freshclam package). Empty: the image's own signatures,
+# which are only as new as the image.
+# ORBIO_PANEL_DOMAIN: the panel's host name (e.g. panel.example.com); must
+# match ORBIO_PUBLIC_URL in api.env. ORBIO_ACME_EMAIL: the contact address
+# for Let's Encrypt and ZeroSSL (it also turns on the ZeroSSL fallback).
+EnvironmentFile=-/etc/orbiopanel/agent.env
+# The accounts and runtime roots must exist before the sandbox makes /srv
+# read-only. "+" runs these steps outside the sandbox.
+ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/accounts
+ExecStartPre=+/usr/bin/install -d -m 0711 -o root -g root /srv/orbiopanel/runtime
+ExecStartPre=+/usr/bin/install -d -m 0700 -o root -g root /var/lib/orbiopanel/backups
+# The edge: the agent writes Caddy's config to /etc/caddy/orbiopanel (see
+# caddy.service.d/orbiopanel.conf) and loads it through Caddy's admin socket.
+ExecStart=/usr/local/bin/orbiopanel-agent --socket /run/orbiopanel/agent.sock --api-user orbio-api --socket-group orbio-agent --accounts-root /srv/orbiopanel/accounts --runtime-root /srv/orbiopanel/runtime --ols-image "${ORBIO_OLS_IMAGE}" --node-image "${ORBIO_NODE_IMAGE}" --python-image "${ORBIO_PYTHON_IMAGE}" --ruby-image "${ORBIO_RUBY_IMAGE}" --edge-dir /etc/caddy/orbiopanel --caddy-admin-socket /run/caddy/admin.sock --caddy-group caddy --panel-host "${ORBIO_PANEL_DOMAIN}" --acme-email "${ORBIO_ACME_EMAIL}" --edge-log-dir /var/log/caddy --max-upload-mb 2048 --mariadb-socket /run/mysqld/mysqld.sock --backup-image "${ORBIO_BACKUP_IMAGE}" --backup-root /var/lib/orbiopanel/backups --firewall "${ORBIO_FIREWALL}" --crowdsec "${ORBIO_CROWDSEC}" --malware-image "${ORBIO_MALWARE_IMAGE}" --malware-db "${ORBIO_MALWARE_DB}" --disk-quota "${ORBIO_DISK_QUOTA}" --mail "${ORBIO_MAIL}" --mail-host "${ORBIO_MAIL_HOSTNAME}" --webmail "${ORBIO_WEBMAIL}"
 Restart=on-failure
 RestartSec=2s
 
@@ -23,13 +67,36 @@ RuntimeDirectory=orbiopanel
 RuntimeDirectoryMode=0750
 UMask=0077
 
-# Sandbox (Phase 0: no capabilities, no network, read-only system).
-CapabilityBoundingSet=
+# Capabilities (everything else is dropped):
+#   CAP_CHOWN            EnsureAccount: give the home directory to the account user;
+#                        useradd/userdel: keep /etc/shadow and /etc/gshadow root:shadow;
+#                        EnsureAccountRuntime: runtime config is root:<account group>;
+#                        ApplyEdge: Caddy's config and certificates are root:caddy
+#   CAP_FOWNER           EnsureAccount: set the mode of a home the account user owns
+#   CAP_DAC_OVERRIDE     DeleteAccount: remove files inside an account's 0710 home
+#   CAP_DAC_READ_SEARCH  DeleteAccount, ListAccounts: read account directories
+#   CAP_AUDIT_WRITE      useradd/usermod/userdel write their audit records
+#   CAP_SETUID           file manager: setfsuid on a single, short-lived thread
+#   CAP_SETGID           file manager: setgroups and setfsgid on that thread;
+#                        the thread then drops every capability (capset) and
+#                        touches the home with the account user's permissions
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_AUDIT_WRITE CAP_SETUID CAP_SETGID
 AmbientCapabilities=
 NoNewPrivileges=yes
 PrivateNetwork=yes
 RestrictAddressFamilies=AF_UNIX
 ProtectSystem=strict
+# Writable paths:
+#   /etc                        useradd/usermod/userdel (passwd, shadow, group, gshadow and
+#                               their lock and temporary files, which are renamed into place);
+#                               ApplyEdge: /etc/caddy/orbiopanel (caddy.json, certs/)
+#   /var/log                   useradd resets lastlog/faillog entries for the new uid
+#   /srv/orbiopanel/accounts    account home directories
+#   /srv/orbiopanel/runtime     each account's web server config (EnsureAccountRuntime)
+# The Docker socket (/run/docker.sock) and Caddy's admin socket
+# (/run/caddy/admin.sock) are reached as AF_UNIX sockets, which works through
+# the read-only view; Docker and Caddy run outside this sandbox.
+ReadWritePaths=/etc /var/log /srv/orbiopanel/accounts /srv/orbiopanel/runtime /var/lib/orbiopanel/backups
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
@@ -45,8 +112,13 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
-SystemCallFilter=@system-service
-SystemCallFilter=~@privileged @resources
+# @chown is named for the account commands. The file manager's per-thread
+# switch (setgroups, setfsuid, setfsgid, capset) is in @system-service.
+# The deny list spells out the rest of @privileged instead of naming the
+# whole group, which contains @chown and setgroups.
+SystemCallFilter=@system-service @chown
+SystemCallFilter=~@resources @mount @module @reboot @swap @raw-io @clock @cpu-emulation @obsolete @debug
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target

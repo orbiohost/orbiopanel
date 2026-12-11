@@ -10,7 +10,8 @@ async function scan(page: Page, label: string) {
   const result = await new AxeBuilder({ page }).withTags(TAGS).analyze()
   const summary = result.violations.flatMap((v) =>
     v.nodes.map(
-      (n) => `${v.id}: ${n.target.join(" ")}\n    ${(n.failureSummary ?? v.help).replace(/\s+/g, " ")}`,
+      (n) =>
+        `${v.id}: ${n.target.join(" ")}\n    ${n.html.slice(0, 300)}\n    ${(n.failureSummary ?? v.help).replace(/\s+/g, " ")}`,
     ),
   )
   expect(summary, `${label}\n${summary.join("\n")}`).toEqual([])
@@ -35,16 +36,23 @@ for (const theme of ["light", "dark"] as const) {
   test(`panel pages are accessible (${theme})`, async ({ page, user }) => {
     await signIn(page, user)
     await expect(page).toHaveURL(/\/dashboard$/)
+    // Panel pages follow the theme saved in the profile, so choose it in the menu.
+    await page.getByTestId("theme-toggle").click()
+    await page.getByRole("menuitemradio", { name: theme === "dark" ? "Dark" : "Light" }).click()
+    const themeClass = new RegExp(`\\b${theme}\\b`)
+    await expect(page.locator("html")).toHaveClass(themeClass)
     for (const path of [
       "/dashboard",
       "/settings/account",
       "/settings/security",
       "/settings/sessions",
       "/settings/login-history",
+      "/settings/hosting-accounts",
       "/sites",
+      "/files",
     ]) {
       await page.goto(path)
-      await setTheme(page, theme)
+      await expect(page.locator("html")).toHaveClass(themeClass)
       await page.waitForLoadState("networkidle")
       await scan(page, `${path} (${theme})`)
     }

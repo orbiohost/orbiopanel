@@ -11,6 +11,80 @@ import (
 	"github.com/google/uuid"
 )
 
+type AccountBackup struct {
+	AccountID      uuid.UUID
+	PasswordSealed []byte
+	Enabled        bool
+	KeepDaily      int32
+	KeepWeekly     int32
+	KeepMonthly    int32
+	RunMinute      int32
+	LastStartedAt  *time.Time
+	LastFinishedAt *time.Time
+	LastStatus     *string
+	LastError      *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type AccountDiskUsage struct {
+	AccountID  uuid.UUID
+	UsedBytes  int64
+	Complete   bool
+	MeasuredAt time.Time
+	NotifiedAt *time.Time
+}
+
+type App struct {
+	ID                  uuid.UUID
+	AccountID           uuid.UUID
+	Name                string
+	Runtime             string
+	RuntimeVersion      string
+	Preset              string
+	GitUrl              string
+	GitBranch           string
+	BuildCmd            string
+	ReleaseCmd          string
+	StartCmd            string
+	HealthPath          string
+	Limits              []byte
+	Status              string
+	CurrentReleaseID    *uuid.UUID
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	PortA               int32
+	PortB               int32
+	DeployKeySealed     []byte
+	DeployKeyPublic     *string
+	DeployKeyCreatedAt  *time.Time
+	GitHostKey          *string
+	WebhookSecretSealed []byte
+	WebhookCreatedAt    *time.Time
+}
+
+type AppEnv struct {
+	AppID       uuid.UUID
+	Name        string
+	ValueSealed []byte
+	UpdatedAt   time.Time
+}
+
+type AppRelease struct {
+	ID            uuid.UUID
+	AppID         uuid.UUID
+	Number        int32
+	CommitSha     *string
+	CommitMessage string
+	Status        string
+	JobID         *uuid.UUID
+	CreatedAt     time.Time
+	StartedAt     *time.Time
+	Port          *int32
+	Error         *string
+	FinishedAt    *time.Time
+}
+
 type AuditLog struct {
 	ID          int64
 	At          time.Time
@@ -32,6 +106,162 @@ type BackupCode struct {
 	CodeHash  []byte
 	UsedAt    *time.Time
 	CreatedAt time.Time
+}
+
+type BackupDestination struct {
+	ID             bool
+	Kind           string
+	S3Endpoint     string
+	S3Bucket       string
+	S3Prefix       string
+	S3Region       string
+	S3AccessKeyID  string
+	S3SecretSealed []byte
+	S3InsecureHttp bool
+	UpdatedAt      time.Time
+}
+
+type BackupSnapshot struct {
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	SnapshotID  string
+	Files       int64
+	TotalBytes  int64
+	AddedBytes  int64
+	Databases   []string
+	Trigger     string
+	CreatedAt   time.Time
+	Destination string
+}
+
+type Certificate struct {
+	DomainID    uuid.UUID
+	Source      string
+	Status      string
+	RequestedAt time.Time
+	CheckedAt   *time.Time
+	NotBefore   *time.Time
+	NotAfter    *time.Time
+	Issuer      *string
+	LastError   *string
+	Notified    *string
+	CertPem     *string
+	KeyEnc      []byte
+	UpdatedAt   time.Time
+}
+
+type CronJob struct {
+	ID              uuid.UUID
+	AccountID       uuid.UUID
+	Schedule        string
+	Command         string
+	Enabled         bool
+	NotifyOnFailure bool
+	LastNotifiedAt  *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type CronRun struct {
+	ID              int64
+	CronJobID       uuid.UUID
+	StartedNs       int64
+	StartedAt       time.Time
+	FinishedAt      *time.Time
+	ExitCode        *int32
+	Output          string
+	OutputTruncated bool
+}
+
+type CustomerDatabase struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	Name          string
+	SizeBytes     int64
+	SizeCheckedAt *time.Time
+	CreatedAt     time.Time
+}
+
+type CustomerDbGrant struct {
+	DbID       uuid.UUID
+	DbUserID   uuid.UUID
+	Privileges string
+}
+
+type CustomerDbUser struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	Name      string
+	CreatedAt time.Time
+}
+
+type DnsRecord struct {
+	ID        uuid.UUID
+	ZoneID    uuid.UUID
+	Name      string
+	Type      string
+	Content   string
+	Ttl       int32
+	Priority  *int32
+	CreatedAt time.Time
+}
+
+type DnsZone struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	Name      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	Dnssec    bool
+}
+
+type Domain struct {
+	ID                uuid.UUID
+	SiteID            *uuid.UUID
+	Name              string
+	IsPrimary         bool
+	DnsCheck          []byte
+	DnsCheckedAt      *time.Time
+	CreatedAt         time.Time
+	RedirectToPrimary bool
+	AppID             *uuid.UUID
+}
+
+type FirewallBlock struct {
+	ID        uuid.UUID
+	Cidr      netip.Prefix
+	Reason    string
+	CreatedBy *uuid.UUID
+	ExpiresAt *time.Time
+	CreatedAt time.Time
+}
+
+type FirewallSetting struct {
+	ID         bool
+	Enabled    bool
+	TcpPorts   []int32
+	UdpPorts   []int32
+	AppliedAt  *time.Time
+	ApplyError *string
+	UpdatedAt  time.Time
+}
+
+type HostingAccount struct {
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	Name          string
+	LinuxUid      int32
+	Status        string
+	DesiredStatus string
+	LastError     *string
+	PhpDefault    string
+	Limits        []byte
+	ContainerPort int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	RuntimeState  *string
+	PackageID     *uuid.UUID
+	Held          bool
 }
 
 type Job struct {
@@ -65,6 +295,94 @@ type LoginEvent struct {
 	CreatedAt      time.Time
 }
 
+type MailAlias struct {
+	ID           uuid.UUID
+	DomainID     uuid.UUID
+	Local        string
+	Destinations []string
+	CreatedAt    time.Time
+}
+
+type MailDomain struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	Name          string
+	VerifiedAt    *time.Time
+	VerifyToken   string
+	DkimSelector  string
+	DkimKeySealed []byte
+	DkimPublic    string
+	CreatedAt     time.Time
+}
+
+type Mailbox struct {
+	ID           uuid.UUID
+	DomainID     uuid.UUID
+	Local        string
+	PasswordHash string
+	QuotaMb      int32
+	Enabled      bool
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type MalwareFinding struct {
+	ID             uuid.UUID
+	AccountID      uuid.UUID
+	ScanID         uuid.UUID
+	Path           string
+	Signature      string
+	Status         string
+	QuarantinePath *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type MalwareScan struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	JobID         *uuid.UUID
+	Trigger       string
+	Status        string
+	ScannedFiles  int64
+	InfectedFiles int32
+	Engine        string
+	Error         *string
+	StartedAt     time.Time
+	FinishedAt    *time.Time
+}
+
+type MetricCounter struct {
+	Key        string
+	ReadAt     time.Time
+	CpuSeconds float64
+	RxBytes    int64
+	TxBytes    int64
+	ReadBytes  int64
+	WriteBytes int64
+	Requests   int64
+}
+
+type MetricPoint struct {
+	Scope          string
+	ScopeID        uuid.UUID
+	Res            int32
+	Ts             time.Time
+	Samples        int32
+	CpuPct         *float64
+	MemBytes       *int64
+	MemTotalBytes  *int64
+	Load1          *float64
+	NetRxBps       *float64
+	NetTxBps       *float64
+	DiskReadBps    *float64
+	DiskWriteBps   *float64
+	DiskUsedBytes  *int64
+	DiskTotalBytes *int64
+	Requests       *int64
+	BytesOut       *int64
+}
+
 type Notification struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
@@ -74,6 +392,15 @@ type Notification struct {
 	Link      *string
 	ReadAt    *time.Time
 	CreatedAt time.Time
+}
+
+type Package struct {
+	ID        uuid.UUID
+	Name      string
+	Limits    []byte
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	OwnerID   *uuid.UUID
 }
 
 type PasswordResetToken struct {
@@ -106,6 +433,26 @@ type Setting struct {
 	UpdatedBy *uuid.UUID
 }
 
+type Site struct {
+	ID         uuid.UUID
+	AccountID  uuid.UUID
+	DocRoot    string
+	PhpVersion *string
+	Status     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type TerminalSession struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	UserID    uuid.UUID
+	StartedAt time.Time
+	EndedAt   *time.Time
+	EndReason *string
+	Ip        *netip.Addr
+}
+
 type User struct {
 	ID                uuid.UUID
 	Email             string
@@ -121,6 +468,7 @@ type User struct {
 	PasswordChangedAt *time.Time
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	ResellerLimits    []byte
 }
 
 type UserTotp struct {
@@ -142,4 +490,22 @@ type WebauthnCredential struct {
 	Name           string
 	CreatedAt      time.Time
 	LastUsedAt     *time.Time
+}
+
+type WordpressInstall struct {
+	ID             uuid.UUID
+	SiteID         uuid.UUID
+	Status         string
+	Path           string
+	Version        string
+	LscacheEnabled bool
+	AdminUser      string
+	AdminEmail     string
+	DatabaseID     *uuid.UUID
+	DbUserID       *uuid.UUID
+	LastScan       []byte
+	ScannedAt      *time.Time
+	LastError      *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }

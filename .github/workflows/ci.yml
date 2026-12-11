@@ -16,7 +16,7 @@ concurrency:
 
 env:
   GO_VERSION: "1.27.4"
-  NODE_VERSION: "24.23.0" # PLAN.md D14 (Node 24 LTS); 26 LTS awaits approval
+  NODE_VERSION: "24.24.0" # PLAN.md D14 (Node 24 LTS; security release 2026-12-07); 26 LTS awaits approval
   GOLANGCI_LINT_VERSION: v2.15.0
   GOVULNCHECK_VERSION: v1.10.0
   SQLC_VERSION: v1.31.1
@@ -73,9 +73,75 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Linux-only tests (peer credentials, openat2 path safety) run here.
       - run: make test-go
+      - run: make test-agent-root
+      - run: make test-agent-quota
+      # The agent's generated edge config, loaded by the pinned Caddy release.
+      - run: make test-edge-config
       - run: make test-web
       - name: Fuzz each parser for 30 s
         run: make fuzz
+
+  # The per-account OpenLiteSpeed + PHP image (deploy/images/ols): build it,
+  # scan it, and run the agent's real-container tests against it.
+  site-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: "${{ env.GO_VERSION }}", cache-dependency-path: "**/go.sum" }
+      - name: Build (checks the LiteSpeed key fingerprint first)
+        run: make images OLS_IMAGE=orbiopanel/ols:ci NODE_IMAGE=orbiopanel/node:ci PYTHON_IMAGE=orbiopanel/python:ci RUBY_IMAGE=orbiopanel/ruby:ci
+      - name: Trivy (Node.js app image vulnerabilities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: orbiopanel/node:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Trivy (Python app image vulnerabilities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: orbiopanel/python:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Trivy (Ruby app image vulnerabilities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: orbiopanel/ruby:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Trivy (image vulnerabilities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: orbiopanel/ols:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          # Distribution packages without a published fix cannot be patched by
+          # rebuilding; they are tracked, not blocking.
+          ignore-unfixed: true
+      # MariaDB from the dev compose file: socket only, root by unix_socket.
+      - name: Start MariaDB (and its client tools, for export/import)
+        run: sudo apt-get install -y -q mariadb-client && make dev-env && docker compose -f deploy/compose.dev.yaml --env-file deploy/dev/.env up -d --wait mariadb
+      - name: Agent tests with real account containers and databases (root)
+        run: >-
+          make test-agent-root ORBIO_TEST_OLS_IMAGE=orbiopanel/ols:ci
+          ORBIO_TEST_MARIADB_SOCKET=/srv/orbiopanel-dev/mariadb/mysqld.sock
 
   generated-code:
     runs-on: ubuntu-24.04
@@ -165,6 +231,8 @@ jobs:
       - run: pnpm --filter @orbiopanel/web exec playwright install --with-deps chromium
       - run: make dev-up
       - run: make migrate
+      # Creating a hosting account starts its web server container.
+      - run: make images
       - name: Start the panel (production web build, strict CSP)
         run: |
           ORBIO_WEB_MODE=prod bash deploy/dev/run.sh > panel.log 2>&1 &

@@ -40,18 +40,16 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="rounded-full"
-          aria-label={t("label")}
-          data-testid="user-menu"
-        >
+        {/* No aria-label: the accessible name must contain the visible
+            initials (WCAG 2.5.3 Label in Name), so the words are added as
+            screen-reader text and the name reads "AB Account menu". */}
+        <Button variant="ghost" size="icon" className="rounded-full" data-testid="user-menu">
           <Avatar className="size-8">
             <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
               {initials(me.name)}
             </AvatarFallback>
           </Avatar>
+          <span className="sr-only">{t("label")}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">

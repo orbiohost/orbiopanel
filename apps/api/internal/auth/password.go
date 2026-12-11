@@ -85,6 +85,24 @@ func (h *Hasher) Hash(ctx context.Context, password string) (string, error) {
 		argon2.Version, argonMemory, argonTime, argonThreads, enc.EncodeToString(salt), enc.EncodeToString(key)), nil
 }
 
+// HashForMail hashes a mailbox password for the mail server, which checks it
+// on every sign-in of a mail program: OWASP's lighter Argon2id setting
+// (19 MiB, 2 passes) with parallelism 1, the only one libsodium verifies.
+func (h *Hasher) HashForMail(ctx context.Context, password string) (string, error) {
+	const memory, passes = 19 * 1024, 2
+	salt := make([]byte, argonSaltLen)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	if err := h.acquire(ctx); err != nil {
+		return "", err
+	}
+	key := argon2.IDKey([]byte(password), salt, passes, memory, 1, argonKeyLen)
+	h.release()
+	enc := base64.RawStdEncoding
+	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=1$%s$%s", argon2.Version, memory, passes, enc.EncodeToString(salt), enc.EncodeToString(key)), nil
+}
+
 // Verify checks password against a PHC hash in constant time.
 func (h *Hasher) Verify(ctx context.Context, password, encoded string) (bool, error) {
 	parts := strings.Split(encoded, "$")

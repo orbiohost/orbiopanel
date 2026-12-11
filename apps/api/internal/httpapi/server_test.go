@@ -148,6 +148,9 @@ func exampleValue(reg huma.Registry, sc *huma.Schema) any {
 	if len(sc.Enum) > 0 {
 		return sc.Enum[0]
 	}
+	if len(sc.Examples) > 0 {
+		return sc.Examples[0]
+	}
 	switch sc.Type {
 	case "object":
 		out := map[string]any{}

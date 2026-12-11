@@ -23,11 +23,33 @@ func (q *Queries) CountAdmins(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countChildUsers = `-- name: CountChildUsers :one
+SELECT count(*) FROM users WHERE parent_id = $1::uuid
+`
+
+func (q *Queries) CountChildUsers(ctx context.Context, dollar_1 uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countChildUsers, dollar_1)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countOtherAdmins = `-- name: CountOtherAdmins :one
+SELECT count(*) FROM users WHERE role = 'admin' AND status = 'active' AND password_hash IS NOT NULL AND id <> $1
+`
+
+func (q *Queries) CountOtherAdmins(ctx context.Context, id uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countOtherAdmins, id)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, name, role, parent_id, password_hash, password_changed_at)
 VALUES ($1, $2, $3, $4, $5::text,
         CASE WHEN $5::text IS NULL THEN NULL ELSE now() END)
-RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at
+RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits
 `
 
 type CreateUserParams struct {
@@ -62,12 +84,31 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
 }
 
+const deleteUser = `-- name: DeleteUser :exec
+DELETE FROM users WHERE id = $1
+`
+
+func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUser, id)
+	return err
+}
+
+const deleteWebAuthnCredentialsOfUser = `-- name: DeleteWebAuthnCredentialsOfUser :exec
+DELETE FROM webauthn_credentials WHERE user_id = $1
+`
+
+func (q *Queries) DeleteWebAuthnCredentialsOfUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteWebAuthnCredentialsOfUser, userID)
+	return err
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at FROM users WHERE email = $1
+SELECT id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits FROM users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -88,12 +129,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at FROM users WHERE id = $1
+SELECT id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -114,8 +156,84 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
+}
+
+const listUsers = `-- name: ListUsers :many
+SELECT u.id, u.email, u.name, u.role, u.parent_id, u.password_hash, u.status, u.locale, u.theme, u.failed_logins, u.locked_until, u.password_changed_at, u.created_at, u.updated_at, u.reseller_limits, coalesce(p.name, '')::text AS reseller_name,
+       (SELECT count(*) FROM hosting_accounts a WHERE a.owner_id = u.id) AS accounts,
+       (SELECT count(*) FROM users c WHERE c.parent_id = u.id) AS users,
+       (EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = u.id AND t.confirmed_at IS NOT NULL)
+        OR EXISTS (SELECT 1 FROM webauthn_credentials w WHERE w.user_id = u.id))::boolean AS two_factor,
+       coalesce((SELECT l.created_at FROM login_events l WHERE l.user_id = u.id AND l.result = 'success'
+        ORDER BY l.id DESC LIMIT 1), 'epoch')::timestamptz AS last_login
+FROM users u LEFT JOIN users p ON p.id = u.parent_id
+WHERE $1::uuid IS NULL OR u.parent_id = $1::uuid
+ORDER BY lower(u.name), u.id
+`
+
+type ListUsersRow struct {
+	User         User
+	ResellerName string
+	Accounts     int64
+	Users        int64
+	TwoFactor    bool
+	LastLogin    time.Time
+}
+
+// Every user for admins (reseller is null), or a reseller's own users.
+func (q *Queries) ListUsers(ctx context.Context, reseller *uuid.UUID) ([]ListUsersRow, error) {
+	rows, err := q.db.Query(ctx, listUsers, reseller)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersRow
+	for rows.Next() {
+		var i ListUsersRow
+		if err := rows.Scan(
+			&i.User.ID,
+			&i.User.Email,
+			&i.User.Name,
+			&i.User.Role,
+			&i.User.ParentID,
+			&i.User.PasswordHash,
+			&i.User.Status,
+			&i.User.Locale,
+			&i.User.Theme,
+			&i.User.FailedLogins,
+			&i.User.LockedUntil,
+			&i.User.PasswordChangedAt,
+			&i.User.CreatedAt,
+			&i.User.UpdatedAt,
+			&i.User.ResellerLimits,
+			&i.ResellerName,
+			&i.Accounts,
+			&i.Users,
+			&i.TwoFactor,
+			&i.LastLogin,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockUserChanges = `-- name: LockUserChanges :exec
+SELECT pg_advisory_xact_lock(7305001)
+`
+
+// Changes to users take turns, so that two admins cannot disable or demote
+// each other at the same moment and leave the panel without one.
+func (q *Queries) LockUserChanges(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockUserChanges)
+	return err
 }
 
 const recordLoginFailure = `-- name: RecordLoginFailure :one
@@ -154,6 +272,20 @@ func (q *Queries) ResetLoginFailures(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const setUserLocale = `-- name: SetUserLocale :exec
+UPDATE users SET locale = $2 WHERE id = $1
+`
+
+type SetUserLocaleParams struct {
+	ID     uuid.UUID
+	Locale string
+}
+
+func (q *Queries) SetUserLocale(ctx context.Context, arg SetUserLocaleParams) error {
+	_, err := q.db.Exec(ctx, setUserLocale, arg.ID, arg.Locale)
+	return err
+}
+
 const setUserPassword = `-- name: SetUserPassword :exec
 UPDATE users
 SET password_hash = $2, password_changed_at = now(), failed_logins = 0, locked_until = NULL, updated_at = now()
@@ -170,6 +302,77 @@ func (q *Queries) SetUserPassword(ctx context.Context, arg SetUserPasswordParams
 	return err
 }
 
+const setUserStatus = `-- name: SetUserStatus :one
+UPDATE users SET status = $2, failed_logins = 0, locked_until = NULL, updated_at = now() WHERE id = $1 RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits
+`
+
+type SetUserStatusParams struct {
+	ID     uuid.UUID
+	Status string
+}
+
+func (q *Queries) SetUserStatus(ctx context.Context, arg SetUserStatusParams) (User, error) {
+	row := q.db.QueryRow(ctx, setUserStatus, arg.ID, arg.Status)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.Role,
+		&i.ParentID,
+		&i.PasswordHash,
+		&i.Status,
+		&i.Locale,
+		&i.Theme,
+		&i.FailedLogins,
+		&i.LockedUntil,
+		&i.PasswordChangedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ResellerLimits,
+	)
+	return i, err
+}
+
+const updateUser = `-- name: UpdateUser :one
+UPDATE users SET name = $2, role = $3, parent_id = $4, updated_at = now() WHERE id = $1 RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits
+`
+
+type UpdateUserParams struct {
+	ID       uuid.UUID
+	Name     string
+	Role     string
+	ParentID *uuid.UUID
+}
+
+func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUser,
+		arg.ID,
+		arg.Name,
+		arg.Role,
+		arg.ParentID,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.Role,
+		&i.ParentID,
+		&i.PasswordHash,
+		&i.Status,
+		&i.Locale,
+		&i.Theme,
+		&i.FailedLogins,
+		&i.LockedUntil,
+		&i.PasswordChangedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ResellerLimits,
+	)
+	return i, err
+}
+
 const updateUserProfile = `-- name: UpdateUserProfile :one
 UPDATE users
 SET name = coalesce($1, name),
@@ -177,7 +380,7 @@ SET name = coalesce($1, name),
     theme = coalesce($3, theme),
     updated_at = now()
 WHERE id = $4
-RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at
+RETURNING id, email, name, role, parent_id, password_hash, status, locale, theme, failed_logins, locked_until, password_changed_at, created_at, updated_at, reseller_limits
 `
 
 type UpdateUserProfileParams struct {
@@ -210,6 +413,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerLimits,
 	)
 	return i, err
 }

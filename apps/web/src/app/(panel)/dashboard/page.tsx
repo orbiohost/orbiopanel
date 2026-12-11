@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { getTranslations } from "next-intl/server"
+import { Suspense } from "react"
 
 import { Dashboard } from "./dashboard"
 
@@ -8,5 +9,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function DashboardPage() {
-  return <Dashboard />
+  // The account usage card reads the selected account from the URL.
+  return (
+    <Suspense>
+      <Dashboard />
+    </Suspense>
+  )
 }

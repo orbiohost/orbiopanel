@@ -2,11 +2,15 @@ package jobs
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/netip"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/hibiken/asynq"
@@ -17,24 +21,56 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/agentclient"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/audit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/auth"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/crypto"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/dnscheck"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/mail"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/pdns"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/reqctx"
 )
 
 // ResetTokenTTL is how long a password reset link stays valid.
 const ResetTokenTTL = 30 * time.Minute
 
+// InviteTTL is how long a new user's first link stays valid.
+const InviteTTL = 72 * time.Hour
+
 // Worker holds the dependencies of task handlers.
 type Worker struct {
-	Pool      *pgxpool.Pool
-	Q         *sqlc.Queries
-	Redis     redis.UniversalClient
-	Agent     *agentclient.Client
+	Pool  *pgxpool.Pool
+	Q     *sqlc.Queries
+	Redis redis.UniversalClient
+	Agent *agentclient.Client
+	// DNS is PowerDNS's API (nil: DNS hosting off); deleting an account
+	// removes its zones there.
+	DNS *pdns.Client
+	// Jobs queues jobs the worker starts itself (scheduled backups).
+	Jobs      *Client
 	Mail      mail.Sender
 	Audit     *audit.Writer
 	Log       *slog.Logger
 	PublicURL string
+	// ServerIPs and Resolver drive the DNS check of new domains. A nil
+	// Resolver means the system resolver.
+	ServerIPs []netip.Addr
+	Resolver  dnscheck.Resolver
+	// Keys opens uploaded certificate keys. EdgeTLSAddr is Caddy's HTTPS
+	// listener, where the served certificates are checked; Probe replaces
+	// that check in tests.
+	Keys        *crypto.Keyring
+	EdgeTLSAddr string
+	Probe       func(ctx context.Context, host string) (*x509.Certificate, error)
+
+	// edgeSynced is set once the edge config has been re-sent after the
+	// worker started (stats need the per-host metrics a newer agent adds).
+	edgeSynced atomic.Bool
+}
+
+func (w *Worker) resolver() dnscheck.Resolver {
+	if w.Resolver != nil {
+		return w.Resolver
+	}
+	return net.DefaultResolver
 }
 
 // Mux registers handlers.
@@ -42,6 +78,28 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	m := asynq.NewServeMux()
 	m.HandleFunc(TypeDiagnostics, w.diagnostics)
 	m.HandleFunc(TypePasswordReset, w.passwordReset)
+	m.HandleFunc(TypeAccountApply, w.accountApply)
+	m.HandleFunc(TypeReconcile, w.reconcile)
+	m.HandleFunc(TypeLimitsApply, w.limitsApply)
+	m.HandleFunc(TypeCertCheck, w.certCheck)
+	m.HandleFunc(TypeCronCollect, w.cronCollect)
+	m.HandleFunc(TypeStatsCollect, w.statsCollect)
+	m.HandleFunc(TypeStatsHourly, w.statsHourly)
+	m.HandleFunc(TypeDbExport, w.dbJob)
+	m.HandleFunc(TypeDbImport, w.dbJob)
+	m.HandleFunc(TypeBackupRun, w.backupJob)
+	m.HandleFunc(TypeBackupRestore, w.backupJob)
+	m.HandleFunc(TypeBackupSchedule, w.backupSchedule)
+	m.HandleFunc(TypeFirewallSync, w.firewallSync)
+	m.HandleFunc(TypeMailSync, w.mailSync)
+	m.HandleFunc(TypeMalwareScan, w.malwareScan)
+	m.HandleFunc(TypeMalwareSchedule, w.malwareSchedule)
+	for _, t := range []string{TypeAppDeploy, TypeAppEdge, TypeAppRemove} {
+		m.HandleFunc(t, w.appJob)
+	}
+	for _, t := range []string{TypeWpInstall, TypeWpScan, TypeWpUpdate, TypeWpLsCache, TypeWpPurge} {
+		m.HandleFunc(t, w.wpJob)
+	}
 	return m
 }
 
@@ -147,16 +205,26 @@ func (w *Worker) passwordReset(ctx context.Context, t *asynq.Task) error {
 	if err != nil {
 		return err
 	}
+	ttl := ResetTokenTTL
+	if p.Invite {
+		if u.PasswordHash != nil {
+			return nil // joined in the meantime
+		}
+		ttl = InviteTTL
+	}
 	token := auth.NewToken()
 	if err := w.Q.CreatePasswordResetToken(ctx, sqlc.CreatePasswordResetTokenParams{
-		UserID: u.ID, TokenHash: auth.HashToken(token), ExpiresAt: time.Now().Add(ResetTokenTTL),
+		UserID: u.ID, TokenHash: auth.HashToken(token), ExpiresAt: time.Now().Add(ttl),
 	}); err != nil {
 		return err
 	}
 	// The token travels in the URL fragment, which browsers never send to servers
 	// or put in Referer headers; the page posts it in the request body.
 	link := w.PublicURL + "/reset-password#token=" + token
-	subject, body := mail.PasswordReset(u.Locale, u.Name, link, ResetTokenTTL)
+	subject, body := mail.PasswordReset(u.Locale, u.Name, link, ttl)
+	if p.Invite {
+		subject, body = mail.Invite(u.Locale, u.Name, u.Email, w.PublicURL, link, ttl)
+	}
 	if err := w.Mail.Send(ctx, u.Email, subject, body); err != nil {
 		w.Log.Error("mail.password_reset.failed", "user_id", u.ID, "err", err)
 		return err

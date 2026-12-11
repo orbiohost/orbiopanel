@@ -4,6 +4,806 @@
  */
 
 export interface paths {
+    "/api/v1/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List hosting accounts the caller can see */
+        get: operations["listAccounts"];
+        put?: never;
+        /** Create a hosting account */
+        post: operations["createAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a hosting account */
+        get: operations["getAccount"];
+        put?: never;
+        post?: never;
+        /** Delete a hosting account and all its files */
+        delete: operations["deleteAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's apps */
+        get: operations["listApps"];
+        put?: never;
+        /** Add an app to a hosting account (not deployed yet) */
+        post: operations["createApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An account's backup settings and snapshots */
+        get: operations["getBackups"];
+        /** Change an account's backup schedule and retention */
+        put: operations["updateBackups"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/backups/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Back up an account now */
+        post: operations["runBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/cron": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's cron jobs with their last run and next run times */
+        get: operations["listCronJobs"];
+        put?: never;
+        /** Add a cron job to a hosting account */
+        post: operations["createCronJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/databases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's databases, with current sizes */
+        get: operations["listDatabases"];
+        put?: never;
+        /** Create a database in a hosting account */
+        post: operations["createDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/db-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's database users */
+        get: operations["listDbUsers"];
+        put?: never;
+        /** Create a database user; the password is shown once */
+        post: operations["createDbUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/dns/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's DNS zones */
+        get: operations["listDNSZones"];
+        put?: never;
+        /** Add a DNS zone to a hosting account */
+        post: operations["createDNSZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a folder of the account's home */
+        get: operations["listFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Zip files and folders */
+        post: operations["archiveFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a text file for the editor (at most 5 MiB) */
+        get: operations["getFileContent"];
+        /** Save a whole file (create or replace) */
+        put: operations["saveFileContent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unzip into a new folder */
+        post: operations["extractArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a folder */
+        post: operations["createFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rename or move a file or folder */
+        post: operations["moveFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change permissions */
+        post: operations["chmodFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the trash, newest first (kept 7 days) */
+        get: operations["listTrash"];
+        put?: never;
+        /** Move files and folders to the trash */
+        post: operations["trashFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/trash/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete trash entries for good */
+        post: operations["deleteTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/trash/{trash_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a trash entry */
+        post: operations["restoreTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start an upload */
+        post: operations["createUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much of an upload has arrived */
+        get: operations["getUpload"];
+        put?: never;
+        post?: never;
+        /** Cancel an upload */
+        delete: operations["abortUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/files/uploads/{upload_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish an upload */
+        post: operations["completeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/mail/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's mail domains */
+        get: operations["listMailDomains"];
+        put?: never;
+        /** Add a mail domain to a hosting account */
+        post: operations["createMailDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/malware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An account's malware scans and findings */
+        get: operations["getMalware"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/malware/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan an account's home for malware now */
+        post: operations["scanMalware"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Give a hosting account another package */
+        put: operations["setAccountPackage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume a suspended hosting account */
+        post: operations["resumeAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry the last failed change to a hosting account */
+        post: operations["retryAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a site in a hosting account */
+        post: operations["createSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A hosting account's CPU, memory, network, disk I/O and disk use */
+        get: operations["getAccountStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend a hosting account */
+        post: operations["suspendAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get a ticket to open a terminal (step-up required) */
+        post: operations["openTerminal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a hosting account has and may have */
+        get: operations["getAccountUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Presets and runtime versions for new apps */
+        get: operations["getAppPresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app */
+        get: operations["getApp"];
+        /** Change an app's settings (takes effect on the next deploy) */
+        put: operations["updateApp"];
+        post?: never;
+        /** Delete an app */
+        delete: operations["deleteApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/deploy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build the app's branch and switch to it when healthy */
+        post: operations["deployApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/deploy-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a new deploy key for the app (replaces the old one) */
+        post: operations["createAppDeployKey"];
+        /** Remove the app's deploy key */
+        delete: operations["deleteAppDeployKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app's domains */
+        get: operations["listAppDomains"];
+        put?: never;
+        /** Point a domain at an app */
+        post: operations["addAppDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/domains/{domain_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop pointing a domain at an app */
+        delete: operations["deleteAppDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/env": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The names of an app's environment variables */
+        get: operations["listAppEnv"];
+        /** Replace an app's environment variables */
+        put: operations["setAppEnv"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/git-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app's deploy key, pinned host key and webhook */
+        get: operations["getAppGitAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/git-host-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget the Git server's pinned host key (the next deploy pins the key it sees) */
+        delete: operations["deleteAppGitHostKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app's releases */
+        get: operations["listAppReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/releases/{release_id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a kept release again and switch to it when healthy */
+        post: operations["rollbackApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app's CPU, memory, network and requests */
+        get: operations["getAppStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn on push-to-deploy with a new secret (replaces the old one) */
+        post: operations["createAppWebhook"];
+        /** Turn off push-to-deploy */
+        delete: operations["deleteAppWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -225,6 +1025,387 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backups/destination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the server's backups go (admins) */
+        get: operations["getBackupDestination"];
+        /** Choose where the server's backups go (admins; needs a recent sign-in) */
+        put: operations["setBackupDestination"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a folder inside a snapshot */
+        get: operations["listBackupFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a file, a folder or everything from a snapshot */
+        post: operations["restoreBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{id}/restore-database": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Load a database's dump from a snapshot over the database (needs a recent sign-in) */
+        post: operations["restoreBackupDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a schedule and show its next run times */
+        post: operations["previewCronSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a cron job and its run history */
+        delete: operations["deleteCronJob"];
+        options?: never;
+        head?: never;
+        /** Change a cron job, or turn it on or off */
+        patch: operations["updateCronJob"];
+        trace?: never;
+    };
+    "/api/v1/cron/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A cron job's recent runs with their output */
+        get: operations["listCronRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Drop a database and everything in it */
+        delete: operations["deleteDatabase"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dump a database to a new .sql.gz file in the account home */
+        post: operations["exportDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{id}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set which database users may use a database */
+        put: operations["setDatabaseGrants"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{id}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a .sql or .sql.gz file from the account home against a database */
+        post: operations["importDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/db-users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Drop a database user */
+        delete: operations["deleteDbUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/db-users/{id}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a database user a new random password, shown once */
+        post: operations["resetDbUserPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dns/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A DNS zone with its records */
+        get: operations["getDNSZone"];
+        put?: never;
+        post?: never;
+        /** Delete a DNS zone and all its records */
+        delete: operations["deleteDNSZone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dns/zones/{id}/dnssec": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn DNSSEC on or off for a zone */
+        put: operations["setDNSSEC"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dns/zones/{id}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import records from a zone file */
+        post: operations["importDNSZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dns/zones/{id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a record to a DNS zone */
+        post: operations["createDNSRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dns/zones/{id}/records/{record}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a record of a DNS zone */
+        put: operations["updateDNSRecord"];
+        post?: never;
+        /** Delete a record from a DNS zone */
+        delete: operations["deleteDNSRecord"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/domains/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a domain from its site */
+        delete: operations["deleteDomain"];
+        options?: never;
+        head?: never;
+        /** Turn a domain's redirect to the primary domain on or off */
+        patch: operations["updateDomain"];
+        trace?: never;
+    };
+    "/api/v1/domains/{id}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Use your own HTTPS certificate for a domain */
+        put: operations["uploadCertificate"];
+        /** Request (or retry) an automatic HTTPS certificate; checks DNS first */
+        post: operations["requestCertificate"];
+        /** Stop using an uploaded certificate (an automatic one is requested if DNS points here) */
+        delete: operations["deleteCertificate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/domains/{id}/dns-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check that a domain's A/AAAA records point to this server */
+        post: operations["checkDomainDNS"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/domains/{id}/primary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a domain its site's primary domain */
+        post: operations["makeDomainPrimary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/healthz": {
         parameters: {
             query?: never;
@@ -270,6 +1451,163 @@ export interface paths {
         get: operations["getJobLogs"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/aliases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change where an alias sends to */
+        put: operations["updateMailAlias"];
+        post?: never;
+        /** Delete an alias */
+        delete: operations["deleteMailAlias"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/domains/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A mail domain with its mailboxes and aliases */
+        get: operations["getMailDomain"];
+        put?: never;
+        post?: never;
+        /** Delete a mail domain with its mailboxes and all their mail (needs a recent sign-in) */
+        delete: operations["deleteMailDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/domains/{id}/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an alias or forwarder */
+        post: operations["createMailAlias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/domains/{id}/dns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The DNS records a mail domain needs, checked against the public DNS */
+        get: operations["checkMailDNS"];
+        put?: never;
+        /** Add the missing mail records to the domain's zone on this server */
+        post: operations["addMailDNS"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/domains/{id}/mailboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a mailbox */
+        post: operations["createMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/domains/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check in the public DNS that the domain is the customer's, and start accepting its mail */
+        post: operations["verifyMailDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/mailboxes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a mailbox's password, size or whether it may sign in */
+        put: operations["updateMailbox"];
+        post?: never;
+        /** Delete a mailbox and all its mail (needs a recent sign-in) */
+        delete: operations["deleteMailbox"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/mailboxes/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring a mailbox's mail back from a snapshot, into a new folder of the mailbox */
+        post: operations["restoreMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/malware/findings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quarantine, delete or ignore a finding */
+        post: operations["actOnMalwareFinding"];
         delete?: never;
         options?: never;
         head?: never;
@@ -551,6 +1889,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List packages */
+        get: operations["listPackages"];
+        put?: never;
+        /** Create a package */
+        post: operations["createPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a package and the limits of its accounts */
+        put: operations["updatePackage"];
+        post?: never;
+        /** Delete a package no account has */
+        delete: operations["deletePackage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/readyz": {
         parameters: {
             query?: never;
@@ -560,6 +1934,333 @@ export interface paths {
         };
         /** Readiness (loopback only) */
         get: operations["readyz"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/crowdsec": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CrowdSec's active decisions */
+        get: operations["getCrowdSec"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/crowdsec/decisions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Lift a CrowdSec decision */
+        delete: operations["deleteCrowdSecDecision"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/firewall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firewall's settings and blocked addresses */
+        get: operations["getFirewall"];
+        /** Turn the firewall on or off and set its open ports (needs a recent sign-in) */
+        put: operations["updateFirewall"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/firewall/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Block an address or network */
+        post: operations["createFirewallBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/firewall/blocks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Lift a block */
+        delete: operations["deleteFirewallBlock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The security checklist */
+        get: operations["getSecurityOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/security/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent panel sign-ins and failed attempts, all users */
+        get: operations["listSignIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List sites the caller can see */
+        get: operations["listSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Choices for creating and changing sites */
+        get: operations["getSiteOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a site with its domains */
+        get: operations["getSite"];
+        put?: never;
+        post?: never;
+        /** Delete a site (its files stay in the account home) */
+        delete: operations["deleteSite"];
+        options?: never;
+        head?: never;
+        /** Change a site's PHP version or document root */
+        patch: operations["updateSite"];
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write the site's web server config again (retry after a failure) */
+        post: operations["applySite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a domain to a site */
+        post: operations["addDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A site's requests and bandwidth (all its domains together) */
+        get: operations["getSiteStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/wordpress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WordPress on a site: version, plugins, themes, cache (as last checked) */
+        get: operations["getWordPress"];
+        put?: never;
+        /** Install WordPress and LiteSpeed Cache on a site; the admin password is shown once */
+        post: operations["installWordPress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/wordpress/lscache": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn LiteSpeed Cache on or off */
+        post: operations["setWordPressLsCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/wordpress/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Purge the site's page cache */
+        post: operations["purgeWordPressCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/wordpress/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read WordPress versions, plugins and themes again, and check for updates */
+        post: operations["scanWordPress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{id}/wordpress/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update WordPress core, plugins and themes */
+        post: operations["updateWordPress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Host CPU, memory, network and disk over time (admin) */
+        get: operations["getHostStats"];
         put?: never;
         post?: never;
         delete?: never;
@@ -602,10 +2303,246 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check every hosting account against the server and repair drift */
+        post: operations["reconcileAccounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List panel users: all for admins, their own customers for resellers */
+        get: operations["listUsers"];
+        put?: never;
+        /** Add a panel user and email them a link to choose a password */
+        post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a user who owns no hosting accounts and manages no users */
+        delete: operations["deleteUser"];
+        options?: never;
+        head?: never;
+        /** Change a user's name, role or reseller */
+        patch: operations["updateUser"];
+        trace?: never;
+    };
+    "/api/v1/users/{id}/allowance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a reseller may give out, and has */
+        get: operations["getAllowance"];
+        /** Set what a reseller may give out; accounts above it stay */
+        put: operations["setAllowance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn off a user's sign-in and end their sessions; their websites keep running */
+        post: operations["disableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn a user's sign-in on again */
+        post: operations["enableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email the link to choose a password again */
+        post: operations["inviteUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/reset-2fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove a user's authenticator app, passkeys and backup codes, for someone who lost them */
+        post: operations["resetUserTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccountBody: {
+            /** Format: date-time */
+            created_at: string;
+            /** @enum {string} */
+            desired_status: "active" | "suspended" | "deleted";
+            /** @description Suspended by an administrator: its reseller cannot resume or delete it */
+            held: boolean;
+            id: string;
+            /** @description Stable error code from the last failed change */
+            last_error?: string;
+            /** Format: int32 */
+            linux_uid: number;
+            /** @description The account's Linux user on the server */
+            linux_user: string;
+            name: string;
+            /** @description Has no package but keeps the limits of one it had */
+            own_limits: boolean;
+            owner: components["schemas"]["AccountOwner"];
+            package_id?: string;
+            /** @description Only in lists */
+            package_name?: string;
+            /**
+             * @description PHP version for new sites in this account
+             * @example 8.4
+             */
+            php_default: string;
+            /**
+             * @description Web server container state when last checked; empty before the first apply
+             * @example running
+             */
+            runtime_state?: string;
+            /** @enum {string} */
+            status: "provisioning" | "active" | "suspended" | "deleting" | "error";
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AccountChangeBody: {
+            account: components["schemas"]["AccountBody"];
+            job: components["schemas"]["JobBody"];
+        };
+        AccountDisk: {
+            /** @description False when the walk stopped early or skipped unreadable folders: used_bytes is then a lower bound */
+            complete: boolean;
+            /**
+             * Format: int64
+             * @description limits.disk_mb in bytes; 0 when there is no limit
+             */
+            limit_bytes: number;
+            /** Format: date-time */
+            measured_at: string;
+            /** Format: int64 */
+            used_bytes: number;
+        };
+        AccountOutBody: {
+            /** @description Measured hourly; absent until the first measurement */
+            disk?: components["schemas"]["AccountDisk"];
+            points: components["schemas"]["AccountPoint"][] | null;
+            range: string;
+            /**
+             * Format: int32
+             * @description Spacing of the points; a missing point means no data (gaps are not filled)
+             */
+            step_seconds: number;
+        };
+        AccountOwner: {
+            email: string;
+            id: string;
+            name: string;
+        };
+        AccountPoint: {
+            /**
+             * Format: double
+             * @description Of one CPU; above 100 when more than one is busy
+             */
+            cpu_percent?: number;
+            /** Format: double */
+            disk_read_bps?: number;
+            /** Format: double */
+            disk_write_bps?: number;
+            /** Format: int64 */
+            memory_bytes?: number;
+            /** Format: int64 */
+            memory_limit_bytes?: number;
+            /** Format: double */
+            net_rx_bps?: number;
+            /** Format: double */
+            net_tx_bps?: number;
+            /** Format: date-time */
+            t: string;
+        };
+        ActInBody: {
+            /**
+             * @description quarantine moves the file into ~/.quarantine where nothing can read it; ignore keeps it (a false alarm)
+             * @enum {string}
+             */
+            action: "quarantine" | "delete" | "ignore";
+        };
         ActivityItem: {
             action: string;
             /** Format: date-time */
@@ -621,16 +2558,772 @@ export interface components {
             items: components["schemas"]["ActivityItem"][] | null;
             next_cursor?: string;
         };
+        AddDomainInBody: {
+            /** @description Also add www.<name> */
+            add_www?: boolean;
+            /** @example shop.example.com */
+            name: string;
+        };
+        AddInBody: {
+            /** @description Also add www.<name> */
+            add_www?: boolean;
+            /** @example api.example.com */
+            name: string;
+        };
+        AddOutBody: {
+            /** Format: int64 */
+            added: number;
+        };
+        Allowance: {
+            /**
+             * Format: int64
+             * @description Hosting accounts
+             */
+            accounts: number;
+            /** Format: int64 */
+            apps?: number;
+            /**
+             * Format: int64
+             * @description The most CPU one account may have, in thousandths of a core
+             */
+            cpu_millis?: number;
+            /** Format: int64 */
+            databases?: number;
+            /**
+             * Format: int64
+             * @description Disk space of all accounts together, in MiB
+             */
+            disk_mb?: number;
+            /** Format: int64 */
+            mailboxes?: number;
+            /**
+             * Format: int64
+             * @description The most memory one account may have, in MiB
+             */
+            memory_mb?: number;
+            /** Format: int64 */
+            sites?: number;
+        };
+        AppBody: {
+            account_id: string;
+            build_cmd: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description The live release; null before the first successful deploy */
+            current_release_id: string | null;
+            /** @example main */
+            git_branch: string;
+            /** @example https://github.com/acme/shop-api.git */
+            git_url: string;
+            health_path: string;
+            id: string;
+            /** @example shop-api */
+            name: string;
+            preset: string;
+            release_cmd: string;
+            /** @enum {string} */
+            runtime: "node" | "python" | "ruby";
+            /** @example 24 */
+            runtime_version: string;
+            start_cmd: string;
+            /**
+             * @description new: never deployed; failed: the last deploy failed (an earlier release may still serve)
+             * @enum {string}
+             */
+            status: "new" | "deploying" | "running" | "failed" | "stopped";
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AppFields: {
+            /** @description Run in a build container; empty to skip */
+            build_cmd: string;
+            /** @example main */
+            git_branch: string;
+            /**
+             * @description https (public repositories) or SSH: ssh://git@host/path or git@host:path, cloned with the app's deploy key
+             * @example https://github.com/acme/shop-api.git
+             */
+            git_url: string;
+            /**
+             * @description Requested over HTTP before the app takes traffic; default /
+             * @example /
+             */
+            health_path: string;
+            /** @example node-npm */
+            preset: string;
+            /** @description Run before the new release starts (migrations); empty to skip */
+            release_cmd: string;
+            /**
+             * @description A version of the app's runtime from /apps/presets
+             * @example 24
+             */
+            runtime_version: string;
+            /** @description Starts the app; it must listen on $PORT */
+            start_cmd: string;
+        };
+        AppJobOutBody: {
+            app: components["schemas"]["AppBody"];
+            job: components["schemas"]["JobBody"];
+        };
+        AppOutBody: {
+            points: components["schemas"]["AppPoint"][] | null;
+            range: string;
+            /**
+             * Format: int32
+             * @description Spacing of the points; a missing point means no data (gaps are not filled)
+             */
+            step_seconds: number;
+            /** Format: int64 */
+            total_bytes: number;
+            /** Format: int64 */
+            total_requests: number;
+        };
+        AppPoint: {
+            /**
+             * Format: int64
+             * @description Response bytes sent
+             */
+            bytes: number;
+            /**
+             * Format: double
+             * @description Of one CPU, all the app's containers together
+             */
+            cpu_percent?: number;
+            /** Format: int64 */
+            memory_bytes?: number;
+            /** Format: int64 */
+            memory_limit_bytes?: number;
+            /** Format: double */
+            net_rx_bps?: number;
+            /** Format: double */
+            net_tx_bps?: number;
+            /**
+             * Format: int64
+             * @description Requests to the app's domains in the bucket
+             */
+            requests: number;
+            /** Format: date-time */
+            t: string;
+        };
+        AppPreset: {
+            build_cmd: string;
+            health_path: string;
+            /** @example node-npm */
+            key: string;
+            release_cmd: string;
+            /** @enum {string} */
+            runtime: "node" | "python" | "ruby";
+            start_cmd: string;
+        };
+        ArchiveInBody: {
+            /** @description The new zip file */
+            dest: string;
+            /** @description Files and folders of one folder */
+            paths: string[] | null;
+        };
+        ArchiveOutBody: {
+            entry: components["schemas"]["FileEntryBody"];
+            /** Format: int32 */
+            files: number;
+            /**
+             * Format: int32
+             * @description Symbolic links and special files left out
+             */
+            skipped: number;
+        };
+        AssignInBody: {
+            /** @description Empty: no package, the server's own limits */
+            package_id: string;
+        };
         BackupCodesOutBody: {
             /** @description Shown once. Each code works one time. */
             codes: string[] | null;
         };
+        BackupDestinationBody: {
+            access_key_id: string;
+            bucket: string;
+            /**
+             * @description Host name, or host:port; HTTPS
+             * @example s3.eu-central-003.backblazeb2.com
+             */
+            endpoint: string;
+            /** @description A secret key is stored (it is never shown) */
+            has_secret: boolean;
+            /** @description Plain HTTP (development servers only) */
+            insecure_http: boolean;
+            /** @description How snapshots name this destination */
+            key: string;
+            /** @enum {string} */
+            kind: "local" | "s3";
+            /** @description Folder in the bucket; each account's repository is <prefix>/<account> */
+            prefix: string;
+            region: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BackupSettingsBody: {
+            /** @description False when the server has no backup tool; the rest is still shown */
+            available: boolean;
+            /**
+             * @description Where backups go now: local, or s3:<endpoint>/<bucket>[/<prefix>]
+             * @example local
+             */
+            destination: string;
+            /**
+             * Format: int64
+             * @description Snapshots kept at an earlier destination; listed again if it is chosen again
+             */
+            elsewhere: number;
+            /** @description Back up every day at run_time */
+            enabled: boolean;
+            /** Format: int32 */
+            keep_daily: number;
+            /** Format: int32 */
+            keep_monthly: number;
+            /** Format: int32 */
+            keep_weekly: number;
+            last_error?: string;
+            /** Format: date-time */
+            last_finished_at?: string;
+            /** Format: date-time */
+            last_started_at?: string;
+            /** @enum {string} */
+            last_status?: "succeeded" | "failed";
+            /**
+             * @description HH:MM, UTC
+             * @example 03:30
+             */
+            run_time: string;
+            /** @description A backup has started and not finished */
+            running: boolean;
+        };
+        BackupSnapshotBody: {
+            /**
+             * Format: int64
+             * @description New data this snapshot stored
+             */
+            added_bytes: number;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Databases dumped into .orbio-backup/databases */
+            databases: string[] | null;
+            /** Format: int64 */
+            files: number;
+            id: string;
+            /** @description restic's snapshot id */
+            snapshot_id: string;
+            /** Format: int64 */
+            total_bytes: number;
+            /** @enum {string} */
+            trigger: "manual" | "schedule";
+        };
+        BlockInBody: {
+            /**
+             * @description An IPv4 or IPv6 address, or a network such as 198.51.100.0/24
+             * @example 203.0.113.7
+             */
+            address: string;
+            /**
+             * Format: int64
+             * @description Lift the block after this many hours; 0 keeps it until removed
+             */
+            hours?: number;
+            reason?: string;
+        };
+        CacheInBody: {
+            enabled: boolean;
+        };
+        CertBody: {
+            /** Format: date-time */
+            checked_at?: string;
+            issuer?: string;
+            last_error?: string;
+            /** Format: date-time */
+            not_after?: string;
+            /** Format: date-time */
+            requested_at: string;
+            /**
+             * @description acme: obtained and renewed automatically; uploaded: your own
+             * @enum {string}
+             */
+            source: "acme" | "uploaded";
+            /** @enum {string} */
+            status: "pending" | "issued" | "failed" | "expiring" | "expired";
+        };
+        ChmodInBody: {
+            /**
+             * Format: int32
+             * @description Permission bits, 0 to 0777 (511)
+             */
+            mode: number;
+            path: string;
+        };
         CodeInputBody: {
             code: string;
+        };
+        ContentOutBody: {
+            content: string;
+            entry: components["schemas"]["FileEntryBody"];
+            path: string;
+        };
+        CreateInBody: {
+            email: string;
+            /** @description Language of the invitation and the panel: en or hi */
+            locale?: string;
+            name: string;
+            /** @description The reseller who manages this user; admins only */
+            reseller_id?: string;
+            /** @description admin, reseller or user (the default); resellers can only add users */
+            role?: string;
+        };
+        CreateInBody1: {
+            /**
+             * @description 3–16 lowercase letters and digits, starting with a letter
+             * @example shop1
+             */
+            name: string;
+            /**
+             * Format: email
+             * @description Panel user who will own the account; defaults to you
+             */
+            owner_email?: string;
+            /** @description Package whose limits the account gets; empty for the server's own limits */
+            package_id?: string;
+        };
+        CreateInBody2: {
+            /** @description Also serve www.<domain> */
+            add_www?: boolean;
+            /** @description Document root relative to the account home; default sites/<domain>/public */
+            doc_root?: string;
+            /**
+             * @description Primary domain; internationalised names are accepted
+             * @example example.com
+             */
+            domain: string;
+            /**
+             * @description PHP version; empty string for a static site; omitted uses the account's default
+             * @example 8.4
+             */
+            php_version?: string;
+        };
+        CreateInBody3: {
+            /**
+             * @description Run with bash in the account's home, as its user, inside its container
+             * @example wp cron event run --due-now
+             */
+            command: string;
+            /** @description Default true */
+            enabled?: boolean;
+            notify_on_failure?: boolean;
+            /**
+             * @description Five fields (minute hour day month weekday) or @hourly, @daily, @weekly, @monthly, @yearly; UTC
+             * @example *\/15 * * * *
+             */
+            schedule: string;
+        };
+        CreateInBody4: {
+            /** @description Run in a build container; empty to skip */
+            build_cmd: string;
+            /** @example main */
+            git_branch: string;
+            /**
+             * @description https (public repositories) or SSH: ssh://git@host/path or git@host:path, cloned with the app's deploy key
+             * @example https://github.com/acme/shop-api.git
+             */
+            git_url: string;
+            /**
+             * @description Requested over HTTP before the app takes traffic; default /
+             * @example /
+             */
+            health_path: string;
+            /**
+             * @description a-z, 0-9 and -, starting with a letter
+             * @example shop-api
+             */
+            name: string;
+            /** @example node-npm */
+            preset: string;
+            /** @description Run before the new release starts (migrations); empty to skip */
+            release_cmd: string;
+            /**
+             * @description Cannot change later
+             * @enum {string}
+             */
+            runtime: "node" | "python" | "ruby";
+            /**
+             * @description A version of the app's runtime from /apps/presets
+             * @example 24
+             */
+            runtime_version: string;
+            /** @description Starts the app; it must listen on $PORT */
+            start_cmd: string;
+        };
+        CreateInBody5: {
+            /** @description Add A/AAAA records for the zone and www pointing at this server (default true) */
+            defaults?: boolean;
+            /** @example example.com */
+            name: string;
+        };
+        CreateInBody6: {
+            /** @description Add the missing MX, SPF, DKIM and DMARC records if the domain's zone is on this server (default true) */
+            dns?: boolean;
+            /** @example example.com */
+            name: string;
+        };
+        CreateInBody7: {
+            /**
+             * @description The part before the @
+             * @example ann
+             */
+            local: string;
+            password: string;
+            /**
+             * Format: int64
+             * @description Default 1024
+             */
+            quota_mb?: number;
+        };
+        CreateInBody8: {
+            /** @description Full addresses. For a mailbox's own address, list it too to keep a copy there */
+            destinations: string[] | null;
+            /**
+             * @description * for every address without a mailbox or alias of its own
+             * @example info
+             */
+            local: string;
+        };
+        CronJobBody: {
+            account_id: string;
+            /** @example wp cron event run --due-now */
+            command: string;
+            /** Format: date-time */
+            created_at: string;
+            enabled: boolean;
+            id: string;
+            last_run?: components["schemas"]["CronRunBody"];
+            /** @description The next few run times; empty when the job is off */
+            next_runs: string[] | null;
+            notify_on_failure: boolean;
+            /**
+             * @description Five fields or an @macro, in UTC
+             * @example *\/15 * * * *
+             */
+            schedule: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CronRunBody: {
+            /** Format: int32 */
+            exit_code?: number;
+            /** Format: date-time */
+            finished_at?: string;
+            /** Format: int64 */
+            id: number;
+            /** @description stdout and stderr together, the first 64 KiB; written by the job, so plain text only */
+            output?: string;
+            output_truncated: boolean;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * @description interrupted: no result, most likely because the container stopped during the run
+             * @enum {string}
+             */
+            status: "running" | "succeeded" | "failed" | "interrupted";
+        };
+        CrowdSecBody: {
+            /** @description False when the agent was started without --crowdsec */
+            available: boolean;
+            /**
+             * Format: int32
+             * @description Bouncers that enforce decisions; 0 means nothing is blocked; -1 unknown
+             */
+            bouncers: number;
+            decisions: components["schemas"]["CrowdSecDecisionBody"][] | null;
+            /** @description Over 1,000 decisions: only the first are listed */
+            truncated: boolean;
+        };
+        CrowdSecDecisionBody: {
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: int64 */
+            id: number;
+            /** @description crowdsec (a scenario on this server), cscli (by hand), CAPI or lists (community) */
+            origin: string;
+            scenario: string;
+            /** @description Ip, Range, Country, AS, ... */
+            scope: string;
+            /** @description ban, captcha, ... */
+            type: string;
+            value: string;
         };
         CsrfBody: {
             /** @description Send as X-CSRF-Token on every state-changing request. */
             csrf_token: string;
+        };
+        DatabaseBody: {
+            account_id: string;
+            /** Format: date-time */
+            created_at: string;
+            grants: components["schemas"]["DbGrantBody"][] | null;
+            id: string;
+            /**
+             * @description Full name, as used to connect
+             * @example shop_wp
+             */
+            name: string;
+            /**
+             * Format: int64
+             * @description Data and indexes, as last measured
+             */
+            size_bytes: number;
+            /** Format: date-time */
+            size_checked_at?: string;
+        };
+        DbGrantBody: {
+            /** @enum {string} */
+            access: "all" | "read_only";
+            user_id: string;
+            /** @example shop_app */
+            user_name: string;
+        };
+        DbJobOutBody: {
+            job: components["schemas"]["JobBody"];
+            /** @description The dump file, relative to the account home */
+            path: string;
+        };
+        DbPasswordOutBody: {
+            /** @description Shown once; the panel does not keep it */
+            password: string;
+            user: components["schemas"]["DbUserBody"];
+        };
+        DbUserBody: {
+            account_id: string;
+            /** Format: date-time */
+            created_at: string;
+            grants: components["schemas"]["DbUserGrantBody"][] | null;
+            id: string;
+            /**
+             * @description Full name, as used to connect
+             * @example shop_app
+             */
+            name: string;
+        };
+        DbUserGrantBody: {
+            /** @enum {string} */
+            access: "all" | "read_only";
+            database_id: string;
+            /** @example shop_wp */
+            database_name: string;
+        };
+        DeleteInBody: {
+            /** @description Must equal the user's email */
+            confirm: string;
+        };
+        DeleteInBody1: {
+            /**
+             * @description Must equal the account name
+             * @example shop1
+             */
+            confirm: string;
+        };
+        DeleteInBody2: {
+            /**
+             * @description Must equal the site's primary domain
+             * @example example.com
+             */
+            confirm: string;
+        };
+        DeployInBody: {
+            /** @description A full commit SHA on the app's branch; empty: the branch's newest commit */
+            commit?: string;
+        };
+        DeployKeyBody: {
+            /** Format: date-time */
+            created_at: string;
+            /** @example SHA256:... */
+            fingerprint: string;
+            /** @description Add this to the repository as a read-only deploy key */
+            public_key: string;
+        };
+        DnsImportProblem: {
+            code: string;
+            /**
+             * Format: int64
+             * @description Line of the zone file; 0 for the file as a whole
+             */
+            line: number;
+        };
+        DnsImportRecord: {
+            content: string;
+            /** @description The zone already has this record; it is left as it is */
+            exists: boolean;
+            /** Format: int64 */
+            line: number;
+            name: string;
+            /** Format: int64 */
+            priority?: number;
+            /** Format: int64 */
+            ttl: number;
+            type: string;
+        };
+        DnsImportResult: {
+            /** Format: int64 */
+            added: number;
+            /** @description Lines that are wrong; nothing is imported while there are any */
+            errors: components["schemas"]["DnsImportProblem"][] | null;
+            records: components["schemas"]["DnsImportRecord"][] | null;
+            /**
+             * Format: int64
+             * @description Records that replace would delete
+             */
+            removed: number;
+            /** @description Lines left out on purpose (SOA, apex NS, other types and classes, repeats) */
+            skipped: components["schemas"]["DnsImportProblem"][] | null;
+            /**
+             * Format: int64
+             * @description Records the zone would have afterwards
+             */
+            total: number;
+        };
+        DnsKeysBody: {
+            /** @description The key-signing keys, for registrars that ask for keys instead */
+            dnskey: string[] | null;
+            /** @description DS records (SHA-256), as most registrars ask for them */
+            ds: string[] | null;
+            /** @description PowerDNS could not be asked; try again later */
+            unavailable: boolean;
+        };
+        DnsOutBody: {
+            records: components["schemas"]["MailRecordBody"][] | null;
+            /** @description The domain's zone on this server, if it has one */
+            zone_id?: string;
+        };
+        DnsRecordBody: {
+            /**
+             * @description Host names end with a dot; TXT is the text itself, unquoted
+             * @example 203.0.113.7
+             */
+            content: string;
+            id: string;
+            /**
+             * @description Relative to the zone; @ is the zone itself
+             * @example www
+             */
+            name: string;
+            /**
+             * Format: int64
+             * @description MX and SRV only
+             */
+            priority?: number;
+            /**
+             * Format: int64
+             * @example 3600
+             */
+            ttl: number;
+            /** @enum {string} */
+            type: "A" | "AAAA" | "CNAME" | "MX" | "TXT" | "SRV" | "CAA" | "NS";
+        };
+        DnsRecordIn: {
+            /**
+             * @description MX, CNAME, NS: a host name (a single label is inside the zone, @ is the zone); SRV: weight port target; CAA: flags tag "value"
+             * @example 203.0.113.7
+             */
+            content: string;
+            /**
+             * @description @ (or empty) for the zone itself, a relative name, or a name inside the zone
+             * @example www
+             */
+            name: string;
+            /**
+             * Format: int64
+             * @description Required for MX and SRV, refused for the others
+             */
+            priority?: number;
+            /**
+             * Format: int64
+             * @description 60 to 86400 seconds; default 3600
+             */
+            ttl?: number;
+            /** @enum {string} */
+            type: "A" | "AAAA" | "CNAME" | "MX" | "TXT" | "SRV" | "CAA" | "NS";
+        };
+        DnsZoneBody: {
+            account_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Whether the zone is signed */
+            dnssec: boolean;
+            id: string;
+            /** @example example.com */
+            name: string;
+            /**
+             * Format: int64
+             * @description How many records the zone has (besides SOA and NS)
+             */
+            records: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DnsZoneDetail: {
+            /** @description For a signed zone: what to give the registrar */
+            keys?: components["schemas"]["DnsKeysBody"];
+            /**
+             * Format: int64
+             * @description How many records the zone may have
+             */
+            limit: number;
+            /** @description Give these to the domain's registrar */
+            nameservers: string[] | null;
+            records: components["schemas"]["DnsRecordBody"][] | null;
+            zone: components["schemas"]["DnsZoneBody"];
+        };
+        DomainBody: {
+            /** @description HTTPS certificate; absent until one is requested (after the DNS check passes) or uploaded */
+            certificate?: components["schemas"]["CertBody"];
+            /** Format: date-time */
+            created_at: string;
+            /** @example münchen.de */
+            display_name: string;
+            /** @description Last DNS check; absent until the first one */
+            dns?: components["schemas"]["Result"];
+            /** Format: date-time */
+            dns_checked_at?: string;
+            id: string;
+            is_primary: boolean;
+            /**
+             * @description Stored name (punycode for internationalised names)
+             * @example xn--mnchen-3ya.de
+             */
+            name: string;
+            /** @description Visitors are sent to the site's primary domain */
+            redirect_to_primary: boolean;
+        };
+        DomainPatchInBody: {
+            /** @description Send this domain's visitors to the site's primary domain (301) */
+            redirect_to_primary: boolean;
+        };
+        DomainsOutBody: {
+            items: components["schemas"]["DomainBody"][] | null;
+        };
+        EmptyInBody: {
+            /** @description Empty the whole trash (ids must be empty) */
+            all?: boolean;
+            ids?: string[] | null;
+        };
+        EmptyOutBody: {
+            /** Format: int32 */
+            deleted: number;
+        };
+        EnvOutBody: {
+            /** @description Names only; values are never returned */
+            items: components["schemas"]["EnvVarBody"][] | null;
+            /** @description The restart that applies the change, if the app was running and not deploying */
+            job?: components["schemas"]["JobBody"];
+        };
+        EnvVarBody: {
+            name: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -673,11 +3366,182 @@ export interface components {
              */
             type: string;
         };
+        ExtractInBody: {
+            /** @description A new folder to unpack into */
+            dest: string;
+            /** @description The zip file */
+            path: string;
+        };
+        ExtractOutBody: {
+            /** Format: int32 */
+            files: number;
+            /**
+             * Format: int32
+             * @description Symbolic links and special files left out
+             */
+            skipped: number;
+        };
+        FailedIPBody: {
+            /** Format: int64 */
+            attempts: number;
+            /** @description Already inside a blocked address or network */
+            blocked: boolean;
+            ip: string;
+            /** Format: date-time */
+            last_at: string;
+        };
+        FileEntryBody: {
+            /** @enum {string} */
+            kind: "file" | "dir" | "symlink" | "other";
+            /** @description Where a symbolic link points */
+            link_target?: string;
+            /**
+             * Format: int32
+             * @description Permission bits, e.g. 420 (0644)
+             */
+            mode: number;
+            /** Format: date-time */
+            modified_at: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Bytes; 0 for folders
+             */
+            size: number;
+            version: string;
+        };
+        FileEntryOutBody: {
+            entry: components["schemas"]["FileEntryBody"];
+        };
+        FilesOutBody: {
+            entries: components["schemas"]["FileEntryBody"][] | null;
+            path: string;
+            truncated: boolean;
+        };
+        FirewallBlockBody: {
+            /** @example 203.0.113.0/24 */
+            address: string;
+            /** Format: date-time */
+            created_at: string;
+            created_by?: string;
+            /**
+             * Format: date-time
+             * @description When the block lifts; absent for permanent blocks
+             */
+            expires_at?: string;
+            id: string;
+            reason: string;
+        };
+        FirewallBody: {
+            /** @description The agent's table exists right now */
+            active: boolean;
+            /** @description Open whatever the settings say: SSH, 80 and 443, and the mail ports when this server handles mail */
+            always_tcp_ports: number[] | null;
+            /** Format: date-time */
+            applied_at?: string;
+            apply_error?: string;
+            /** @description False when the agent does not manage a firewall (--firewall unset) */
+            available: boolean;
+            /** Format: int64 */
+            block_limit: number;
+            blocks: components["schemas"]["FirewallBlockBody"][] | null;
+            enabled: boolean;
+            tcp_ports: number[] | null;
+            udp_ports: number[] | null;
+        };
         ForgotInputBody: {
             email: string;
         };
+        GetOutBody: {
+            /** @description Why it cannot be installed now (an error code) */
+            blocker?: string;
+            can_install: boolean;
+            /** @description Absent when WordPress was never installed on the site */
+            install?: components["schemas"]["WpBody"];
+        };
+        GitAccessBody: {
+            deploy_key?: components["schemas"]["DeployKeyBody"];
+            /** @description Set once an SSH deploy has pinned it */
+            host_key?: components["schemas"]["HostKeyBody"];
+            /** @description The repository URL uses SSH and needs the deploy key */
+            ssh: boolean;
+            /** @description Set while deploy on push is on */
+            webhook?: components["schemas"]["WebhookBody"];
+        };
+        GrantsInBody: {
+            /** @description Every user that should have access; users left out get none */
+            grants: components["schemas"]["Item"][] | null;
+        };
         HealthOutBody: {
             status: string;
+        };
+        HostKeyBody: {
+            fingerprint: string;
+            /** @description The Git server's host key, pinned on the first SSH deploy */
+            key: string;
+        };
+        HostOutBody: {
+            points: components["schemas"]["HostPoint"][] | null;
+            range: string;
+            /**
+             * Format: int32
+             * @description Spacing of the points; a missing point means no data (gaps are not filled)
+             */
+            step_seconds: number;
+        };
+        HostPoint: {
+            /**
+             * Format: double
+             * @description Of all CPUs, 0-100
+             */
+            cpu_percent?: number;
+            /** Format: int64 */
+            disk_total_bytes?: number;
+            /**
+             * Format: int64
+             * @description Of the filesystem holding the account homes
+             */
+            disk_used_bytes?: number;
+            /** Format: double */
+            load1?: number;
+            /** Format: int64 */
+            memory_total_bytes?: number;
+            /** Format: int64 */
+            memory_used_bytes?: number;
+            /**
+             * Format: double
+             * @description Bytes per second received
+             */
+            net_rx_bps?: number;
+            /**
+             * Format: double
+             * @description Bytes per second sent
+             */
+            net_tx_bps?: number;
+            /**
+             * Format: date-time
+             * @description Start of the bucket
+             */
+            t: string;
+        };
+        ImportInBody: {
+            /**
+             * @description A .sql or .sql.gz file in the account home (upload it with the file manager)
+             * @example backups/site.sql.gz
+             */
+            path: string;
+        };
+        InBody: {
+            /** @description Sign the zone. Turning it off while the registrar still has the DS record makes the domain fail to resolve. */
+            enabled: boolean;
+        };
+        InBody1: {
+            /** @description Only show what would happen */
+            dry_run?: boolean;
+            /** @description Delete the zone's records that are not in the file (default: add to them) */
+            replace?: boolean;
+            /** @description The zone in BIND format; names without a dot are relative to the zone */
+            text: string;
         };
         InfoOutBody: {
             agent_version: string;
@@ -698,6 +3562,34 @@ export interface components {
             /** Format: int64 */
             uptime_seconds: number;
         };
+        InstallInBody: {
+            /** @example me@example.com */
+            admin_email: string;
+            /**
+             * @description Not "admin": a guessable name invites attacks
+             * @example editor
+             */
+            admin_user: string;
+            /**
+             * @description Language WordPress is installed in; default en_US
+             * @enum {string}
+             */
+            locale?: "en_US" | "hi_IN";
+            /** @example My blog */
+            title: string;
+        };
+        InstallOutBody: {
+            /** @description Shown once; never stored */
+            admin_password: string;
+            admin_user: string;
+            install: components["schemas"]["WpBody"];
+            job: components["schemas"]["JobBody"];
+        };
+        Item: {
+            /** @enum {string} */
+            access: "all" | "read_only";
+            user_id: string;
+        };
         JobBody: {
             /** Format: date-time */
             created_at: string;
@@ -713,8 +3605,123 @@ export interface components {
             /** @enum {string} */
             status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
         };
+        JobOutBody: {
+            job: components["schemas"]["JobBody"];
+        };
+        Limits: {
+            /**
+             * Format: int64
+             * @description Missing: 10
+             */
+            apps?: number;
+            /**
+             * Format: int64
+             * @description CPU of the web server, and of each app, in thousandths of a core; missing: 1000
+             */
+            cpu_millis?: number;
+            /**
+             * Format: int64
+             * @description Missing: as many as the server allows
+             */
+            databases?: number;
+            /**
+             * Format: int64
+             * @description Disk space in MiB; missing: no limit
+             */
+            disk_mb?: number;
+            /**
+             * Format: int64
+             * @description Missing: as many as the server allows
+             */
+            mailboxes?: number;
+            /**
+             * Format: int64
+             * @description Memory of the web server, and of each app, in MiB; missing: 1024
+             */
+            memory_mb?: number;
+            /**
+             * Format: int64
+             * @description Missing: as many as the server allows
+             */
+            sites?: number;
+        };
+        ListDBOutBody: {
+            items: components["schemas"]["DatabaseBody"][] | null;
+            /**
+             * Format: int64
+             * @description How many databases this account may have
+             */
+            limit: number;
+        };
         ListOutBody: {
             items: components["schemas"]["PasskeyItem"][] | null;
+        };
+        ListOutBody1: {
+            items: components["schemas"]["UserBody"][] | null;
+        };
+        ListOutBody2: {
+            items: components["schemas"]["AccountBody"][] | null;
+        };
+        ListOutBody3: {
+            /** @description Whether the server's file system stops an account at its disk limit; otherwise use is only measured */
+            disk_enforced: boolean;
+            items: components["schemas"]["PackageBody"][] | null;
+        };
+        ListOutBody4: {
+            items: components["schemas"]["SiteBody"][] | null;
+        };
+        ListOutBody5: {
+            entries: components["schemas"]["FileEntryBody"][] | null;
+            /**
+             * Format: int32
+             * @description Entries not shown because their names are not valid UTF-8
+             */
+            hidden: number;
+            path: string;
+            /** @description The folder holds more than 10,000 entries; only the first are listed */
+            truncated: boolean;
+        };
+        ListOutBody6: {
+            items: components["schemas"]["CronJobBody"][] | null;
+            /**
+             * Format: int64
+             * @description How many jobs this account may have
+             */
+            limit: number;
+            /**
+             * @description The time zone schedules are read in
+             * @example UTC
+             */
+            timezone: string;
+        };
+        ListOutBody7: {
+            items: components["schemas"]["AppBody"][] | null;
+            /**
+             * Format: int64
+             * @description How many apps this account may have
+             */
+            limit: number;
+        };
+        ListOutBody8: {
+            /** @description Whether this server hosts DNS */
+            enabled: boolean;
+            items: components["schemas"]["DnsZoneBody"][] | null;
+            /** Format: int64 */
+            limit: number;
+            nameservers: string[] | null;
+            /** @description New zones point their name and www here */
+            server_ips: string[] | null;
+        };
+        ListOutBody9: {
+            /** @description Whether this server handles mail */
+            enabled: boolean;
+            hostname: string;
+            items: components["schemas"]["MailDomainBody"][] | null;
+            /** Format: int64 */
+            limit: number;
+        };
+        ListUsersOutBody: {
+            items: components["schemas"]["DbUserBody"][] | null;
         };
         LogLine: {
             /** Format: date-time */
@@ -745,6 +3752,109 @@ export interface components {
         LogsOutBody: {
             items: components["schemas"]["LogLine"][] | null;
         };
+        MailAliasBody: {
+            /** Format: date-time */
+            created_at: string;
+            destinations: string[] | null;
+            id: string;
+            /**
+             * @description * for every address without a mailbox or alias of its own
+             * @example info
+             */
+            local: string;
+        };
+        MailDomainBody: {
+            account_id: string;
+            /** Format: int64 */
+            aliases: number;
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            /** Format: int64 */
+            mailboxes: number;
+            /** @example example.com */
+            name: string;
+            /** @description Whether the domain is known to be the customer's; the server accepts its mail only then */
+            verified: boolean;
+            /** @description For a TXT record that shows the domain is yours */
+            verify_token: string;
+        };
+        MailDomainDetail: {
+            aliases: components["schemas"]["MailAliasBody"][] | null;
+            domain: components["schemas"]["MailDomainBody"];
+            /** @description The mail server's name, for mail programs */
+            hostname: string;
+            mailboxes: components["schemas"]["MailboxBody"][] | null;
+            /** @description Where to read mail in the browser; empty if there is no webmail */
+            webmail_url: string;
+        };
+        MailRecordBody: {
+            content: string;
+            /** @example orbio._domainkey.example.com */
+            name: string;
+            /** Format: int64 */
+            priority?: number;
+            /** @enum {string} */
+            purpose: "mx" | "spf" | "dkim" | "dmarc";
+            /**
+             * @description What the public DNS says now
+             * @enum {string}
+             */
+            status: "ok" | "missing" | "different" | "error";
+            /** @enum {string} */
+            type: "MX" | "TXT";
+        };
+        MailboxBody: {
+            /** @example ann@example.com */
+            address: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description False: mail still arrives, but the mailbox cannot sign in or send */
+            enabled: boolean;
+            id: string;
+            /** @example ann */
+            local: string;
+            /** Format: int64 */
+            messages?: number;
+            /** Format: int64 */
+            quota_mb: number;
+            /**
+             * Format: int64
+             * @description Absent when the mail server could not be asked
+             */
+            used_bytes?: number;
+        };
+        MalwareFindingBody: {
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            /** @description Relative to the home */
+            path: string;
+            quarantine_path?: string;
+            signature: string;
+            /** @enum {string} */
+            status: "open" | "quarantined" | "deleted" | "ignored" | "gone";
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MalwareScanBody: {
+            /** @description ClamAV and signature versions */
+            engine?: string;
+            error?: string;
+            /** Format: date-time */
+            finished_at?: string;
+            id: string;
+            /** Format: int32 */
+            infected_files: number;
+            /** Format: int64 */
+            scanned_files: number;
+            /** Format: date-time */
+            started_at: string;
+            /** @enum {string} */
+            status: "running" | "clean" | "infected" | "failed";
+            /** @enum {string} */
+            trigger: "manual" | "schedule";
+        };
         MeBody: {
             email: string;
             has_password: boolean;
@@ -771,6 +3881,18 @@ export interface components {
         MfaOutBody: {
             methods: ("totp" | "passkey" | "backup_code")[] | null;
         };
+        MoveInBody: {
+            from: string;
+            /** @description New path; nothing is ever replaced */
+            to: string;
+        };
+        NameInBody: {
+            /**
+             * @description Lower-case letters, digits and _; the account name and _ are put in front
+             * @example wp
+             */
+            name: string;
+        };
         NotifItem: {
             body: string;
             /** Format: date-time */
@@ -786,6 +3908,38 @@ export interface components {
             items: components["schemas"]["NotifItem"][] | null;
             /** Format: int64 */
             unread: number;
+        };
+        OptionsOutBody: {
+            /** @description PHP versions sites can use on this server */
+            php_versions: string[] | null;
+            /** @description This server's public addresses, for DNS records; empty when not configured */
+            server_ips: string[] | null;
+        };
+        OutBody: {
+            allowance: components["schemas"]["Allowance"];
+            /** @description What the reseller's accounts may use together */
+            given: components["schemas"]["UsedBody"];
+        };
+        OutBody1: {
+            /** Format: date-time */
+            expires_at: string;
+            ticket: string;
+        };
+        PackageBody: {
+            /**
+             * Format: int64
+             * @description Hosting accounts with this package
+             */
+            accounts: number;
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            limits: components["schemas"]["Limits"];
+            name: string;
+        };
+        PackageInput: {
+            limits: components["schemas"]["Limits"];
+            name: string;
         };
         PasskeyItem: {
             /** Format: date-time */
@@ -818,6 +3972,43 @@ export interface components {
             /** @enum {string} */
             theme?: "light" | "dark" | "system";
         };
+        PathInBody: {
+            path: string;
+        };
+        PathsInBody: {
+            paths: string[] | null;
+        };
+        PresetsOutBody: {
+            /** @description Node.js major versions this server offers; empty when apps are off (also in runtimes) */
+            node_versions: string[] | null;
+            presets: components["schemas"]["AppPreset"][] | null;
+            runtimes: components["schemas"]["RuntimeOut"][] | null;
+        };
+        PreviewInBody: {
+            /** @example 0 3 * * mon-fri */
+            schedule: string;
+        };
+        PreviewOutBody: {
+            next_runs: string[] | null;
+            /** @description As it will be stored: names become numbers */
+            schedule: string;
+        };
+        PutInBody: {
+            /** @description The whole set: names left out are removed */
+            vars: components["schemas"]["VarIn"][] | null;
+        };
+        PutInBody1: {
+            access_key_id?: string;
+            bucket?: string;
+            endpoint?: string;
+            insecure_http?: boolean;
+            /** @enum {string} */
+            kind: "local" | "s3";
+            prefix?: string;
+            region?: string;
+            /** @description Empty keeps the stored one */
+            secret_access_key?: string;
+        };
         PwInBody: {
             current_password?: string;
             new_password: string;
@@ -842,6 +4033,36 @@ export interface components {
             };
             name: string;
         };
+        ReleaseBody: {
+            commit_message: string;
+            /** @description Empty until the clone has finished */
+            commit_sha: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Why the release failed, readable */
+            error?: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            id: string;
+            /** @description The deploy job, with its build log */
+            job_id: string | null;
+            /** Format: int32 */
+            number: number;
+            /**
+             * Format: date-time
+             * @description When it went live
+             */
+            started_at: string | null;
+            /**
+             * @description retired: kept for rollback; pruned: its folder was removed
+             * @enum {string}
+             */
+            status: "building" | "ready" | "failed" | "live" | "retired" | "pruned";
+        };
+        ReleasesOutBody: {
+            /** @description Newest first, at most 50 */
+            items: components["schemas"]["ReleaseBody"][] | null;
+        };
         RenameInBody: {
             name: string;
         };
@@ -849,9 +4070,91 @@ export interface components {
             new_password: string;
             token: string;
         };
+        RestoreDBInBody: {
+            /** @description One of the snapshot's databases (without the account prefix) */
+            database: string;
+        };
+        RestoreInBody: {
+            /** @description Restore here instead of the original path */
+            to?: string;
+        };
+        RestoreInBody1: {
+            /** @description The id of one of the account's backup snapshots */
+            snapshot_id: string;
+        };
+        RestoreInBody2: {
+            /** @description Put the files back in place, replacing the current ones (needs a recent sign-in). Otherwise they go to a new restored-<snapshot> folder. */
+            overwrite?: boolean;
+            /** @description A file or folder relative to the home; empty restores everything */
+            path?: string;
+        };
+        RestoreOutBody: {
+            path: string;
+        };
+        Result: {
+            /** @description IPv4 addresses the name resolves to */
+            a: string[] | null;
+            /** @description IPv6 addresses the name resolves to */
+            aaaa: string[] | null;
+            /** @enum {string} */
+            error?: "timeout" | "lookup_failed";
+            /** @description This server's public addresses: what the records should point to */
+            expected: string[] | null;
+            /** @enum {string} */
+            status: "ok" | "mismatch" | "missing" | "unconfigured" | "error";
+        };
         RevokedOutBody: {
             /** Format: int64 */
             revoked: number;
+        };
+        RunsOutBody: {
+            /** @description The newest 20 runs, newest first */
+            items: components["schemas"]["CronRunBody"][] | null;
+        };
+        RuntimeOut: {
+            /** @enum {string} */
+            runtime: "node" | "python" | "ruby";
+            /** @description Versions this server offers, newest last; empty when the runtime is off here */
+            versions: string[] | null;
+        };
+        SaveInBody: {
+            /** @description The whole file, at most 5 MiB of UTF-8 */
+            content: string;
+            /** @description Create a new file; fails with path_exists if it exists */
+            create?: boolean;
+            path: string;
+            /** @description The version the edit started from; a changed file fails with file_changed */
+            version?: string;
+        };
+        SecurityCheck: {
+            /**
+             * Format: int64
+             * @description How many things need attention (admins, updates, certificates, accounts)
+             */
+            count: number;
+            /** @enum {string} */
+            id: "admins_mfa" | "firewall" | "ssh_root_login" | "ssh_password_auth" | "updates" | "reboot" | "certificates" | "backups" | "malware" | "crowdsec";
+            /** @description What needs attention, e.g. admin emails */
+            items?: string[] | null;
+            /** @enum {string} */
+            status: "pass" | "warn" | "fail" | "unknown";
+            /** @description The setting found, e.g. sshd's PermitRootLogin */
+            value?: string;
+        };
+        SecurityOverview: {
+            checks: components["schemas"]["SecurityCheck"][] | null;
+            /** Format: int64 */
+            passed: number;
+            /**
+             * Format: int64
+             * @description Passed checks out of those that could be checked, 0-100
+             */
+            score: number;
+            /**
+             * Format: int64
+             * @description Checks that could be made (unknown ones are left out)
+             */
+            total: number;
         };
         SessionBody: {
             csrf_token: string;
@@ -875,11 +4178,350 @@ export interface components {
         SessionsOutBody: {
             items: components["schemas"]["SessionItem"][] | null;
         };
+        SettingsOutBody: {
+            settings: components["schemas"]["BackupSettingsBody"];
+            /** @description Newest first */
+            snapshots: components["schemas"]["BackupSnapshotBody"][] | null;
+        };
         SetupOutBody: {
             /** @description Render as a QR code in the browser. */
             otpauth_uri: string;
             /** @description Base32 secret for manual entry. */
             secret: string;
+        };
+        SignInBody: {
+            /** Format: date-time */
+            at: string;
+            email: string;
+            id: string;
+            ip?: string;
+            /** @enum {string} */
+            method: "password" | "passkey" | "totp" | "backup_code";
+            /** @enum {string} */
+            result: "success" | "mfa_required" | "bad_credentials" | "bad_mfa" | "locked" | "disabled" | "rate_limited";
+            user_agent: string;
+        };
+        SignInsOutBody: {
+            /** @description Newest first, at most 100 */
+            events: components["schemas"]["SignInBody"][] | null;
+            /** Format: int64 */
+            failed_24h: number;
+            /** Format: int64 */
+            succeeded_24h: number;
+            /** @description Most failed attempts in the last 24 hours */
+            top_failed_ips: components["schemas"]["FailedIPBody"][] | null;
+        };
+        SiteAccount: {
+            id: string;
+            /** @description Stable error code from the account's last failed change */
+            last_error?: string;
+            name: string;
+            /** @enum {string} */
+            status: "provisioning" | "active" | "suspended" | "deleting" | "error";
+        };
+        SiteBody: {
+            account_id: string;
+            account_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * @description Document root, relative to the account home
+             * @example sites/example.com/public
+             */
+            doc_root: string;
+            /** Format: int32 */
+            domain_count: number;
+            id: string;
+            /**
+             * @description PHP version; empty for a static site
+             * @example 8.4
+             */
+            php_version: string;
+            /** @example example.com */
+            primary_domain: string;
+            /** @example example.com */
+            primary_domain_display: string;
+            /** @enum {string} */
+            status: "provisioning" | "active" | "deleting" | "error";
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SiteChangeBody: {
+            job: components["schemas"]["JobBody"];
+            site: components["schemas"]["SiteBody"];
+        };
+        SiteDetail: {
+            account: components["schemas"]["SiteAccount"];
+            domains: components["schemas"]["DomainBody"][] | null;
+            site: components["schemas"]["SiteBody"];
+        };
+        SiteOutBody: {
+            points: components["schemas"]["SitePoint"][] | null;
+            range: string;
+            /**
+             * Format: int32
+             * @description Spacing of the points; a missing point means no data (gaps are not filled)
+             */
+            step_seconds: number;
+            /** Format: int64 */
+            total_bytes: number;
+            /** Format: int64 */
+            total_requests: number;
+        };
+        SitePoint: {
+            /**
+             * Format: int64
+             * @description Response bytes sent
+             */
+            bytes: number;
+            /** Format: int64 */
+            requests: number;
+            /** Format: date-time */
+            t: string;
+        };
+        StateOutBody: {
+            /** @description False when the server has no scanner */
+            available: boolean;
+            /** @description Open and quarantined findings, and others from the last 30 days */
+            findings: components["schemas"]["MalwareFindingBody"][] | null;
+            running: boolean;
+            /** @description The last 10, newest first */
+            scans: components["schemas"]["MalwareScanBody"][] | null;
+        };
+        TrashEntryBody: {
+            /** Format: date-time */
+            deleted_at: string;
+            id: string;
+            /** @enum {string} */
+            kind: "file" | "dir" | "symlink" | "other";
+            original_path: string;
+            /** Format: int64 */
+            size: number;
+        };
+        TrashListOutBody: {
+            items: components["schemas"]["TrashEntryBody"][] | null;
+            truncated: boolean;
+        };
+        TrashOutBody: {
+            ids: string[] | null;
+        };
+        UpdateInBody: {
+            name: string;
+            /** @description Admins only; empty for none */
+            reseller_id?: string;
+            /** @description Admins only */
+            role?: string;
+        };
+        UpdateInBody1: {
+            /** @description New document root relative to the account home */
+            doc_root?: string;
+            /**
+             * @description New PHP version; empty string makes the site static
+             * @example 8.4
+             */
+            php_version?: string;
+        };
+        UpdateInBody2: {
+            /** @description Update WordPress itself to the newest version */
+            core?: boolean;
+            /** @description Plugin slugs to update */
+            plugins?: string[] | null;
+            /** @description Theme slugs to update */
+            themes?: string[] | null;
+        };
+        UpdateInBody3: {
+            command?: string;
+            enabled?: boolean;
+            notify_on_failure?: boolean;
+            schedule?: string;
+        };
+        UpdateInBody4: {
+            enabled: boolean;
+            /** @description Empty keeps the current one; a new one signs the mailbox out everywhere */
+            password?: string;
+            /** Format: int64 */
+            quota_mb: number;
+        };
+        UpdateInBody5: {
+            destinations: string[] | null;
+        };
+        UpdateInBody6: {
+            enabled: boolean;
+            /** Format: int32 */
+            keep_daily: number;
+            /** Format: int32 */
+            keep_monthly: number;
+            /** Format: int32 */
+            keep_weekly: number;
+            /**
+             * @description HH:MM, UTC
+             * @example 03:30
+             */
+            run_time: string;
+        };
+        UpdateInBody7: {
+            enabled: boolean;
+            /** @description Besides SSH, 80 and 443, which are always open */
+            tcp_ports: number[] | null;
+            udp_ports: number[] | null;
+        };
+        UpdateOutBody: {
+            /** @description Applies the new disk space, memory or CPU to the accounts; missing when nothing changes on the server */
+            job?: components["schemas"]["JobBody"];
+            package: components["schemas"]["PackageBody"];
+        };
+        UploadInBody: {
+            /** @description PEM certificate chain, the domain's certificate first */
+            certificate: string;
+            /** @description PEM private key of the certificate (RSA 2048+, ECDSA P-256/P-384 or Ed25519) */
+            private_key: string;
+        };
+        UploadInBody1: {
+            /** @description Replace an existing file */
+            overwrite?: boolean;
+            /** @description Where the file goes */
+            path: string;
+            /**
+             * Format: int64
+             * @description Total bytes
+             */
+            size: number;
+        };
+        UploadOutBody: {
+            /**
+             * Format: int32
+             * @description Send chunks of at most this many bytes
+             */
+            chunk_size: number;
+            upload_id: string;
+        };
+        UploadStatusOutBody: {
+            /**
+             * Format: int64
+             * @description Bytes received so far: resume from here
+             */
+            received: number;
+            /** Format: int64 */
+            size: number;
+        };
+        UsageOutBody: {
+            apps: components["schemas"]["Used"];
+            databases: components["schemas"]["Used"];
+            mailboxes: components["schemas"]["Used"];
+            /** @description The package's name; empty without one */
+            package: string;
+            sites: components["schemas"]["Used"];
+        };
+        Used: {
+            /**
+             * Format: int64
+             * @description 0: none allowed
+             */
+            limit: number;
+            /** Format: int64 */
+            used: number;
+        };
+        UsedBody: {
+            /** Format: int64 */
+            accounts: number;
+            /** Format: int64 */
+            apps: number;
+            /** Format: int64 */
+            databases: number;
+            /**
+             * Format: int64
+             * @description Missing when an account has no disk limit
+             */
+            disk_mb?: number;
+            /** Format: int64 */
+            mailboxes: number;
+            /** Format: int64 */
+            sites: number;
+        };
+        UserBody: {
+            /**
+             * Format: int64
+             * @description Hosting accounts this user owns
+             */
+            accounts: number;
+            /** Format: date-time */
+            created_at: string;
+            email: string;
+            id: string;
+            /** Format: date-time */
+            last_login?: string;
+            name: string;
+            /** @description The name of the reseller who manages this user */
+            reseller?: string;
+            reseller_id?: string;
+            /** @enum {string} */
+            role: "admin" | "reseller" | "user";
+            /**
+             * @description invited: has not chosen a password yet
+             * @enum {string}
+             */
+            status: "invited" | "active" | "disabled";
+            /** @description Has an authenticator app or a passkey */
+            two_factor: boolean;
+            /**
+             * Format: int64
+             * @description Users this reseller manages
+             */
+            users: number;
+        };
+        VarIn: {
+            name: string;
+            /** @description Leave out to keep the saved value */
+            value?: string;
+        };
+        WebhookBody: {
+            /** Format: date-time */
+            created_at: string;
+            /** @description Payload URL to give GitHub or GitLab (content type application/json) */
+            url: string;
+        };
+        WebhookOutBody: {
+            deploy_key?: components["schemas"]["DeployKeyBody"];
+            /** @description Set once an SSH deploy has pinned it */
+            host_key?: components["schemas"]["HostKeyBody"];
+            /** @description Shown once: GitHub's webhook secret or GitLab's secret token */
+            secret: string;
+            /** @description The repository URL uses SSH and needs the deploy key */
+            ssh: boolean;
+            /** @description Set while deploy on push is on */
+            webhook?: components["schemas"]["WebhookBody"];
+        };
+        WpBody: {
+            admin_email: string;
+            admin_user: string;
+            /** Format: date-time */
+            created_at: string;
+            database_id?: string;
+            last_error?: string;
+            /** @description The LiteSpeed Cache plugin is installed and active */
+            lscache_active: boolean;
+            lscache_enabled: boolean;
+            /** @description Folder WordPress is in, relative to the account home */
+            path: string;
+            plugins: components["schemas"]["WpComponent"][] | null;
+            /** Format: date-time */
+            scanned_at?: string;
+            site_id: string;
+            /** @enum {string} */
+            status: "installing" | "active" | "failed";
+            themes: components["schemas"]["WpComponent"][] | null;
+            /** @description Newest WordPress version offered; empty when up to date */
+            update_version: string;
+            /** Format: date-time */
+            updated_at: string;
+            version: string;
+        };
+        WpComponent: {
+            name: string;
+            status: string;
+            title: string;
+            update_version?: string;
+            version: string;
         };
     };
     responses: never;
@@ -888,46 +4530,2302 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type AccountBody = components['schemas']['AccountBody'];
+export type AccountChangeBody = components['schemas']['AccountChangeBody'];
+export type AccountDisk = components['schemas']['AccountDisk'];
+export type AccountOutBody = components['schemas']['AccountOutBody'];
+export type AccountOwner = components['schemas']['AccountOwner'];
+export type AccountPoint = components['schemas']['AccountPoint'];
+export type ActInBody = components['schemas']['ActInBody'];
 export type ActivityItem = components['schemas']['ActivityItem'];
 export type ActivityOutBody = components['schemas']['ActivityOutBody'];
+export type AddDomainInBody = components['schemas']['AddDomainInBody'];
+export type AddInBody = components['schemas']['AddInBody'];
+export type AddOutBody = components['schemas']['AddOutBody'];
+export type Allowance = components['schemas']['Allowance'];
+export type AppBody = components['schemas']['AppBody'];
+export type AppFields = components['schemas']['AppFields'];
+export type AppJobOutBody = components['schemas']['AppJobOutBody'];
+export type AppOutBody = components['schemas']['AppOutBody'];
+export type AppPoint = components['schemas']['AppPoint'];
+export type AppPreset = components['schemas']['AppPreset'];
+export type ArchiveInBody = components['schemas']['ArchiveInBody'];
+export type ArchiveOutBody = components['schemas']['ArchiveOutBody'];
+export type AssignInBody = components['schemas']['AssignInBody'];
 export type BackupCodesOutBody = components['schemas']['BackupCodesOutBody'];
+export type BackupDestinationBody = components['schemas']['BackupDestinationBody'];
+export type BackupSettingsBody = components['schemas']['BackupSettingsBody'];
+export type BackupSnapshotBody = components['schemas']['BackupSnapshotBody'];
+export type BlockInBody = components['schemas']['BlockInBody'];
+export type CacheInBody = components['schemas']['CacheInBody'];
+export type CertBody = components['schemas']['CertBody'];
+export type ChmodInBody = components['schemas']['ChmodInBody'];
 export type CodeInputBody = components['schemas']['CodeInputBody'];
+export type ContentOutBody = components['schemas']['ContentOutBody'];
+export type CreateInBody = components['schemas']['CreateInBody'];
+export type CreateInBody1 = components['schemas']['CreateInBody1'];
+export type CreateInBody2 = components['schemas']['CreateInBody2'];
+export type CreateInBody3 = components['schemas']['CreateInBody3'];
+export type CreateInBody4 = components['schemas']['CreateInBody4'];
+export type CreateInBody5 = components['schemas']['CreateInBody5'];
+export type CreateInBody6 = components['schemas']['CreateInBody6'];
+export type CreateInBody7 = components['schemas']['CreateInBody7'];
+export type CreateInBody8 = components['schemas']['CreateInBody8'];
+export type CronJobBody = components['schemas']['CronJobBody'];
+export type CronRunBody = components['schemas']['CronRunBody'];
+export type CrowdSecBody = components['schemas']['CrowdSecBody'];
+export type CrowdSecDecisionBody = components['schemas']['CrowdSecDecisionBody'];
 export type CsrfBody = components['schemas']['CsrfBody'];
+export type DatabaseBody = components['schemas']['DatabaseBody'];
+export type DbGrantBody = components['schemas']['DbGrantBody'];
+export type DbJobOutBody = components['schemas']['DbJobOutBody'];
+export type DbPasswordOutBody = components['schemas']['DbPasswordOutBody'];
+export type DbUserBody = components['schemas']['DbUserBody'];
+export type DbUserGrantBody = components['schemas']['DbUserGrantBody'];
+export type DeleteInBody = components['schemas']['DeleteInBody'];
+export type DeleteInBody1 = components['schemas']['DeleteInBody1'];
+export type DeleteInBody2 = components['schemas']['DeleteInBody2'];
+export type DeployInBody = components['schemas']['DeployInBody'];
+export type DeployKeyBody = components['schemas']['DeployKeyBody'];
+export type DnsImportProblem = components['schemas']['DnsImportProblem'];
+export type DnsImportRecord = components['schemas']['DnsImportRecord'];
+export type DnsImportResult = components['schemas']['DnsImportResult'];
+export type DnsKeysBody = components['schemas']['DnsKeysBody'];
+export type DnsOutBody = components['schemas']['DnsOutBody'];
+export type DnsRecordBody = components['schemas']['DnsRecordBody'];
+export type DnsRecordIn = components['schemas']['DnsRecordIn'];
+export type DnsZoneBody = components['schemas']['DnsZoneBody'];
+export type DnsZoneDetail = components['schemas']['DnsZoneDetail'];
+export type DomainBody = components['schemas']['DomainBody'];
+export type DomainPatchInBody = components['schemas']['DomainPatchInBody'];
+export type DomainsOutBody = components['schemas']['DomainsOutBody'];
+export type EmptyInBody = components['schemas']['EmptyInBody'];
+export type EmptyOutBody = components['schemas']['EmptyOutBody'];
+export type EnvOutBody = components['schemas']['EnvOutBody'];
+export type EnvVarBody = components['schemas']['EnvVarBody'];
 export type ErrorDetail = components['schemas']['ErrorDetail'];
 export type ErrorModel = components['schemas']['ErrorModel'];
+export type ExtractInBody = components['schemas']['ExtractInBody'];
+export type ExtractOutBody = components['schemas']['ExtractOutBody'];
+export type FailedIpBody = components['schemas']['FailedIPBody'];
+export type FileEntryBody = components['schemas']['FileEntryBody'];
+export type FileEntryOutBody = components['schemas']['FileEntryOutBody'];
+export type FilesOutBody = components['schemas']['FilesOutBody'];
+export type FirewallBlockBody = components['schemas']['FirewallBlockBody'];
+export type FirewallBody = components['schemas']['FirewallBody'];
 export type ForgotInputBody = components['schemas']['ForgotInputBody'];
+export type GetOutBody = components['schemas']['GetOutBody'];
+export type GitAccessBody = components['schemas']['GitAccessBody'];
+export type GrantsInBody = components['schemas']['GrantsInBody'];
 export type HealthOutBody = components['schemas']['HealthOutBody'];
+export type HostKeyBody = components['schemas']['HostKeyBody'];
+export type HostOutBody = components['schemas']['HostOutBody'];
+export type HostPoint = components['schemas']['HostPoint'];
+export type ImportInBody = components['schemas']['ImportInBody'];
+export type InBody = components['schemas']['InBody'];
+export type InBody1 = components['schemas']['InBody1'];
 export type InfoOutBody = components['schemas']['InfoOutBody'];
+export type InstallInBody = components['schemas']['InstallInBody'];
+export type InstallOutBody = components['schemas']['InstallOutBody'];
+export type Item = components['schemas']['Item'];
 export type JobBody = components['schemas']['JobBody'];
+export type JobOutBody = components['schemas']['JobOutBody'];
+export type Limits = components['schemas']['Limits'];
+export type ListDbOutBody = components['schemas']['ListDBOutBody'];
 export type ListOutBody = components['schemas']['ListOutBody'];
+export type ListOutBody1 = components['schemas']['ListOutBody1'];
+export type ListOutBody2 = components['schemas']['ListOutBody2'];
+export type ListOutBody3 = components['schemas']['ListOutBody3'];
+export type ListOutBody4 = components['schemas']['ListOutBody4'];
+export type ListOutBody5 = components['schemas']['ListOutBody5'];
+export type ListOutBody6 = components['schemas']['ListOutBody6'];
+export type ListOutBody7 = components['schemas']['ListOutBody7'];
+export type ListOutBody8 = components['schemas']['ListOutBody8'];
+export type ListOutBody9 = components['schemas']['ListOutBody9'];
+export type ListUsersOutBody = components['schemas']['ListUsersOutBody'];
 export type LogLine = components['schemas']['LogLine'];
 export type LoginInputBody = components['schemas']['LoginInputBody'];
 export type LoginItem = components['schemas']['LoginItem'];
 export type LoginsOutBody = components['schemas']['LoginsOutBody'];
 export type LogsOutBody = components['schemas']['LogsOutBody'];
+export type MailAliasBody = components['schemas']['MailAliasBody'];
+export type MailDomainBody = components['schemas']['MailDomainBody'];
+export type MailDomainDetail = components['schemas']['MailDomainDetail'];
+export type MailRecordBody = components['schemas']['MailRecordBody'];
+export type MailboxBody = components['schemas']['MailboxBody'];
+export type MalwareFindingBody = components['schemas']['MalwareFindingBody'];
+export type MalwareScanBody = components['schemas']['MalwareScanBody'];
 export type MeBody = components['schemas']['MeBody'];
 export type MeBodyMfaStruct = components['schemas']['MeBodyMFAStruct'];
 export type MfaOutBody = components['schemas']['MfaOutBody'];
+export type MoveInBody = components['schemas']['MoveInBody'];
+export type NameInBody = components['schemas']['NameInBody'];
 export type NotifItem = components['schemas']['NotifItem'];
 export type NotifsOutBody = components['schemas']['NotifsOutBody'];
+export type OptionsOutBody = components['schemas']['OptionsOutBody'];
+export type OutBody = components['schemas']['OutBody'];
+export type OutBody1 = components['schemas']['OutBody1'];
+export type PackageBody = components['schemas']['PackageBody'];
+export type PackageInput = components['schemas']['PackageInput'];
 export type PasskeyItem = components['schemas']['PasskeyItem'];
 export type PasskeyOptionsOutBody = components['schemas']['PasskeyOptionsOutBody'];
 export type PasskeyVerifyInBody = components['schemas']['PasskeyVerifyInBody'];
 export type PatchInBody = components['schemas']['PatchInBody'];
+export type PathInBody = components['schemas']['PathInBody'];
+export type PathsInBody = components['schemas']['PathsInBody'];
+export type PresetsOutBody = components['schemas']['PresetsOutBody'];
+export type PreviewInBody = components['schemas']['PreviewInBody'];
+export type PreviewOutBody = components['schemas']['PreviewOutBody'];
+export type PutInBody = components['schemas']['PutInBody'];
+export type PutInBody1 = components['schemas']['PutInBody1'];
 export type PwInBody = components['schemas']['PwInBody'];
 export type ReadInBody = components['schemas']['ReadInBody'];
 export type ReadyOutBody = components['schemas']['ReadyOutBody'];
 export type ReauthInputBody = components['schemas']['ReauthInputBody'];
 export type RegisterInBody = components['schemas']['RegisterInBody'];
+export type ReleaseBody = components['schemas']['ReleaseBody'];
+export type ReleasesOutBody = components['schemas']['ReleasesOutBody'];
 export type RenameInBody = components['schemas']['RenameInBody'];
 export type ResetInputBody = components['schemas']['ResetInputBody'];
+export type RestoreDbInBody = components['schemas']['RestoreDBInBody'];
+export type RestoreInBody = components['schemas']['RestoreInBody'];
+export type RestoreInBody1 = components['schemas']['RestoreInBody1'];
+export type RestoreInBody2 = components['schemas']['RestoreInBody2'];
+export type RestoreOutBody = components['schemas']['RestoreOutBody'];
+export type Result = components['schemas']['Result'];
 export type RevokedOutBody = components['schemas']['RevokedOutBody'];
+export type RunsOutBody = components['schemas']['RunsOutBody'];
+export type RuntimeOut = components['schemas']['RuntimeOut'];
+export type SaveInBody = components['schemas']['SaveInBody'];
+export type SecurityCheck = components['schemas']['SecurityCheck'];
+export type SecurityOverview = components['schemas']['SecurityOverview'];
 export type SessionBody = components['schemas']['SessionBody'];
 export type SessionItem = components['schemas']['SessionItem'];
 export type SessionsOutBody = components['schemas']['SessionsOutBody'];
+export type SettingsOutBody = components['schemas']['SettingsOutBody'];
 export type SetupOutBody = components['schemas']['SetupOutBody'];
+export type SignInBody = components['schemas']['SignInBody'];
+export type SignInsOutBody = components['schemas']['SignInsOutBody'];
+export type SiteAccount = components['schemas']['SiteAccount'];
+export type SiteBody = components['schemas']['SiteBody'];
+export type SiteChangeBody = components['schemas']['SiteChangeBody'];
+export type SiteDetail = components['schemas']['SiteDetail'];
+export type SiteOutBody = components['schemas']['SiteOutBody'];
+export type SitePoint = components['schemas']['SitePoint'];
+export type StateOutBody = components['schemas']['StateOutBody'];
+export type TrashEntryBody = components['schemas']['TrashEntryBody'];
+export type TrashListOutBody = components['schemas']['TrashListOutBody'];
+export type TrashOutBody = components['schemas']['TrashOutBody'];
+export type UpdateInBody = components['schemas']['UpdateInBody'];
+export type UpdateInBody1 = components['schemas']['UpdateInBody1'];
+export type UpdateInBody2 = components['schemas']['UpdateInBody2'];
+export type UpdateInBody3 = components['schemas']['UpdateInBody3'];
+export type UpdateInBody4 = components['schemas']['UpdateInBody4'];
+export type UpdateInBody5 = components['schemas']['UpdateInBody5'];
+export type UpdateInBody6 = components['schemas']['UpdateInBody6'];
+export type UpdateInBody7 = components['schemas']['UpdateInBody7'];
+export type UpdateOutBody = components['schemas']['UpdateOutBody'];
+export type UploadInBody = components['schemas']['UploadInBody'];
+export type UploadInBody1 = components['schemas']['UploadInBody1'];
+export type UploadOutBody = components['schemas']['UploadOutBody'];
+export type UploadStatusOutBody = components['schemas']['UploadStatusOutBody'];
+export type UsageOutBody = components['schemas']['UsageOutBody'];
+export type Used = components['schemas']['Used'];
+export type UsedBody = components['schemas']['UsedBody'];
+export type UserBody = components['schemas']['UserBody'];
+export type VarIn = components['schemas']['VarIn'];
+export type WebhookBody = components['schemas']['WebhookBody'];
+export type WebhookOutBody = components['schemas']['WebhookOutBody'];
+export type WpBody = components['schemas']['WpBody'];
+export type WpComponent = components['schemas']['WpComponent'];
 export type $defs = Record<string, never>;
 export interface operations {
+    listAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody2"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody1"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteInBody1"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody7"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody4"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody6"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    runBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listCronJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody6"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody3"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listDatabases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListDBOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameInBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listDbUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListUsersOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createDbUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameInBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbPasswordOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listDNSZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody8"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createDNSZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody5"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZoneDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listFiles: {
+        parameters: {
+            query?: {
+                /** @description Path relative to the account home; empty for the home */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody5"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    archiveFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getFileContent: {
+        parameters: {
+            query?: {
+                /** @description Path relative to the account home; empty for the home */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    saveFileContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileEntryOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    extractArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathInBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    moveFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveInBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    chmodFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChmodInBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashListOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    trashFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathsInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    restoreTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                trash_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadInBody1"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStatusOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    abortUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    completeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileEntryOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listMailDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody9"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody6"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDomainDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getMalware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    scanMalware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setAccountPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    resumeAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    retryAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody2"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAccountStats: {
+        parameters: {
+            query?: {
+                /** @description 1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points */
+                range?: "1h" | "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    suspendAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    openTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutBody1"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAccountUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAppPresets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppFields"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deployApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeployInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createAppDeployKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitAccessBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteAppDeployKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitAccessBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listAppDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    addAppDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteAppDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listAppEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setAppEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAppGitAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitAccessBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteAppGitHostKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitAccessBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listAppReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleasesOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    rollbackApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAppStats: {
+        parameters: {
+            query?: {
+                /** @description 1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points */
+                range?: "1h" | "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createAppWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteAppWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitAccessBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     getCsrfToken: {
         parameters: {
             query?: never;
@@ -1329,6 +7227,946 @@ export interface operations {
             };
         };
     };
+    getBackupDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupDestinationBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setBackupDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutInBody1"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupDestinationBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listBackupFiles: {
+        parameters: {
+            query?: {
+                /** @description A folder relative to the home; empty for the home */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    restoreBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreInBody2"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    restoreBackupDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreDBInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    previewCronSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody3"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listCronRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    exportDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setDatabaseGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantsInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    importDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbJobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteDbUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    resetDbUserPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbPasswordOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getDNSZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZoneDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteDNSZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setDNSSEC: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZoneDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    importDNSZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InBody1"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsImportResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createDNSRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsRecordIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsRecordBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateDNSRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                record: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsRecordIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsRecordBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteDNSRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                record: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainPatchInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    uploadCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    requestCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    checkDomainDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    makeDomainPrimary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     healthz: {
         parameters: {
             query?: never;
@@ -1411,6 +8249,427 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateMailAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody5"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAliasBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteMailAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDomainDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createMailAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody8"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAliasBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    checkMailDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    addMailDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody7"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    verifyMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDomainBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody4"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    restoreMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreInBody1"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    actOnMalwareFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareFindingBody"];
                 };
             };
             /** @description Error */
@@ -2001,6 +9260,132 @@ export interface operations {
             };
         };
     };
+    listPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody3"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updatePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deletePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     readyz: {
         parameters: {
             query?: never;
@@ -2017,6 +9402,742 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getCrowdSec: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrowdSecBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteCrowdSecDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The decision id, a positive integer */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirewallBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody7"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirewallBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createFirewallBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockInBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirewallBlockBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteFirewallBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getSecurityOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityOverview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listSignIns: {
+        parameters: {
+            query?: {
+                /** @description Only failed attempts */
+                failed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listSites: {
+        parameters: {
+            query?: {
+                /** @description Only sites in this hosting account */
+                account_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody4"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getSiteOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteInBody2"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody1"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    applySite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    addDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDomainInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteChangeBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getSiteStats: {
+        parameters: {
+            query?: {
+                /** @description 1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points */
+                range?: "1h" | "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getWordPress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    installWordPress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setWordPressLsCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CacheInBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    purgeWordPressCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    scanWordPress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateWordPress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody2"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getHostStats: {
+        parameters: {
+            query?: {
+                /** @description 1h: one-minute points; 24h: five-minute points; 7d and 30d: hourly points */
+                range?: "1h" | "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostOutBody"];
                 };
             };
             /** @description Error */
@@ -2075,6 +10196,355 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InfoOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    reconcileAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody1"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteInBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getAllowance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    setAllowance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Allowance"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    disableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    enableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    inviteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    resetUserTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
                 };
             };
             /** @description Error */

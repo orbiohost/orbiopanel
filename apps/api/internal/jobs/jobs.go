@@ -22,6 +22,10 @@ import (
 const (
 	TypeDiagnostics   = "system:diagnostics"
 	TypePasswordReset = "email:password_reset"
+	TypeAccountApply  = "account:apply"
+	TypeReconcile     = "system:reconcile"
+	TypeDbExport      = "database:export"
+	TypeDbImport      = "database:import"
 )
 
 // Job statuses.
@@ -57,18 +61,38 @@ type Client struct {
 func NewClient(q *sqlc.Queries, a *asynq.Client) *Client { return &Client{q: q, a: a} }
 
 type jobPayload struct {
-	JobID uuid.UUID `json:"job_id"`
+	JobID     uuid.UUID `json:"job_id"`
+	AccountID uuid.UUID `json:"account_id,omitzero"`
+	// PackageID: apply the limits of every account of this package.
+	PackageID uuid.UUID `json:"package_id,omitzero"`
+	// SiteID is set when a site change started the account apply; failure
+	// notifications then link to the site.
+	SiteID uuid.UUID `json:"site_id,omitzero"`
+	// DatabaseID and Path: a database export (Path is the new file) or
+	// import (Path is the dump), relative to the account home.
+	DatabaseID uuid.UUID `json:"database_id,omitzero"`
+	Path       string    `json:"path,omitempty"`
+	// Wp: a WordPress job's inputs (SiteID names the site).
+	Wp *wpPayload `json:"wp,omitempty"`
+	// App: an app job's inputs.
+	App *appPayload `json:"app,omitempty"`
+	// Backup: a backup or restore job's inputs.
+	Backup *backupPayload `json:"backup,omitempty"`
+	// Malware: a scan's inputs.
+	Malware *malwarePayload `json:"malware,omitempty"`
 }
 
-// EnqueueDiagnostics creates a job row owned by owner and queues it.
-func (c *Client) EnqueueDiagnostics(ctx context.Context, owner uuid.UUID) (sqlc.Job, error) {
-	job, err := c.q.CreateJob(ctx, sqlc.CreateJobParams{OwnerID: owner, Kind: TypeDiagnostics})
+// enqueue creates a job row owned by owner and queues its task. A job that
+// cannot be queued is marked failed straight away.
+func (c *Client) enqueue(ctx context.Context, owner uuid.UUID, kind string, p jobPayload, timeout time.Duration) (sqlc.Job, error) {
+	job, err := c.q.CreateJob(ctx, sqlc.CreateJobParams{OwnerID: owner, Kind: kind})
 	if err != nil {
 		return job, err
 	}
-	b, _ := json.Marshal(jobPayload{JobID: job.ID})
-	_, err = c.a.EnqueueContext(ctx, asynq.NewTask(TypeDiagnostics, b),
-		asynq.MaxRetry(0), asynq.Timeout(2*time.Minute), asynq.TaskID(job.ID.String()))
+	p.JobID = job.ID
+	b, _ := json.Marshal(p)
+	_, err = c.a.EnqueueContext(ctx, asynq.NewTask(kind, b),
+		asynq.MaxRetry(0), asynq.Timeout(timeout), asynq.TaskID(job.ID.String()))
 	if err != nil {
 		msg := "could not queue job"
 		_ = c.q.FinishJob(context.WithoutCancel(ctx), sqlc.FinishJobParams{ID: job.ID, Status: StatusFailed, Error: &msg})
@@ -76,14 +100,59 @@ func (c *Client) EnqueueDiagnostics(ctx context.Context, owner uuid.UUID) (sqlc.
 	return job, err
 }
 
+// EnqueueDiagnostics creates a job row owned by owner and queues it.
+func (c *Client) EnqueueDiagnostics(ctx context.Context, owner uuid.UUID) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeDiagnostics, jobPayload{}, 2*time.Minute)
+}
+
+// EnqueueAccountApply queues a job that brings one hosting account on the
+// server in line with its row (desired_status). The job belongs to owner,
+// the user who asked for the change.
+func (c *Client) EnqueueAccountApply(ctx context.Context, owner, accountID uuid.UUID) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeAccountApply, jobPayload{AccountID: accountID}, 15*time.Minute)
+}
+
+// EnqueueSiteApply queues the same account apply for a change to one of its
+// sites or domains. The account's whole web server config is rewritten, so
+// concurrent changes to two sites cannot lose each other.
+func (c *Client) EnqueueSiteApply(ctx context.Context, owner, accountID, siteID uuid.UUID) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeAccountApply, jobPayload{AccountID: accountID, SiteID: siteID}, 15*time.Minute)
+}
+
+// EnqueueReconcile queues a check of every hosting account against the server.
+func (c *Client) EnqueueReconcile(ctx context.Context, owner uuid.UUID) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeReconcile, jobPayload{}, 30*time.Minute)
+}
+
+// EnqueueDbExport queues a dump of a database to path in its account home.
+func (c *Client) EnqueueDbExport(ctx context.Context, owner, accountID, databaseID uuid.UUID, path string) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeDbExport, jobPayload{AccountID: accountID, DatabaseID: databaseID, Path: path}, dbJobTimeout)
+}
+
+// EnqueueDbImport queues running the dump at path against a database.
+func (c *Client) EnqueueDbImport(ctx context.Context, owner, accountID, databaseID uuid.UUID, path string) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeDbImport, jobPayload{AccountID: accountID, DatabaseID: databaseID, Path: path}, dbJobTimeout)
+}
+
 type resetPayload struct {
 	UserID uuid.UUID `json:"user_id"`
+	// Invite sends a new user's first link instead, which lasts longer.
+	Invite bool `json:"invite,omitempty"`
 }
 
 // EnqueuePasswordReset queues a reset email. The token is created by the
 // worker, so it never sits in the queue.
 func (c *Client) EnqueuePasswordReset(ctx context.Context, userID uuid.UUID) error {
-	b, _ := json.Marshal(resetPayload{UserID: userID})
+	return c.enqueueLink(ctx, resetPayload{UserID: userID})
+}
+
+// EnqueueInvite queues the email with which a new user chooses a password.
+func (c *Client) EnqueueInvite(ctx context.Context, userID uuid.UUID) error {
+	return c.enqueueLink(ctx, resetPayload{UserID: userID, Invite: true})
+}
+
+func (c *Client) enqueueLink(ctx context.Context, p resetPayload) error {
+	b, _ := json.Marshal(p)
 	_, err := c.a.EnqueueContext(ctx, asynq.NewTask(TypePasswordReset, b), asynq.MaxRetry(3), asynq.Timeout(time.Minute))
 	return err
 }
@@ -107,6 +176,9 @@ func (r *Recorder) publish(ctx context.Context, e Event) {
 
 // Log appends a line (truncated to 4 KiB, control characters removed).
 func (r *Recorder) Log(ctx context.Context, level, format string, args ...any) {
+	if r == nil {
+		return // a background task with no job to log to
+	}
 	line := sanitizeLine(fmt.Sprintf(format, args...))
 	row, err := r.q.InsertJobLog(ctx, sqlc.InsertJobLogParams{JobID: r.id, Level: level, Line: line})
 	if err != nil {

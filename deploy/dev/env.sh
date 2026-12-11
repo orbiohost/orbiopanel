@@ -26,4 +26,18 @@ export ORBIO_SMTP_ADDR=127.0.0.1:1025
 export ORBIO_SMTP_FROM="Orbiopanel Dev <no-reply@localhost>"
 export ORBIO_SMTP_REQUIRE_TLS=false
 export ORBIO_API_INTERNAL_URL=http://127.0.0.1:8081
+# Sites: Caddy listens on 127.0.0.1:8480 (HTTP) and :8443 (HTTPS), with
+# certificates from the Pebble test CA; the dev DNS server says every name
+# points to 127.0.0.1, which is "this server".
+export ORBIO_SERVER_IPS=127.0.0.1,::1
+export ORBIO_DNS_RESOLVER=127.0.0.1:8053
+export ORBIO_EDGE_TLS_ADDR=127.0.0.1:8443
+# DNS hosting (Phase 3): the dev PowerDNS's API, and made-up name servers.
+export ORBIO_PDNS_URL=http://127.0.0.1:8082
+export ORBIO_PDNS_API_KEY_FILE="$_orbio_dev_dir/pdns-api.key"
+export ORBIO_DNS_NAMESERVERS=ns1.orbiopanel.test,ns2.orbiopanel.test
+# Mail (Phase 4): the dev mail container's name.
+export ORBIO_MAIL_HOSTNAME=mail.orbiopanel.test
+# Webmail: straight to its container, as browsers cannot resolve .test names.
+export ORBIO_WEBMAIL_URL=http://localhost:8083/
 unset _orbio_dev_dir

@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
-import { expect, signIn, signOut, test } from "./support/fixtures"
+import { expect, formAlert, signIn, signOut, test } from "./support/fixtures"
 import { totpCode } from "./support/totp"
 
 async function typeCode(scope: Locator, code: string) {
@@ -49,13 +49,13 @@ test("backup codes work once", async ({ page, user }) => {
     await signIn(page, user)
     await expect(page).toHaveURL(/\/login\/2fa$/)
     await page.getByRole("tab", { name: "Backup code" }).click()
-    await page.getByLabel("Backup code").fill(code.toLowerCase())
+    await page.getByRole("textbox", { name: "Backup code" }).fill(code.toLowerCase())
     await page.getByRole("button", { name: "Verify" }).click()
     if (expectOk) {
       await expect(page).toHaveURL(/\/dashboard$/)
       await signOut(page)
     } else {
-      await expect(page.getByRole("alert")).toHaveText("That code isn't right. Check it and try again.")
+      await expect(formAlert(page)).toHaveText("That code isn't right. Check it and try again.")
     }
   }
 })
@@ -79,7 +79,7 @@ test("passkey: add one, then sign in with it (virtual authenticator)", async ({ 
   await page.getByLabel("Name").fill("Test laptop")
   await page.getByRole("button", { name: "Continue" }).click()
   await expect(page.getByText("Passkey added.")).toBeVisible()
-  await expect(page.getByRole("cell", { name: /Test laptop/ })).toBeVisible()
+  await expect(page.getByRole("cell", { name: "Test laptop", exact: true })).toBeVisible()
   await signOut(page)
 
   await page.goto("/login")

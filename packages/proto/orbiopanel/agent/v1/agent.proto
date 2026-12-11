@@ -20,6 +20,692 @@ message RequestMeta {
 service AgentService {
   // Read-only host facts. Reads /proc and syscalls only; spawns no processes.
   rpc SystemInfo(SystemInfoRequest) returns (SystemInfoResponse);
+
+  // Hosting accounts (Phase 1). Every account is one Linux user named
+  // "h_<name>" with a fixed uid from the panel database and a home under the
+  // agent's accounts root. All four are idempotent.
+
+  // Creates the Linux user and home directory if missing, and repairs their
+  // ownership and mode if present. Fails if the name or uid belongs to
+  // someone else.
+  rpc EnsureAccount(EnsureAccountRequest) returns (EnsureAccountResponse);
+  // Removes the Linux user and deletes its home directory. Succeeds if they
+  // are already gone. Never touches a user outside the account uid range.
+  rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
+  // Locks or unlocks the Linux user. Later phases also stop the account's container.
+  rpc SetAccountSuspended(SetAccountSuspendedRequest) returns (SetAccountSuspendedResponse);
+  // Sets how much the account's Linux user may store on the file system that
+  // holds the homes (a kernel user quota). Changes nothing, and says so, when
+  // that file system has no quotas.
+  rpc SetDiskLimit(SetDiskLimitRequest) returns (SetDiskLimitResponse);
+  // Lists the account users and home directories the agent can see, for the
+  // panel's reconcile job. Read-only.
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+
+  // Account runtime (Phase 1a): one OpenLiteSpeed + PHP container per account.
+
+  // Writes the account's web server config from a typed list of sites and
+  // makes the container match it: the agent's configured image, the given
+  // limits and loopback port, running (or stopped when suspended). A change
+  // to the config or the container spec recreates the container. Idempotent.
+  // The account's Linux user must exist (EnsureAccount first). Missing
+  // document roots are created inside the home as the account's user (with
+  // a starter index.html); a symlink or file in the way fails the call with
+  // "doc_root_blocked" and nothing else is changed.
+  rpc EnsureAccountRuntime(EnsureAccountRuntimeRequest) returns (EnsureAccountRuntimeResponse);
+  // Removes the container, its network and its config. Succeeds if they are
+  // already gone. Leaves the account's home untouched.
+  rpc RemoveAccountRuntime(RemoveAccountRuntimeRequest) returns (RemoveAccountRuntimeResponse);
+
+  // Edge proxy (Phase 1a): Caddy, the only public listener.
+
+  // Replaces every site route on the edge with the complete list given and
+  // loads the result into Caddy through its admin socket. Hosts that are not
+  // in the list stop being served. The config is built by the agent from the
+  // typed fields only (the panel's own route comes from the agent's flags)
+  // and is also saved, so Caddy starts with it after a reboot. Idempotent.
+  // "edge_disabled" if the agent has no edge configured; "edge_unavailable"
+  // if Caddy could not be reached or refused the config (the saved file is
+  // then left as it was).
+  rpc ApplyEdge(ApplyEdgeRequest) returns (ApplyEdgeResponse);
+
+  // Files (Phase 1a): the file manager. Every call works inside one
+  // account's home, on a thread that has switched to the account's Linux
+  // user (fsuid/fsgid, supplementary groups and no capabilities), so the
+  // kernel's own permission checks apply. Paths are relative to the home,
+  // checked by pathsafe and resolved through os.Root, which never leaves
+  // the home, symlinks included. The top-level folders "logs", "tmp" and
+  // "trash" and the home itself cannot be moved, trashed or changed; "tmp"
+  // and "trash" are managed by the agent. Errors are stable codes:
+  // "invalid_path", "path_not_found", "path_exists", "not_a_directory",
+  // "not_a_file", "path_is_symlink", "permission_denied", "reserved_path",
+  // "file_too_large", "file_changed", "disk_full", "account_missing".
+
+  // Lists one directory (at most 10,000 entries, directories first).
+  rpc ListDir(ListDirRequest) returns (ListDirResponse);
+  // Streams a regular file: the first message carries its details, then
+  // the content in chunks of up to 256 KiB.
+  rpc ReadFile(ReadFileRequest) returns (stream ReadFileResponse);
+  // Writes a whole file (the editor, at most 5 MiB) through a temporary
+  // file and a rename, so readers never see half a file.
+  rpc WriteFile(WriteFileRequest) returns (WriteFileResponse);
+  // Appends one chunk (at most 4 MiB) to an upload staged in tmp/.
+  rpc UploadChunk(UploadChunkRequest) returns (UploadChunkResponse);
+  // Moves a complete staged upload to its destination.
+  rpc FinishUpload(FinishUploadRequest) returns (FinishUploadResponse);
+  // Deletes a staged upload. Succeeds if it is already gone.
+  rpc AbortUpload(AbortUploadRequest) returns (AbortUploadResponse);
+  rpc MakeDir(MakeDirRequest) returns (MakeDirResponse);
+  // Renames or moves a file or folder; never replaces an existing one.
+  rpc MovePath(MovePathRequest) returns (MovePathResponse);
+  // Sets permission bits (0-0777; never setuid, setgid or sticky).
+  rpc ChmodPath(ChmodPathRequest) returns (ChmodPathResponse);
+  // Moves entries into trash/, from where they can be restored.
+  rpc TrashPaths(TrashPathsRequest) returns (TrashPathsResponse);
+  rpc ListTrash(ListTrashRequest) returns (ListTrashResponse);
+  rpc RestoreTrash(RestoreTrashRequest) returns (RestoreTrashResponse);
+  // Deletes trash entries for good.
+  rpc DeleteTrash(DeleteTrashRequest) returns (DeleteTrashResponse);
+  // Housekeeping for the reconcile job: deletes trash entries and staged
+  // uploads older than the given ages.
+  rpc PurgeFiles(PurgeFilesRequest) returns (PurgeFilesResponse);
+  // Zips entries of one folder into a new .zip file.
+  rpc ArchivePaths(ArchivePathsRequest) returns (ArchivePathsResponse);
+  // Extracts a .zip into a new folder, with entry, size and ratio limits;
+  // entries that would leave the folder fail the whole extraction, and
+  // symlinks and special files in the archive are skipped.
+  rpc ExtractArchive(ExtractArchiveRequest) returns (ExtractArchiveResponse);
+
+  // ---- Customer databases (MariaDB, PLAN P1-D7) ----
+  // The agent logs in to MariaDB as root over its socket (unix_socket, no
+  // password). Databases and users are named "<account>_<name>" (account
+  // names have no underscore, so one account's prefix never matches
+  // another's); names are validated again here and always quoted. Users
+  // log in only from "localhost" (the socket, which account containers get
+  // read-only) with a random password the agent generates and returns
+  // once; it is never stored. Errors are stable codes:
+  // "databases_unavailable", "invalid_db_name", "invalid_db_access", "db_exists",
+  // "db_not_found", "db_user_exists", "db_user_not_found", "invalid_dump_path",
+  // "db_export_failed", "db_busy".
+
+  // Creates an empty database (utf8mb4).
+  rpc CreateDatabase(CreateDatabaseRequest) returns (CreateDatabaseResponse);
+  // Drops a database and everything in it.
+  rpc DropDatabase(DropDatabaseRequest) returns (DropDatabaseResponse);
+  // Creates a user with a new random password, returned once.
+  rpc CreateDbUser(CreateDbUserRequest) returns (CreateDbUserResponse);
+  // Replaces a user's password with a new random one, returned once.
+  rpc ResetDbUserPassword(ResetDbUserPasswordRequest) returns (ResetDbUserPasswordResponse);
+  rpc DropDbUser(DropDbUserRequest) returns (DropDbUserResponse);
+  // Sets one user's access to one database of the same account.
+  rpc SetDbAccess(SetDbAccessRequest) returns (SetDbAccessResponse);
+  // Lists the account's databases with their sizes, and its users.
+  rpc ListDatabases(ListDatabasesRequest) returns (ListDatabasesResponse);
+  // Drops every database and user of the account (account deletion).
+  rpc PurgeDatabases(PurgeDatabasesRequest) returns (PurgeDatabasesResponse);
+  // Writes a dump of a database (mariadb-dump, run as root) to a new file
+  // in the account's home, as the account's user. dest ends in .sql or
+  // .sql.gz (gzip); missing parent folders are created.
+  rpc ExportDatabase(ExportDatabaseRequest) returns (ExportDatabaseResponse);
+  // Runs a .sql or .sql.gz file from the account's home against a database.
+  // The mariadb client runs as the account's Linux user, signed in as the
+  // account's import user, which may only use that database; DEFINER
+  // clauses are removed. SQL errors are a result (ok false), not a failure.
+  rpc ImportDatabase(ImportDatabaseRequest) returns (ImportDatabaseResponse);
+
+  // WordPress (PLAN P1-D8). WP-CLI runs inside the account's container as
+  // the account's uid; its arguments are built here from typed fields,
+  // never passed through. WP-CLI failing is a result (ok false), not an
+  // RPC failure. One WordPress call per site at a time (wp_busy).
+  //
+  // Installs WordPress into an empty document root (or one holding only the
+  // page the agent put there): download, core verify-checksums, wp-config,
+  // install, then LiteSpeed Cache from wordpress.org, activated. On failure
+  // the document root is emptied again.
+  rpc WpInstall(WpInstallRequest) returns (WpInstallResponse);
+  // Reads versions, plugins, themes and the LiteSpeed Cache setting.
+  rpc WpList(WpListRequest) returns (WpListResponse);
+  // Updates core, plugins and themes, then verifies core checksums.
+  rpc WpUpdate(WpUpdateRequest) returns (WpUpdateResponse);
+  // Turns LiteSpeed Cache on or off, or purges the site's cache.
+  rpc WpLsCache(WpLsCacheRequest) returns (WpLsCacheResponse);
+
+  // Web terminal (PLAN P1-D10). An interactive shell with a terminal,
+  // inside the account's running container, as the account's uid; never on
+  // the host. The first message must be `open` and carry the meta; later
+  // messages carry keystrokes or a new size. The agent sends output, then
+  // one `exit` when the shell ends. When the stream ends from either side,
+  // the shell and the jobs it started are hung up, then killed.
+  rpc OpenShell(stream OpenShellRequest) returns (stream OpenShellResponse);
+
+  // Cron (PLAN P1-D11). Jobs run inside the account's container, as its
+  // uid, by supercronic. WriteCrontab replaces the account's whole job list
+  // (only enabled jobs are sent) in the read-only config the container
+  // mounts; supercronic notices the change itself, so the website is not
+  // restarted. Schedules are checked again in the agent.
+  rpc WriteCrontab(WriteCrontabRequest) returns (WriteCrontabResponse);
+  // Reads one job's recorded runs (the newest 20, output capped at 64 KiB)
+  // from the account's home, as the account's uid. The records are written
+  // by the job runner inside the container, so they are customer data.
+  rpc CronRunResults(CronRunResultsRequest) returns (CronRunResultsResponse);
+
+  // Stats (Phase 1, PLAN P1-D13). All four are read-only and return
+  // cumulative counters with the time they were read; the API's worker
+  // turns them into rates.
+  // Host CPU, memory, load, network and accounts-filesystem space from
+  // /proc and statfs. Starts no processes.
+  rpc HostMetrics(HostMetricsRequest) returns (HostMetricsResponse);
+  // Usage of every running account container and app container (Docker
+  // one-shot stats).
+  rpc AccountMetrics(AccountMetricsRequest) returns (AccountMetricsResponse);
+  // Bytes used by one account's home, walked as the account's uid without
+  // following symlinks, within an entry and time budget.
+  rpc DiskUsage(DiskUsageRequest) returns (DiskUsageResponse);
+  // Requests and response bytes per site host since Caddy started, from
+  // Caddy's own per-host metrics (no access log is written for sites).
+  rpc EdgeTraffic(EdgeTrafficRequest) returns (EdgeTrafficResponse);
+
+  // Apps (Phase 2). Builds and app processes run only in containers from
+  // the app image (--node-image), as the account's uid, with the site
+  // container's hardening; never on the host. Releases live in the home at
+  // apps/<app name>/releases/<release id>/. "apps_unavailable" if the agent
+  // has no app image.
+
+  // Clones one commit of a public HTTPS repository into a new release
+  // folder and runs the build command and then the release command in a
+  // short-lived build container (network on, 2 GB, 2 CPUs, 15 minutes). The
+  // Git URL and branch are passed to Git as separate arguments, never
+  // through a shell. Streams the output, then one result. One build per
+  // account at a time ("build_busy"). On failure the release folder is
+  // removed and the call ends with "clone_failed", "build_failed",
+  // "release_command_failed" or "build_timeout".
+  rpc BuildRelease(BuildReleaseRequest) returns (stream BuildReleaseResponse);
+  // Starts a built release in a new container published on host_port
+  // (127.0.0.1 only) and requests health_path until it answers 2xx or 3xx
+  // (60 s). An unhealthy container is removed and its last log lines
+  // returned; other containers of the app are not touched. The container
+  // is named after the release and the port, so a release can start again
+  // next to itself (rollback, restart). "release_missing" if the release
+  // folder is gone.
+  rpc StartAppRelease(StartAppReleaseRequest) returns (StartAppReleaseResponse);
+  // Removes the app's containers, except the one running keep_release_id
+  // (on keep_port, if set). Succeeds if there are none.
+  rpc StopApp(StopAppRequest) returns (StopAppResponse);
+  // Removes the app's release folders whose ids are not in keep (as the
+  // account's user, never following links). Other names are left alone.
+  rpc PruneReleases(PruneReleasesRequest) returns (PruneReleasesResponse);
+  // Streams the output of the app's container running release_id on port:
+  // the last tail lines (at most 1000), then, with follow, new lines until
+  // the container stops or is replaced. "app_not_running" if there is no
+  // such container.
+  rpc AppLogs(AppLogsRequest) returns (stream AppLogsResponse);
+  // Removes every container of the app and its folder in the home (as the
+  // account's user). Succeeds if they are already gone.
+  rpc RemoveApp(RemoveAppRequest) returns (RemoveAppResponse);
+
+  // Backups (Phase 3, PLAN P3-D8): restic runs in a one-shot container from
+  // the backup image, as the account's user, with only the account's home
+  // and its own repository mounted. The repository password comes from the
+  // API in each call.
+  //
+  // BackupAccount makes a snapshot of the home (creating the repository on
+  // first use).
+  rpc BackupAccount(BackupAccountRequest) returns (BackupAccountResponse);
+  // ListBackupFiles lists one folder of a snapshot (not recursive).
+  rpc ListBackupFiles(ListBackupFilesRequest) returns (ListBackupFilesResponse);
+  // RestoreBackup restores a path of a snapshot, into restored-<id>/ in the
+  // home or over the current files.
+  rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse);
+  // ForgetBackups applies the retention policy and prunes the repository;
+  // it returns the snapshots that remain.
+  rpc ForgetBackups(ForgetBackupsRequest) returns (ForgetBackupsResponse);
+  // RemoveBackups deletes the account's repository (account deletion).
+  // Succeeds if there is none.
+  rpc RemoveBackups(RemoveBackupsRequest) returns (RemoveBackupsResponse);
+
+  // Security centre (Phase 3). The agent owns one nftables table, "inet
+  // orbiopanel", and never touches any other. FirewallApply replaces the
+  // whole table in one atomic nft transaction (or deletes it when
+  // disabled); it is idempotent, so the worker repeats it to repair a
+  // reboot. The SSH port and 80/443 are always open, whatever is sent.
+  rpc FirewallApply(FirewallApplyRequest) returns (FirewallApplyResponse);
+  rpc FirewallStatus(FirewallStatusRequest) returns (FirewallStatusResponse);
+  // SecurityChecks reads host settings for the checklist: sshd's root and
+  // password logins, pending updates, whether a reboot is needed.
+  rpc SecurityChecks(SecurityChecksRequest) returns (SecurityChecksResponse);
+
+  // Malware scanning (PLAN P3-D6): ClamAV in a one-shot container as the
+  // account's user, with the home read-only and no network. Findings are
+  // paths relative to the home.
+  rpc MalwareScan(MalwareScanRequest) returns (MalwareScanResponse);
+  // MalwareAct quarantines (moves into ~/.quarantine with mode 000) or
+  // deletes one file the scan reported.
+  rpc MalwareAct(MalwareActRequest) returns (MalwareActResponse);
+
+  // CrowdSec (PLAN P3-D5), through cscli: the active decisions and the
+  // number of bouncers that enforce them; lifting one decision.
+  rpc CrowdSecStatus(CrowdSecStatusRequest) returns (CrowdSecStatusResponse);
+  rpc CrowdSecDeleteDecision(CrowdSecDeleteDecisionRequest) returns (CrowdSecDeleteDecisionResponse);
+
+  // Mail (Phase 4, PLAN §17): Postfix, Dovecot and Rspamd read lists the
+  // agent writes. MailApply replaces all of them with the complete state it
+  // is given (a domain or mailbox left out stops working, its mail stays),
+  // reloads the servers and signs out mailboxes that were removed, disabled
+  // or got a new password. Idempotent: nothing is reloaded when nothing
+  // changed.
+  rpc MailApply(MailApplyRequest) returns (MailApplyResponse);
+  // MailRemoveData deletes the stored mail of one mailbox, one domain or a
+  // whole account. Refused while MailApply's last state still has it.
+  rpc MailRemoveData(MailRemoveDataRequest) returns (MailRemoveDataResponse);
+  // MailUsage reports how much of its quota each mailbox uses.
+  rpc MailUsage(MailUsageRequest) returns (MailUsageResponse);
+  // RestoreMailbox brings a mailbox's mail back from a snapshot into a new
+  // mail folder, Restored-<snapshot>; the mail there now is not touched.
+  rpc RestoreMailbox(RestoreMailboxRequest) returns (RestoreMailboxResponse);
+}
+
+enum FileKind {
+  FILE_KIND_UNSPECIFIED = 0;
+  FILE_KIND_FILE = 1;
+  FILE_KIND_DIR = 2;
+  FILE_KIND_SYMLINK = 3;
+  // Sockets, pipes, devices.
+  FILE_KIND_OTHER = 4;
+}
+
+message FileEntry {
+  // Base name for ListDir entries; the path relative to the home elsewhere.
+  string name = 1;
+  FileKind kind = 2;
+  uint64 size = 3;
+  // Permission bits (0-07777).
+  uint32 mode = 4;
+  int64 mtime_unix_nano = 5;
+  // Where a symlink points, as stored (at most 1024 bytes).
+  string link_target = 6;
+}
+
+// The account whose home a file call works in, as for every account call.
+message ListDirRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // "." for the home itself.
+  string path = 3;
+}
+
+message ListDirResponse {
+  repeated FileEntry entries = 1;
+  // More entries exist than were returned.
+  bool truncated = 2;
+  // Entries left out because their names are not valid UTF-8.
+  uint32 hidden = 3;
+}
+
+message ReadFileRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string path = 3;
+  // Refuse with "file_too_large" if the file is bigger; 0 = no limit.
+  uint64 max_bytes = 4;
+}
+
+message ReadFileResponse {
+  // First message only.
+  FileEntry info = 1;
+  bytes data = 2;
+}
+
+message WriteFileRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string path = 3;
+  bytes content = 4;
+  // The file must not exist yet.
+  bool create = 5;
+  // When non-zero and the file exists, its mtime must still be this
+  // ("file_changed" otherwise): someone else saved it in the meantime.
+  int64 expected_mtime_unix_nano = 6;
+}
+
+message WriteFileResponse {
+  FileEntry info = 1;
+}
+
+message UploadChunkRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // UUID chosen by the API.
+  string upload_id = 3;
+  // Must equal the bytes received so far ("upload_offset_mismatch").
+  uint64 offset = 4;
+  bytes data = 5;
+  // The upload may not grow beyond this ("upload_too_large"); the agent
+  // also applies its own limit.
+  uint64 max_total = 6;
+}
+
+message UploadChunkResponse {
+  uint64 received = 1;
+}
+
+message FinishUploadRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string upload_id = 3;
+  // Destination, relative to the home; its folder must exist.
+  string path = 4;
+  // The upload must have exactly this many bytes ("upload_incomplete").
+  uint64 size = 5;
+  // Replace an existing file (never a folder or a symlink).
+  bool overwrite = 6;
+}
+
+message FinishUploadResponse {
+  FileEntry info = 1;
+}
+
+message AbortUploadRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string upload_id = 3;
+}
+
+message AbortUploadResponse {}
+
+message MakeDirRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string path = 3;
+}
+
+message MakeDirResponse {}
+
+message MovePathRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string from = 3;
+  string to = 4;
+}
+
+message MovePathResponse {}
+
+message ChmodPathRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string path = 3;
+  uint32 mode = 4;
+}
+
+message ChmodPathResponse {}
+
+message TrashPathsRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // At most 100.
+  repeated string paths = 3;
+}
+
+message TrashPathsResponse {
+  // One id per path, in order.
+  repeated string ids = 1;
+}
+
+message TrashEntry {
+  string id = 1;
+  // Where it was, relative to the home.
+  string original_path = 2;
+  int64 deleted_unix_nano = 3;
+  FileKind kind = 4;
+  uint64 size = 5;
+}
+
+message ListTrashRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message ListTrashResponse {
+  // Newest first, at most 1,000.
+  repeated TrashEntry entries = 1;
+  bool truncated = 2;
+}
+
+message RestoreTrashRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string id = 3;
+  // Where to put it; empty for its original place. Missing folders on the
+  // way are created; an existing entry there fails with "path_exists".
+  string to = 4;
+}
+
+message RestoreTrashResponse {
+  string path = 1;
+}
+
+message DeleteTrashRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // At most 1,000; empty with all = true empties the trash.
+  repeated string ids = 3;
+  bool all = 4;
+}
+
+message DeleteTrashResponse {
+  uint32 deleted = 1;
+}
+
+message PurgeFilesRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // At least one day; 0 = 7 days.
+  uint64 trash_older_than_seconds = 3;
+  // At least one hour; 0 = 24 hours.
+  uint64 uploads_older_than_seconds = 4;
+}
+
+message PurgeFilesResponse {
+  uint32 trash_deleted = 1;
+  uint32 uploads_deleted = 2;
+}
+
+message ArchivePathsRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // Entries of one folder (at most 100).
+  repeated string paths = 3;
+  // The .zip to create, which must not exist.
+  string dest = 4;
+}
+
+message ArchivePathsResponse {
+  FileEntry info = 1;
+  uint32 files = 2;
+  // Symlinks and special files left out.
+  uint32 skipped = 3;
+}
+
+message ExtractArchiveRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string path = 3;
+  // The folder to create and extract into, which must not exist.
+  string dest = 4;
+}
+
+message ExtractArchiveResponse {
+  uint32 files = 1;
+  // Symlinks and special files left out.
+  uint32 skipped = 2;
+}
+
+// How the edge serves a host.
+enum EdgeTls {
+  EDGE_TLS_UNSPECIFIED = 0; // refused
+  // Plain HTTP only: no certificate yet (for example while DNS is not ready).
+  EDGE_TLS_NONE = 1;
+  // HTTPS with a certificate Caddy obtains and renews over ACME; HTTP
+  // redirects to HTTPS.
+  EDGE_TLS_ACME = 2;
+  // HTTPS with the certificate and key in the request; HTTP redirects to HTTPS.
+  EDGE_TLS_UPLOADED = 3;
+}
+
+// One host name the edge answers for.
+message EdgeHost {
+  // Lower-case ASCII (IDNs in punycode), no wildcards; unique in the request
+  // and never the panel's own host.
+  string name = 1;
+  // Loopback port of the account container that serves it (1024..65535).
+  uint32 upstream_port = 2;
+  // If set, another host in the same request: requests are redirected there
+  // (301, path and query kept) instead of being proxied.
+  string redirect_to = 3;
+  // Answer 503 instead of proxying (the account is suspended).
+  bool suspended = 4;
+  EdgeTls tls = 5;
+  // EDGE_TLS_UPLOADED only: PEM certificate chain (leaf first, at most 32 KiB)
+  // valid for name, and its PEM private key (at most 16 KiB).
+  string cert_pem = 6;
+  string key_pem = 7;
+}
+
+message ApplyEdgeRequest {
+  RequestMeta meta = 1;
+  // At most 10000 hosts.
+  repeated EdgeHost hosts = 2;
+}
+
+message ApplyEdgeResponse {
+  // Hosts now served.
+  uint32 hosts = 1;
+  // False if the config was already exactly this one (nothing was reloaded).
+  bool changed = 2;
+}
+
+// Resource limits for an account's container. Zero means the agent default.
+message RuntimeLimits {
+  uint32 memory_mb = 1;
+  // CPU in thousandths of a core (1000 = one core).
+  uint32 cpu_millis = 2;
+  // Maximum number of processes and threads.
+  uint32 pids = 3;
+}
+
+// One site served by the account's web server.
+message Vhost {
+  // The panel's site id (UUID); names the vhost in the config.
+  string id = 1;
+  // Host names, lower-case ASCII (IDNs in punycode), no wildcards. At most
+  // 100. Order does not matter to the web server.
+  repeated string domains = 2;
+  // Document root relative to the account home, e.g. "sites/example.com/public".
+  // Plain path segments of [A-Za-z0-9._-] only; no "..", no leading "/".
+  string doc_root = 3;
+  // PHP version such as "8.4", one of the agent's --php-versions; empty serves
+  // static files only.
+  string php_version = 4;
+}
+
+message EnsureAccountRuntimeRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // Loopback port the container's web server is published on (127.0.0.1 only).
+  uint32 host_port = 3;
+  RuntimeLimits limits = 4;
+  // At most 200 sites per account.
+  repeated Vhost vhosts = 5;
+  // Create the container but keep it stopped.
+  bool suspended = 6;
+}
+
+message EnsureAccountRuntimeResponse {
+  // True if the container was created (first time or because something changed).
+  bool recreated = 1;
+  // Docker's state after the call: "running", "exited", "created", ...
+  string state = 2;
+  // The image the container runs, as configured on the agent.
+  string image = 3;
+}
+
+message RemoveAccountRuntimeRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message RemoveAccountRuntimeResponse {
+  // True if anything was removed by this call.
+  bool removed = 1;
+}
+
+// An account the request refers to. Both fields are checked by the agent:
+// name must match ^[a-z][a-z0-9]{2,15}$ and uid must be inside the agent's
+// account uid range.
+message AccountRef {
+  string name = 1;
+  uint32 uid = 2;
+}
+
+message EnsureAccountRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message EnsureAccountResponse {
+  // True if the Linux user was created by this call.
+  bool created = 1;
+  // Absolute home directory path.
+  string home = 2;
+}
+
+message SetDiskLimitRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // MiB; 0 removes the limit.
+  uint64 limit_mb = 3;
+}
+
+message SetDiskLimitResponse {
+  // False when the file system has no user quotas or --disk-quota is off.
+  bool enforced = 1;
+}
+
+message DeleteAccountRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message DeleteAccountResponse {
+  // True if anything was removed by this call.
+  bool removed = 1;
+}
+
+message SetAccountSuspendedRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  bool suspended = 3;
+}
+
+message SetAccountSuspendedResponse {}
+
+message ListAccountsRequest {
+  RequestMeta meta = 1;
+}
+
+message ListAccountsResponse {
+  repeated AccountState accounts = 1;
+}
+
+// What the agent found on the server for one account name.
+message AccountState {
+  string name = 1;
+  // 0 when there is no Linux user for this name.
+  uint32 uid = 2;
+  bool user_exists = 3;
+  bool home_exists = 4;
+  bool locked = 5;
+  // Docker state of the account's container, empty when there is none.
+  string container_state = 6;
 }
 
 message SystemInfoRequest {
@@ -41,4 +727,919 @@ message SystemInfoResponse {
   double load15 = 11;
   string agent_version = 12;
   google.protobuf.Timestamp server_time = 13;
+  // PHP versions the site runtime offers, e.g. ["8.3", "8.4"]; empty when
+  // the agent has no runtime image configured.
+  repeated string php_versions = 14;
+  // Node.js major versions the app image offers (empty when apps are off).
+  repeated string node_versions = 15;
+  // Python versions the Python app image offers, e.g. ["3.13"] (empty when
+  // it is not configured).
+  repeated string python_versions = 16;
+  // Ruby versions the Ruby app image offers, e.g. ["3.4"] (empty when it is
+  // not configured).
+  repeated string ruby_versions = 17;
+  // Whether backups are configured (--backup-image).
+  bool backups = 18;
+  // Whether the agent manages the firewall (--firewall).
+  bool firewall = 19;
+  // Whether malware scanning is configured (--malware-image).
+  bool malware = 20;
+  // Whether CrowdSec is configured (--crowdsec).
+  bool crowdsec = 21;
+  // Whether the agent manages the mail server (--mail).
+  bool mail = 22;
+  // Whether disk limits are enforced (--disk-quota and a file system with
+  // user quotas).
+  bool disk_quota = 23;
+}
+
+// A database or user name without the account prefix: ^[a-z0-9][a-z0-9_]{0,31}$.
+message CreateDatabaseRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+}
+
+message CreateDatabaseResponse {
+  // The full name, "<account>_<name>".
+  string database = 1;
+}
+
+message DropDatabaseRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+}
+
+message DropDatabaseResponse {
+  bool dropped = 1;
+}
+
+message CreateDbUserRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+}
+
+message CreateDbUserResponse {
+  string user = 1;
+  // Shown to the person once; never stored or logged.
+  string password = 2;
+}
+
+message ResetDbUserPasswordRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+}
+
+message ResetDbUserPasswordResponse {
+  string password = 1;
+}
+
+message DropDbUserRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+}
+
+message DropDbUserResponse {
+  bool dropped = 1;
+}
+
+enum DbAccess {
+  DB_ACCESS_UNSPECIFIED = 0;
+  DB_ACCESS_NONE = 1;
+  // SELECT and SHOW VIEW.
+  DB_ACCESS_READ_ONLY = 2;
+  // Every privilege on the database (never GRANT OPTION or global ones).
+  DB_ACCESS_ALL = 3;
+}
+
+message SetDbAccessRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string user = 3;
+  string database = 4;
+  DbAccess access = 5;
+}
+
+message SetDbAccessResponse {}
+
+message ListDatabasesRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message DatabaseInfo {
+  // Without the account prefix.
+  string name = 1;
+  uint64 size_bytes = 2;
+}
+
+message ListDatabasesResponse {
+  repeated DatabaseInfo databases = 1;
+  // Without the account prefix.
+  repeated string users = 2;
+}
+
+message PurgeDatabasesRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message PurgeDatabasesResponse {
+  uint32 databases_dropped = 1;
+  uint32 users_dropped = 2;
+}
+
+message ExportDatabaseRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+  string dest = 4;
+}
+
+message ExportDatabaseResponse {
+  FileEntry info = 1;
+}
+
+message ImportDatabaseRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string name = 3;
+  string path = 4;
+}
+
+message ImportDatabaseResponse {
+  bool ok = 1;
+  // When not ok: MariaDB's message about the file, one line, at most 300 bytes.
+  string error = 2;
+  // Bytes of SQL read (after decompressing).
+  uint64 bytes_read = 3;
+}
+
+// Where a WordPress site lives in its account.
+message WpSite {
+  // Document root relative to the account home (Vhost.doc_root rules).
+  string doc_root = 1;
+  // PHP version WP-CLI runs with, one of the agent's --php-versions.
+  string php_version = 2;
+  // The panel's site id (UUID), as in Vhost.id: names the site's cache.
+  string site_id = 3;
+}
+
+message WpInstallRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  WpSite site = 3;
+  // http:// or https:// and a host name; no path, query or credentials.
+  string url = 4;
+  // Site title, 1 to 200 characters, no control characters.
+  string title = 5;
+  // [A-Za-z0-9_.@-], 1 to 60 characters.
+  string admin_user = 6;
+  string admin_email = 7;
+  // Generated by the API: [A-Za-z0-9], 20 to 64 characters. Passed to WP-CLI
+  // on stdin, never as an argument.
+  string admin_password = 8;
+  // Full MariaDB names (with the account prefix) and the user's password,
+  // as CreateDbUser returned it; stdin too.
+  string db_name = 9;
+  string db_user = 10;
+  string db_password = 11;
+  // WordPress locale such as "en_US" or "hi_IN"; empty means en_US.
+  string locale = 12;
+}
+
+message WpInstallResponse {
+  bool ok = 1;
+  // When not ok: which step failed and WP-CLI's message, one line each.
+  string failed_step = 2;
+  string error = 3;
+  // When ok: what is installed now.
+  WpState state = 4;
+}
+
+message WpListRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  WpSite site = 3;
+}
+
+message WpComponent {
+  // Slug (plugin or theme folder name).
+  string name = 1;
+  string title = 2;
+  // active | inactive | parent | must-use | dropin (as WP-CLI reports).
+  string status = 3;
+  string version = 4;
+  // The version an update would bring; empty when up to date.
+  string update_version = 5;
+}
+
+message WpState {
+  string version = 1;
+  // Newest core version offered; empty when up to date.
+  string update_version = 2;
+  repeated WpComponent plugins = 3;
+  repeated WpComponent themes = 4;
+  // LiteSpeed Cache is active and its page cache is on.
+  bool lscache_enabled = 5;
+  // LiteSpeed Cache is installed and active at all.
+  bool lscache_active = 6;
+}
+
+message WpListResponse {
+  bool ok = 1;
+  string error = 2;
+  WpState state = 3;
+}
+
+message WpUpdateRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  WpSite site = 3;
+  // Update core to the newest version (minor and major).
+  bool core = 4;
+  // Plugin and theme slugs to update, at most 200 each.
+  repeated string plugins = 5;
+  repeated string themes = 6;
+}
+
+message WpUpdateResponse {
+  bool ok = 1;
+  string failed_step = 2;
+  string error = 3;
+  // The state after the update (also when some of it failed, if readable).
+  WpState state = 4;
+}
+
+enum WpCacheAction {
+  WP_CACHE_ACTION_UNSPECIFIED = 0;
+  WP_CACHE_ACTION_ENABLE = 1;
+  WP_CACHE_ACTION_DISABLE = 2;
+  WP_CACHE_ACTION_PURGE = 3;
+}
+
+message WpLsCacheRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  WpSite site = 3;
+  WpCacheAction action = 4;
+}
+
+message WpLsCacheResponse {
+  bool ok = 1;
+  string error = 2;
+  bool lscache_enabled = 3;
+}
+
+message ShellOpen {
+  AccountRef account = 1;
+  uint32 cols = 2;
+  uint32 rows = 3;
+}
+
+message ShellResize {
+  uint32 cols = 1;
+  uint32 rows = 2;
+}
+
+message OpenShellRequest {
+  // Required on the first message only.
+  RequestMeta meta = 1;
+  oneof msg {
+    ShellOpen open = 2;
+    // Keystrokes, at most 64 KiB per message.
+    bytes data = 3;
+    ShellResize resize = 4;
+  }
+}
+
+message ShellExit {
+  // The shell's exit code; -1 if it was ended by the agent.
+  int32 code = 1;
+}
+
+message OpenShellResponse {
+  oneof msg {
+    // Sent once, after the shell has started.
+    bool started = 1;
+    bytes data = 2;
+    ShellExit exit = 3;
+  }
+}
+
+message CronJob {
+  // The panel's job id (a UUID).
+  string id = 1;
+  // Five fields (minute hour day-of-month month day-of-week) or one of
+  // @hourly @daily @midnight @weekly @monthly @yearly @annually. UTC.
+  string schedule = 2;
+  // Run with bash in /home/site. One line, at most 4096 bytes.
+  string command = 3;
+}
+
+message WriteCrontabRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // At most 100 jobs, ids unique.
+  repeated CronJob jobs = 3;
+}
+
+message WriteCrontabResponse {
+  // False when the crontab already said the same.
+  bool changed = 1;
+}
+
+message CronRunResultsRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string job_id = 3;
+  // Only runs that started at or after this time (Unix ns; 0 for all).
+  int64 since_unix_nano = 4;
+}
+
+message CronRun {
+  int64 started_unix_nano = 1;
+  // 0 while the run has no result yet (still running, or the container
+  // stopped during it).
+  int64 finished_unix_nano = 2;
+  // The job's exit status; 124 when the runner's one-hour limit ended it.
+  int32 exit_code = 3;
+  // stdout and stderr together, at most 64 KiB; not necessarily UTF-8.
+  bytes output = 4;
+  bool output_truncated = 5;
+}
+
+message CronRunResultsResponse {
+  // Oldest first.
+  repeated CronRun runs = 1;
+}
+
+message HostMetricsRequest {
+  RequestMeta meta = 1;
+}
+
+message HostMetricsResponse {
+  int64 read_unix_nano = 1;
+  // CPU time spent not idle (all CPUs together) since boot.
+  double cpu_busy_seconds = 2;
+  uint32 cpu_count = 3;
+  uint64 memory_total_bytes = 4;
+  uint64 memory_available_bytes = 5;
+  double load1 = 6;
+  // Physical interfaces only (not lo, docker*, br-*, veth*).
+  uint64 net_rx_bytes = 7;
+  uint64 net_tx_bytes = 8;
+  // The filesystem that holds the account homes.
+  uint64 disk_total_bytes = 9;
+  uint64 disk_used_bytes = 10;
+}
+
+message AccountMetricsRequest {
+  RequestMeta meta = 1;
+}
+
+message AccountUsage {
+  // Account name (without the h_ prefix).
+  string account = 1;
+  int64 read_unix_nano = 2;
+  // Counters since the container started.
+  double cpu_seconds = 3;
+  uint64 net_rx_bytes = 4;
+  uint64 net_tx_bytes = 5;
+  uint64 disk_read_bytes = 6;
+  uint64 disk_write_bytes = 7;
+  // Memory in use now, without the reclaimable page cache.
+  uint64 memory_bytes = 8;
+  uint64 memory_limit_bytes = 9;
+}
+
+message AccountMetricsResponse {
+  // Running containers only; one that could not be read is left out.
+  repeated AccountUsage accounts = 1;
+  // One entry per running app container (two of one app during a switch).
+  repeated AppUsage apps = 2;
+}
+
+message AppUsage {
+  string account = 1;
+  string app_id = 2;
+  // The container's name: its counters start again with each container.
+  string container = 3;
+  int64 read_unix_nano = 4;
+  double cpu_seconds = 5;
+  uint64 net_rx_bytes = 6;
+  uint64 net_tx_bytes = 7;
+  uint64 disk_read_bytes = 8;
+  uint64 disk_write_bytes = 9;
+  uint64 memory_bytes = 10;
+  uint64 memory_limit_bytes = 11;
+}
+
+message DiskUsageRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message DiskUsageResponse {
+  // Allocated bytes (st_blocks), each hard-linked file counted once.
+  uint64 used_bytes = 1;
+  uint64 entries = 2;
+  // False when the walk hit its entry or time budget, or skipped
+  // directories it could not read: used_bytes is then a lower bound.
+  bool complete = 3;
+}
+
+message EdgeTrafficRequest {
+  RequestMeta meta = 1;
+}
+
+message HostTraffic {
+  // Lower-case host name as Caddy saw it.
+  string host = 1;
+  uint64 requests = 2;
+  uint64 response_bytes = 3;
+}
+
+message EdgeTrafficResponse {
+  int64 read_unix_nano = 1;
+  repeated HostTraffic hosts = 2;
+}
+
+// One app of an account.
+message AppRef {
+  AccountRef account = 1;
+  // The panel's app id (UUID); labels the app's containers.
+  string id = 2;
+  // The app's name (a-z, 0-9 and -, 2..32, starting with a letter): its
+  // folder, apps/<name>/, in the home.
+  string name = 3;
+}
+
+message BuildReleaseRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+  // New release id (UUID): the folder apps/<name>/releases/<id>/.
+  string release_id = 3;
+  // "node", "python" or "ruby" and a version the agent offers (SystemInfo).
+  string runtime = 4;
+  string runtime_version = 5;
+  // https:// only, no credentials, no local or private hosts.
+  string git_url = 6;
+  string git_branch = 7;
+  // Optional full commit SHA on the branch (40 or 64 hex); empty: the
+  // branch's newest commit.
+  string commit = 8;
+  // The customer's commands: one line each, at most 4096 bytes, no control
+  // characters. Run by bash inside the container; empty skips the step.
+  string build_cmd = 9;
+  string release_cmd = 10;
+  // The app's environment variables, also set for the build and release
+  // commands.
+  repeated EnvVar env = 11;
+  // The app's deploy key (an OpenSSH Ed25519 private key) for ssh:// and
+  // scp-style URLs: required for those, refused for https. Used for the
+  // clone only and never logged.
+  bytes deploy_key = 12;
+  // The Git server's pinned host key ("<type> <base64>") from an earlier
+  // build; empty: the first key seen is accepted and returned.
+  string git_host_key = 13;
+}
+
+// EnvVar is one of an app's environment variables. Names match
+// [A-Za-z_][A-Za-z0-9_]{0,127} and are not PORT, HOME, PATH or ORBIO_*;
+// values are UTF-8 without NUL, at most 8 KiB; at most 100 per app.
+message EnvVar {
+  string name = 1;
+  string value = 2;
+}
+
+enum BuildStep {
+  BUILD_STEP_UNSPECIFIED = 0;
+  BUILD_STEP_CLONE = 1;
+  BUILD_STEP_BUILD = 2;
+  BUILD_STEP_RELEASE = 3;
+}
+
+// One line of build output (at most 4 KiB, valid UTF-8, no control
+// characters). At most 10000 lines are sent per build.
+message BuildLine {
+  BuildStep step = 1;
+  bool stderr = 2;
+  string text = 3;
+}
+
+message BuildResult {
+  // The commit that was built (40 or 64 hex) and its subject line (at
+  // most 200 characters).
+  string commit_sha = 1;
+  string commit_message = 2;
+  // For an SSH clone: the host key the server presented ("<type> <base64>").
+  string git_host_key = 3;
+}
+
+message BuildReleaseResponse {
+  oneof item {
+    BuildLine line = 1;
+    // Sent once, last, when the build succeeded.
+    BuildResult result = 2;
+  }
+}
+
+message StartAppReleaseRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+  // A release built by BuildRelease.
+  string release_id = 3;
+  string runtime = 4;
+  string runtime_version = 5;
+  // Starts the app; it must listen on $PORT (8080 in the container).
+  string start_cmd = 6;
+  // Absolute path requested for the health check ("/" if empty).
+  string health_path = 7;
+  // Loopback port to publish the app on (1024..65535).
+  uint32 host_port = 8;
+  RuntimeLimits limits = 9;
+  repeated EnvVar env = 10;
+  // Host header of the health check: one of the app's domains, so an app
+  // that accepts only its own names (Django's ALLOWED_HOSTS) passes. Empty:
+  // 127.0.0.1:<port>.
+  string health_host = 11;
+}
+
+message StartAppReleaseResponse {
+  bool healthy = 1;
+  // Why it is not healthy: "exited", "timeout" or "status <code>".
+  string reason = 2;
+  // Up to 100 last log lines of an unhealthy container (sanitised).
+  repeated string log_tail = 3;
+}
+
+message StopAppRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+  // Release whose container keeps running; empty removes them all.
+  string keep_release_id = 3;
+  uint32 keep_port = 4;
+}
+
+message StopAppResponse {
+  uint32 removed = 1;
+}
+
+message RemoveAppRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+}
+
+message RemoveAppResponse {
+  bool removed = 1;
+}
+
+message PruneReleasesRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+  repeated string keep = 3;
+}
+
+message PruneReleasesResponse {
+  uint32 removed = 1;
+}
+
+message AppLogsRequest {
+  RequestMeta meta = 1;
+  AppRef app = 2;
+  string release_id = 3;
+  uint32 port = 4;
+  uint32 tail = 5;
+  bool follow = 6;
+}
+
+// AppLogsResponse is one line: UTF-8 without control characters, at most
+// 4 KiB (longer lines are split).
+message AppLogsResponse {
+  bool stderr = 1;
+  string text = 2;
+  int64 unix_nano = 3;
+}
+
+message BackupAccountRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // The repository password (restic encrypts everything with it).
+  string password = 3;
+  // Only remove the staging folder (.orbio-backup in the home, where the
+  // database dumps for the snapshot are written); make no snapshot.
+  bool cleanup_only = 4;
+  // Where the repository is; unset: the server's local backup folder.
+  BackupS3 s3 = 5;
+  // The account's panel settings (JSON, at most 4 MiB), written to
+  // .orbio-backup/manifest.json as the account before the snapshot.
+  bytes manifest = 6;
+}
+
+// An S3-compatible bucket holding the repositories: each account's is
+// <prefix>/<account> in the bucket. The backup container gets a network
+// only for this.
+message BackupS3 {
+  // host or host:port, no scheme.
+  string endpoint = 1;
+  string bucket = 2;
+  // Folder in the bucket; may be empty.
+  string prefix = 3;
+  string region = 4;
+  string access_key_id = 5;
+  string secret_access_key = 6;
+  // Plain HTTP; the agent refuses it unless started with --backup-allow-http.
+  bool insecure_http = 7;
+}
+
+message BackupAccountResponse {
+  string snapshot_id = 1;
+  uint64 files = 2;
+  // Bytes in the snapshot, and the new bytes this snapshot added to the
+  // repository after deduplication and compression.
+  uint64 total_bytes = 3;
+  uint64 added_bytes = 4;
+}
+
+message ListBackupFilesRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string password = 3;
+  string snapshot_id = 4;
+  // A folder relative to the home ("." for the home itself).
+  string path = 5;
+  BackupS3 s3 = 6;
+}
+
+message ListBackupFilesResponse {
+  // Name, kind, size, mode and mtime of each entry, sorted by name.
+  repeated FileEntry entries = 1;
+  // True when the folder had more entries than were returned.
+  bool truncated = 2;
+}
+
+message RestoreBackupRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string password = 3;
+  string snapshot_id = 4;
+  // A file or folder relative to the home ("." for everything).
+  string path = 5;
+  // False: into restored-<snapshot>/ in the home. True: over the current
+  // files (files that exist only now are left alone).
+  bool overwrite = 6;
+  BackupS3 s3 = 7;
+  // With overwrite false: restore into .orbio-backup/restore in the home
+  // instead (for a database restore; removed with the staging folder).
+  bool into_staging = 8;
+}
+
+message RestoreBackupResponse {
+  // Where the files went, relative to the home ("." when overwritten).
+  string restored_to = 1;
+  uint64 files = 2;
+}
+
+message ForgetBackupsRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  string password = 3;
+  uint32 keep_daily = 4;
+  uint32 keep_weekly = 5;
+  uint32 keep_monthly = 6;
+  BackupS3 s3 = 7;
+}
+
+message ForgetBackupsResponse {
+  repeated string kept_snapshot_ids = 1;
+}
+
+message RemoveBackupsRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // With s3: every snapshot in the bucket's repository is forgotten and
+  // pruned too (the local folder is always removed).
+  BackupS3 s3 = 3;
+  string password = 4;
+}
+
+message RemoveBackupsResponse {
+  bool removed = 1;
+}
+
+message FirewallApplyRequest {
+  RequestMeta meta = 1;
+  // False removes the table: the host is then as open as without the panel.
+  bool enabled = 2;
+  // Ports to accept, 1-65535, at most 100 each (the always-open ones are
+  // added by the agent).
+  repeated uint32 tcp_ports = 3;
+  repeated uint32 udp_ports = 4;
+  // Addresses or networks to drop (inbound and forwarded to containers):
+  // "203.0.113.7", "198.51.100.0/24", "2001:db8::/48". At most 10,000;
+  // IPv4 networks no wider than /8, IPv6 no wider than /32.
+  repeated string blocked = 5;
+}
+
+message FirewallApplyResponse {
+  // The ports actually open, sorted, including the always-open ones.
+  repeated uint32 tcp_ports = 1;
+  repeated uint32 udp_ports = 2;
+}
+
+message FirewallStatusRequest {
+  RequestMeta meta = 1;
+}
+
+message FirewallStatusResponse {
+  // Whether the table exists.
+  bool active = 1;
+  // The TCP ports the agent always keeps open (SSH, 80, 443).
+  repeated uint32 always_tcp_ports = 2;
+  // "nft list table inet orbiopanel", capped at 256 KiB; empty when absent.
+  string ruleset = 3;
+}
+
+message SecurityChecksRequest {
+  RequestMeta meta = 1;
+}
+
+message SecurityChecksResponse {
+  // sshd's effective PermitRootLogin ("yes", "no", "prohibit-password",
+  // "forced-commands-only"), or "" when sshd is not installed.
+  string ssh_permit_root_login = 1;
+  // Effective PasswordAuthentication; unset when sshd is not installed.
+  optional bool ssh_password_authentication = 2;
+  // Pending package updates from update-notifier; -1 when unknown.
+  int32 pending_updates = 3;
+  // Pending security updates; -1 when unknown.
+  int32 pending_security_updates = 4;
+  // /var/run/reboot-required exists.
+  bool reboot_required = 5;
+}
+
+message MalwareScanRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+}
+
+message MalwareFinding {
+  // Relative to the home.
+  string path = 1;
+  // ClamAV's signature name, e.g. "Php.Webshell.Generic-123".
+  string signature = 2;
+}
+
+message MalwareScanResponse {
+  uint64 scanned_files = 1;
+  // At most 1,000 findings; truncated says there were more.
+  repeated MalwareFinding findings = 2;
+  bool truncated = 3;
+  // The signature database's version line, e.g. "ClamAV 1.4.3/27850".
+  string engine = 4;
+}
+
+enum MalwareAction {
+  MALWARE_ACTION_UNSPECIFIED = 0;
+  MALWARE_ACTION_QUARANTINE = 1;
+  MALWARE_ACTION_DELETE = 2;
+}
+
+message MalwareActRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // A file relative to the home (not a folder, not a link, not inside
+  // .quarantine).
+  string path = 3;
+  MalwareAction action = 4;
+}
+
+message MalwareActResponse {
+  // Where a quarantined file went, relative to the home; empty for delete.
+  string quarantine_path = 1;
+}
+
+message CrowdSecStatusRequest {
+  RequestMeta meta = 1;
+}
+
+message CrowdSecDecision {
+  int64 id = 1;
+  // ban, captcha, ...
+  string type = 2;
+  // Ip, Range, Country, AS, ...
+  string scope = 3;
+  string value = 4;
+  // crowdsec (a local scenario), cscli (manual), CAPI, lists, ...
+  string origin = 5;
+  string scenario = 6;
+  int64 expires_in_seconds = 7;
+}
+
+message CrowdSecStatusResponse {
+  repeated CrowdSecDecision decisions = 1;
+  // More than 1,000 decisions: only the first are listed.
+  bool truncated = 2;
+  // Bouncers registered and not revoked; -1 when unknown.
+  int32 bouncers = 3;
+}
+
+message CrowdSecDeleteDecisionRequest {
+  RequestMeta meta = 1;
+  int64 id = 2;
+}
+
+message CrowdSecDeleteDecisionResponse {}
+
+message MailApplyRequest {
+  RequestMeta meta = 1;
+  // At most 2,000 domains, each once; 10,000 mailboxes in all.
+  repeated MailDomain domains = 2;
+}
+
+message MailDomain {
+  AccountRef account = 1;
+  // Lower-case ASCII (punycode) domain name.
+  string name = 2;
+  // DKIM: ^[a-z0-9]{1,32}$, and an RSA private key in PEM (PKCS #8).
+  string dkim_selector = 3;
+  string dkim_private_key = 4;
+  repeated Mailbox mailboxes = 5;
+  repeated MailAlias aliases = 6;
+}
+
+message Mailbox {
+  // The part before the @: lower-case letters, digits and . _ - (not at
+  // the ends, no two dots in a row), at most 64.
+  string local = 1;
+  // Argon2id in PHC form, parallelism 1 (what Dovecot can check).
+  string password_hash = 2;
+  // 1 to 1,048,576 MiB.
+  uint32 quota_mb = 3;
+  // False: mail is still delivered, but the mailbox can neither sign in nor
+  // send (suspended).
+  bool login = 4;
+}
+
+message MailAlias {
+  // As for a mailbox, or "*" for every address of the domain that has
+  // neither a mailbox nor an alias.
+  string local = 1;
+  // 1 to 20 full addresses. An alias with a mailbox's own address decides
+  // what that mailbox gets (list the address itself to keep a copy).
+  repeated string destinations = 2;
+}
+
+message MailApplyResponse {
+  // Whether any list changed.
+  bool changed = 1;
+}
+
+message MailRemoveDataRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // Empty: all the account's mail.
+  string domain = 3;
+  // Empty: the whole domain.
+  string local = 4;
+}
+
+message MailRemoveDataResponse {
+  bool removed = 1;
+}
+
+message MailUsageRequest {
+  RequestMeta meta = 1;
+}
+
+message MailUsageResponse {
+  repeated MailboxUsage mailboxes = 1;
+}
+
+message MailboxUsage {
+  string address = 1;
+  uint64 bytes = 2;
+  uint64 messages = 3;
+}
+
+message RestoreMailboxRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // The repository password and place, as in BackupAccountRequest.
+  string password = 3;
+  BackupS3 s3 = 4;
+  string snapshot_id = 5;
+  string domain = 6;
+  string local = 7;
+}
+
+message RestoreMailboxResponse {
+  // The new mail folder.
+  string folder = 1;
+  uint64 messages = 2;
 }

@@ -12,15 +12,25 @@ import {
   CardTitle,
 } from "@orbiopanel/ui/components/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@orbiopanel/ui/components/empty"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@orbiopanel/ui/components/select"
 import { Progress } from "@orbiopanel/ui/components/progress"
 import { Skeleton } from "@orbiopanel/ui/components/skeleton"
 import { useQuery } from "@tanstack/react-query"
 import { Activity, BellOff, ChartArea, Cpu, ServerCrash, ShieldAlert, ShieldCheck } from "lucide-react"
 import Link from "next/link"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
+import { useMemo } from "react"
 
 import { DateTime } from "@/components/date-time"
 import { PageHeader } from "@/components/page-header"
+import { AccountStatsCard, HostStatsCard } from "@/components/stats/cards"
 import { NotificationList } from "@/components/panel/notifications-menu"
 import { useActionLabel } from "@/hooks/use-action-label"
 import { useErrorMessage } from "@/hooks/use-error-message"
@@ -154,25 +164,64 @@ function SecurityCard() {
   )
 }
 
-function MetricsPlaceholder({ wide }: { wide: boolean }) {
-  const t = useTranslations("dashboard")
-  return (
-    <Card className={wide ? "lg:col-span-3" : "lg:col-span-2"}>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ChartArea className="text-muted-foreground size-4" /> {t("metrics_title")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Empty className="border-border rounded-lg border border-dashed py-10">
-          <EmptyHeader>
-            <EmptyTitle>{t("metrics_soon_title")}</EmptyTitle>
-            <EmptyDescription>{t("metrics_soon_body")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      </CardContent>
-    </Card>
+function AccountUsage() {
+  const t = useTranslations("stats")
+  const me = useMeData()
+  const params = useSearchParams()
+  const router = useRouter()
+  const pathname = usePathname()
+  const accounts = useQuery({ queryKey: keys.accounts, queryFn: () => call(api.GET("/api/v1/accounts")) })
+  const usable = useMemo(
+    () =>
+      (accounts.data?.items ?? []).filter((a) => a.desired_status !== "deleted" && a.status !== "deleting"),
+    [accounts.data],
   )
+  const account = usable.find((a) => a.id === params.get("account")) ?? usable[0]
+  if (accounts.isPending) return <Skeleton className="h-72 lg:col-span-3" />
+  if (!account) {
+    // Admins see the server's usage above; others learn why there is none.
+    if (me.role === "admin") return null
+    return (
+      <Card className="lg:col-span-3">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ChartArea className="text-muted-foreground size-4" /> {t("account_title")}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Empty className="border-border rounded-lg border border-dashed py-10">
+            <EmptyHeader>
+              <EmptyTitle>{t("no_accounts_title")}</EmptyTitle>
+              <EmptyDescription>{t("no_accounts_desc")}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </CardContent>
+      </Card>
+    )
+  }
+  const picker =
+    usable.length > 1 ? (
+      <Select
+        value={account.id}
+        onValueChange={(id) => router.replace(`${pathname}?account=${id}`, { scroll: false })}
+      >
+        <SelectTrigger size="sm" className="w-40" aria-label={t("account_label")}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {usable.map((a) => (
+            <SelectItem key={a.id} value={a.id}>
+              {a.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : (
+      <Badge variant="outline" className="font-mono">
+        {account.name}
+      </Badge>
+    )
+  return <AccountStatsCard key={account.id} accountId={account.id} picker={picker} />
 }
 
 function ActivityCard() {
@@ -267,10 +316,11 @@ export function Dashboard() {
     <>
       <PageHeader title={t("greeting", { name: me.name })} description={t("subtitle")} />
       <div className="grid gap-4 lg:grid-cols-3">
-        {me.role === "admin" ? <SystemCard /> : <MetricsPlaceholder wide={false} />}
+        {me.role === "admin" ? <SystemCard /> : <ActivityCard />}
         <SecurityCard />
-        {me.role === "admin" ? <MetricsPlaceholder wide /> : null}
-        <ActivityCard />
+        {me.role === "admin" ? <HostStatsCard /> : null}
+        <AccountUsage />
+        {me.role === "admin" ? <ActivityCard /> : null}
         <AlertsCard />
       </div>
     </>

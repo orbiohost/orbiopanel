@@ -19,7 +19,8 @@ import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 
 import { BrandMark } from "@/components/brand"
-import { sectionFor, sections, type Section } from "@/lib/nav"
+import { isComingSoon, sectionFor, sectionsFor, type Section } from "@/lib/nav"
+import { useMeData } from "@/lib/queries"
 
 const groups: Section["group"][] = ["overview", "hosting", "tools", "admin"]
 
@@ -28,6 +29,7 @@ export function AppSidebar() {
   const tg = useTranslations("nav_group")
   const pathname = usePathname()
   const active = sectionFor(pathname)?.key
+  const sections = sectionsFor(useMeData().role)
 
   return (
     <Sidebar collapsible="icon" variant="inset">
@@ -57,7 +59,7 @@ export function AppSidebar() {
                         <Link href={s.href} aria-current={active === s.key ? "page" : undefined}>
                           <s.icon />
                           <span>{t(s.key)}</span>
-                          {s.phase > 0 ? (
+                          {isComingSoon(s) ? (
                             <Badge
                               variant="outline"
                               className="text-muted-foreground ml-auto px-1.5 text-[10px] font-normal"

@@ -1,0 +1,25 @@
+#!/bin/bash
+# Entry point of the app runtime image. Selects the Node.js version, then
+# runs the app's own command (build, release or start) with bash. The
+# command is the customer's, run as the customer, inside this container
+# only (PLAN.md P2-D3).
+set -euo pipefail
+
+v="${ORBIO_NODE_VERSION:-}"
+case "$v" in
+  '' | *[!0-9]*) echo "orbio-app: ORBIO_NODE_VERSION must be a major version" >&2; exit 64 ;;
+esac
+if [ ! -x "/opt/node/$v/bin/node" ]; then
+  echo "orbio-app: Node.js $v is not in this image" >&2
+  exit 64
+fi
+if [ -z "${ORBIO_CMD:-}" ]; then
+  echo "orbio-app: no command" >&2
+  exit 64
+fi
+
+export PATH="/opt/node/$v/bin:/opt/corepack/bin:/usr/local/bin:/usr/bin:/bin"
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+cmd="$ORBIO_CMD"
+unset ORBIO_CMD
+exec bash -c "$cmd"

@@ -27,6 +27,53 @@ var (
 	PasskeyPerIP    = Rule{"passkey_ip", 30, time.Minute}
 	ReauthPerSess   = Rule{"reauth_sess", 5, 5 * time.Minute}
 	ExpensivePerUsr = Rule{"expensive_user", 10, time.Minute}
+	// CertPerAccount bounds certificate requests and uploads per hosting
+	// account, so one account cannot burn the server's ACME rate limits.
+	CertPerAccount = Rule{"cert_account", 20, time.Hour}
+	// FilesPerUser bounds file manager calls (listing, reading, changes);
+	// upload chunks count separately so a large upload is not cut short.
+	FilesPerUser   = Rule{"files_user", 300, time.Minute}
+	UploadsPerUser = Rule{"upload_user", 600, time.Minute}
+	// ArchivesPerUser bounds zipping and unzipping, which can take minutes.
+	ArchivesPerUser = Rule{"archive_user", 10, time.Minute}
+	// DatabasesPerUser bounds database changes (create, drop, grants,
+	// password resets); each one runs statements as MariaDB's root.
+	DatabasesPerUser = Rule{"db_user", 60, time.Minute}
+	// WordPressPerUser bounds WordPress jobs, which download from
+	// wordpress.org and run PHP; the agent runs one per site at a time.
+	WordPressPerUser = Rule{"wp_user", 30, time.Minute}
+	// TerminalPerUser bounds terminal opens (each starts a process in a
+	// container); one terminal per user per account is open at a time.
+	TerminalPerUser = Rule{"terminal_user", 10, time.Minute}
+	// CronPerUser bounds cron job changes; each one rewrites the account's
+	// crontab through the agent.
+	CronPerUser = Rule{"cron_user", 60, time.Minute}
+	// UsersPerUser bounds changes to panel users, and InvitesPerUser the
+	// emails they send to addresses somebody typed.
+	UsersPerUser   = Rule{"users_user", 60, time.Minute}
+	InvitesPerUser = Rule{"invites_user", 30, time.Hour}
+	// DNSPerUser bounds DNS changes; each one rewrites a zone in PowerDNS.
+	DNSPerUser = Rule{"dns_user", 120, time.Minute}
+	// MailPerUser bounds mail changes; each one hashes a password or reloads
+	// the mail server.
+	MailPerUser = Rule{"mail_user", 60, time.Minute}
+	// BackupPerUser bounds backup runs, restores and snapshot browsing (each
+	// starts a container).
+	BackupPerUser = Rule{"backup_user", 30, time.Minute}
+	// SecurityPerUser bounds firewall changes (each rebuilds the table).
+	SecurityPerUser = Rule{"security_user", 30, time.Minute}
+	// MalwarePerUser bounds scans and quarantines.
+	MalwarePerUser = Rule{"malware_user", 30, time.Minute}
+	// AppPerUser bounds app creates, changes and deletes.
+	AppPerUser = Rule{"app_user", 60, time.Minute}
+	// DeployPerUser bounds deploys; each one runs a build of up to 15 minutes.
+	DeployPerUser = Rule{"deploy_user", 10, time.Minute}
+	// AppLogsPerUser bounds opening live app logs (the page reconnects
+	// after each deploy).
+	AppLogsPerUser = Rule{"app_logs_user", 30, time.Minute}
+	// Webhook deliveries (no session): per sending address and per app.
+	WebhookPerIP  = Rule{"webhook_ip", 60, time.Minute}
+	WebhookPerApp = Rule{"webhook_app", 20, time.Minute}
 )
 
 // Limiter checks rules against Redis.

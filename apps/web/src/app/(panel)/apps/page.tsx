@@ -1,12 +1,18 @@
 import type { Metadata } from "next"
 import { getTranslations } from "next-intl/server"
+import { Suspense } from "react"
 
-import { ComingSoon } from "@/components/coming-soon"
+import { AppsView } from "./apps-view"
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("nav"))("apps") }
 }
 
 export default function Page() {
-  return <ComingSoon section="apps" />
+  // The view reads the selected account from the URL.
+  return (
+    <Suspense>
+      <AppsView />
+    </Suspense>
+  )
 }

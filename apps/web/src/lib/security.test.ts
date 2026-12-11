@@ -1,10 +1,18 @@
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
+import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { buildCsp, EMPTY_STYLE_HASH, isPublicPath, safeNextPath, SONNER_STYLE_HASH } from "./security"
+import {
+  buildCsp,
+  EMPTY_STYLE_HASH,
+  isPublicPath,
+  RADIX_SELECT_STYLE_HASH,
+  safeNextPath,
+  SONNER_STYLE_HASH,
+} from "./security"
 
 describe("safeNextPath", () => {
   it.each([
@@ -115,7 +123,9 @@ describe("buildCsp", () => {
   it("requires the nonce for scripts and has no unsafe-inline or unsafe-eval in production", () => {
     expect(prod).toContain("script-src 'self' 'nonce-abc123' 'strict-dynamic'")
     expect(prod).not.toContain("unsafe-eval")
-    expect(prod).toContain(`style-src-elem 'self' 'nonce-abc123' ${SONNER_STYLE_HASH} ${EMPTY_STYLE_HASH}`)
+    expect(prod).toContain(
+      `style-src-elem 'self' 'nonce-abc123' ${SONNER_STYLE_HASH} ${RADIX_SELECT_STYLE_HASH} ${EMPTY_STYLE_HASH}`,
+    )
     expect(prod.match(/'unsafe-inline'/g)).toHaveLength(1) // style attributes only
     expect(prod).toContain("style-src-attr 'unsafe-inline'")
   })
@@ -156,5 +166,20 @@ describe("SONNER_STYLE_HASH", () => {
 
   it("EMPTY_STYLE_HASH is the hash of the empty string and nothing else", () => {
     expect(EMPTY_STYLE_HASH).toBe(`'sha256-${createHash("sha256").update("", "utf8").digest("base64")}'`)
+  })
+})
+
+describe("RADIX_SELECT_STYLE_HASH", () => {
+  it("matches the CSS the installed Radix Select renders", () => {
+    // Resolve it the way the UI package does (radix-ui → @radix-ui/react-select).
+    // Vitest runs in apps/web.
+    const fromUi = createRequire(join(process.cwd(), "../../packages/ui/package.json"))
+    const fromRadix = createRequire(fromUi.resolve("radix-ui"))
+    const entry = fromRadix.resolve("@radix-ui/react-select")
+    const src = readFileSync(entry.replace(/index\.js$/, "index.mjs"), "utf8")
+    const css = /__html: `(\[data-radix-select-viewport\][^`]*)`/.exec(src)?.[1] ?? ""
+    expect(css).not.toBe("")
+    const hash = `'sha256-${createHash("sha256").update(css, "utf8").digest("base64")}'`
+    expect(hash).toBe(RADIX_SELECT_STYLE_HASH)
   })
 })

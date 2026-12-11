@@ -8,6 +8,7 @@ import { CircleAlert, CircleCheck, CircleDashed, LoaderCircle, WifiOff } from "l
 import { useTranslations } from "next-intl"
 import { useEffect, useReducer, useRef, useState } from "react"
 
+import { useStoredError } from "@/hooks/use-stored-error"
 import { keys } from "@/lib/queries"
 
 import { initialJobState, isTerminal, parseEvent, reduceJob, type JobStatus } from "./job-events"
@@ -27,6 +28,7 @@ const statusIcon: Record<JobStatus, React.ReactNode> = {
  */
 export function JobProgress({ jobId, onDone }: { jobId: string; onDone?: (status: JobStatus) => void }) {
   const t = useTranslations("job")
+  const errorText = useStoredError()
   const qc = useQueryClient()
   const [state, dispatch] = useReducer(reduceJob, initialJobState)
   const [connection, setConnection] = useState<"connecting" | "open" | "lost">("connecting")
@@ -93,7 +95,13 @@ export function JobProgress({ jobId, onDone }: { jobId: string; onDone?: (status
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <Badge variant="outline" className="gap-1.5" data-testid="job-status" data-status={state.status}>
+        <Badge
+          variant="outline"
+          className="gap-1.5"
+          data-testid="job-status"
+          data-status={state.status}
+          data-job-id={jobId}
+        >
           {statusIcon[state.status]}
           {t(`status_${state.status}`)}
         </Badge>
@@ -107,7 +115,7 @@ export function JobProgress({ jobId, onDone }: { jobId: string; onDone?: (status
       ) : null}
       {state.error ? (
         <p className="text-destructive text-sm" role="alert">
-          {state.error}
+          {errorText(state.error)}
         </p>
       ) : null}
       <div

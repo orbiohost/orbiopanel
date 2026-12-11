@@ -152,3 +152,14 @@ func PasswordReset(locale, name, link string, ttl time.Duration) (string, string
 	return "Reset your Orbiopanel password",
 		fmt.Sprintf("Hello %s,\n\nSomeone asked to reset the password for your Orbiopanel account. Open this link to choose a new password (valid for %d minutes):\n\n%s\n\nIf you did not ask for this, ignore this email. Your password will not change.\n", name, mins, link)
 }
+
+// Invite returns the subject and body for a new user's first email.
+func Invite(locale, name, email, panel, link string, ttl time.Duration) (string, string) {
+	hours := int(ttl.Hours())
+	if locale == "hi" {
+		return "आपका Orbiopanel खाता तैयार है",
+			fmt.Sprintf("नमस्ते %s,\n\nआपके लिए एक Orbiopanel खाता बनाया गया है। अपना पासवर्ड चुनने के लिए यह लिंक खोलें (%d घंटे तक मान्य):\n\n%s\n\nउसके बाद %s पर %s से साइन इन करें।\n\nअगर आपको इस ईमेल की उम्मीद नहीं थी, तो इसे अनदेखा करें।\n", name, hours, link, panel, email)
+	}
+	return "Your Orbiopanel account is ready",
+		fmt.Sprintf("Hello %s,\n\nAn Orbiopanel account was made for you. Open this link to choose your password (valid for %d hours):\n\n%s\n\nAfter that, sign in at %s as %s.\n\nIf you did not expect this email, ignore it.\n", name, hours, link, panel, email)
+}

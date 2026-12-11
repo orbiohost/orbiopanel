@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -23,10 +24,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pquerna/otp/totp"
 	"github.com/redis/go-redis/v9"
+	"google.golang.org/grpc"
 
+	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
+
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/agentclient"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/audit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/auth"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/authz"
@@ -34,30 +40,84 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/crypto"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/pdns"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 )
 
+// startFakeAgent serves agent on a Unix socket and returns a client for it.
+func startFakeAgent(t *testing.T, agent agentv1.AgentServiceServer) *agentclient.Client {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "orbio-agent-") // short: socket paths are limited
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	sock := dir + "/agent.sock"
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gs := grpc.NewServer(grpc.MaxRecvMsgSize(6 << 20))
+	agentv1.RegisterAgentServiceServer(gs, agent)
+	go func() { _ = gs.Serve(l) }()
+	t.Cleanup(gs.Stop)
+	c, err := agentclient.Dial(sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	return c
+}
+
 const testPassword = "correct horse battery staple 42"
 
+// testJobsDB is the Redis database integration tests queue jobs in.
+const testJobsDB = 15
+
 type env struct {
-	t    *testing.T
-	srv  *httptest.Server
-	pool *pgxpool.Pool
-	q    *sqlc.Queries
-	rdb  *redis.Client
-	lim  *ratelimit.Limiter
+	t   *testing.T
+	srv *httptest.Server
+	// origin is the panel's public origin. It names the host "localhost"
+	// because passkeys (WebAuthn) need a domain, not an IP; requests still
+	// go to srv.URL on 127.0.0.1.
+	origin string
+	pool   *pgxpool.Pool
+	q      *sqlc.Queries
+	rdb    *redis.Client
+	lim    *ratelimit.Limiter
+	// jobs is the Redis database the queue writes to (no worker reads it).
+	jobs *redis.Client
+	// keys is the server's keyring, for workers the tests run.
+	keys *crypto.Keyring
 }
 
 var ipCounter atomic.Uint32
 
+// testDNS, when a test sets it before newEnv, is the PowerDNS client the
+// server uses (nil: DNS hosting off).
+var testDNS *pdns.Client
+
+// testMailDNS is the same for the public DNS that the mail checks ask.
+var testMailDNS MailResolver
+
 func newEnv(t *testing.T) *env {
+	t.Helper()
+	return newEnvWith(t, nil)
+}
+
+// newEnvWith is newEnv with agent serving the agent's gRPC API on a Unix
+// socket (nil: no agent).
+func newEnvWith(t *testing.T, agent agentv1.AgentServiceServer) *env {
 	t.Helper()
 	if os.Getenv("ORBIO_INTEGRATION") != "1" {
 		t.Skip("set ORBIO_INTEGRATION=1 (make test-go-integration)")
 	}
 	ctx := context.Background()
 	ts := httptest.NewUnstartedServer(nil)
-	t.Setenv("ORBIO_PUBLIC_URL", "https://"+ts.Listener.Addr().String())
+	_, port, _ := net.SplitHostPort(ts.Listener.Addr().String())
+	origin := "https://localhost:" + port
+	t.Setenv("ORBIO_PUBLIC_URL", origin)
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -78,10 +138,22 @@ func newEnv(t *testing.T) *env {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	q := sqlc.New(pool)
 	lim := ratelimit.New(rdb)
+	// Jobs go to Redis database 15, where no worker listens: a dev worker
+	// that happens to run must not act on test accounts.
+	jopt := *opt
+	jopt.DB = testJobsDB
+	jrdb := redis.NewClient(&jopt)
+	aclient := asynq.NewClientFromRedisClient(jrdb)
+	t.Cleanup(func() { _ = jrdb.FlushDB(context.Background()).Err(); _ = jrdb.Close() })
+	var ac *agentclient.Client
+	if agent != nil {
+		ac = startFakeAgent(t, agent)
+	}
 	_, h, err := New(Deps{
-		Cfg: cfg, Pool: pool, Q: q, Redis: rdb,
+		Cfg: cfg, Pool: pool, Q: q, Redis: rdb, Agent: ac,
 		Sessions: auth.NewSessionStore(q, rdb, cfg.SessionIdle, cfg.SessionAbsolute),
 		Hasher:   auth.NewHasher(2), Keys: keys, Limiter: lim, Audit: audit.New(pool, log), Log: log,
+		Jobs: jobs.NewClient(q, aclient), DNS: testDNS, MailDNS: testMailDNS,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +161,7 @@ func newEnv(t *testing.T) *env {
 	ts.Config.Handler = h
 	ts.StartTLS()
 	t.Cleanup(ts.Close)
-	return &env{t: t, srv: ts, pool: pool, q: q, rdb: rdb, lim: lim}
+	return &env{t: t, srv: ts, origin: origin, pool: pool, q: q, rdb: rdb, lim: lim, jobs: jrdb, keys: keys}
 }
 
 // createUser inserts a user directly (there is no sign-up endpoint).
@@ -120,8 +192,9 @@ type browser struct {
 
 func (e *env) browser() *browser {
 	jar, _ := cookiejar.New(nil)
-	c := e.srv.Client()
-	c.Jar = jar
+	// srv.Client() returns one shared client: copy it so each browser keeps
+	// its own cookies.
+	c := &http.Client{Transport: e.srv.Client().Transport, Jar: jar}
 	n := ipCounter.Add(1)
 	return &browser{e: e, c: c, ip: fmt.Sprintf("198.51.%d.%d", (n>>8)&255, n&255)}
 }
@@ -141,7 +214,7 @@ func (b *browser) do(method, path string, body any) (int, map[string]any) {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Forwarded-For", b.ip)
 	if method != http.MethodGet {
-		req.Header.Set("Origin", b.e.srv.URL)
+		req.Header.Set("Origin", b.e.origin)
 		req.Header.Set("X-CSRF-Token", b.csrf)
 	}
 	res, err := b.c.Do(req)
@@ -360,7 +433,7 @@ func TestSessionCookieAttributes(t *testing.T) {
 	body, _ := json.Marshal(map[string]string{"email": email, "password": testPassword})
 	req, _ := http.NewRequest("POST", e.srv.URL+"/api/v1/auth/login", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Origin", e.srv.URL)
+	req.Header.Set("Origin", e.origin)
 	req.Header.Set("X-CSRF-Token", b.csrf)
 	req.Header.Set("X-Forwarded-For", b.ip)
 	res, err := b.c.Do(req)

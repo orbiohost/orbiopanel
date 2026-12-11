@@ -41,6 +41,198 @@ services:
       - "127.0.0.1:1025:1025" # SMTP
       - "127.0.0.1:8025:8025" # web UI
 
+  # Test ACME CA, so development and CI never ask Let's Encrypt. It signs
+  # every order without contacting the domain (the dev domains do not exist),
+  # with a fresh root on every start (management API :15000/roots/0).
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.3@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+    restart: unless-stopped
+    environment:
+      PEBBLE_VA_ALWAYS_VALID: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    ports:
+      - "127.0.0.1:14000:14000" # ACME directory: https://localhost:14000/dir
+      - "127.0.0.1:15000:15000" # management (roots)
+
+  # Answers every A query with 127.0.0.1 and every AAAA query with ::1, so the
+  # panel's DNS check passes for any dev domain (ORBIO_DNS_RESOLVER=127.0.0.1:8053,
+  # ORBIO_SERVER_IPS=127.0.0.1,::1). Both families need an answer: its empty
+  # AAAA reply reads as a lame referral to Go's resolver.
+  dns:
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:2.10.3@sha256:0152c8cb506e2ecba2900ed47d23932e27e3e6575a7d2c8ef93c7719ee3dea4c
+    restart: unless-stopped
+    command:
+      [
+        "-defaultIPv4",
+        "127.0.0.1",
+        "-defaultIPv6",
+        "::1",
+        "-http01",
+        "",
+        "-https01",
+        "",
+        "-tlsalpn01",
+        "",
+        "-doh",
+        "",
+      ]
+    ports:
+      - "127.0.0.1:8053:8053/udp"
+      - "127.0.0.1:8053:8053/tcp"
+
+  # Customer databases (PLAN P1-D7). Production runs MariaDB on the host;
+  # here it runs in Docker with no TCP listener at all. Its socket directory
+  # is on the host, where the dev agent (root, unix_socket login, no
+  # password) and the account containers (read-only mount) use it.
+  mariadb:
+    image: mariadb:12.3.4-noble
+    restart: unless-stopped
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_ROOT_HOST: localhost
+    command: ["--skip-networking", "--socket=/run/mysqld/mysqld.sock"]
+    volumes:
+      - mariadbdata:/var/lib/mysql
+      - /srv/orbiopanel-dev/mariadb:/run/mysqld
+      - ./dev/mariadb-init.sql:/docker-entrypoint-initdb.d/10-root.sql:ro
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "--socket=/run/mysqld/mysqld.sock", "ping"]
+      interval: 5s
+      retries: 20
+
+  # Authoritative DNS (PLAN P3-D1): PowerDNS with its own SQLite database.
+  # The panel manages zones through the HTTP API on 127.0.0.1:8082; DNS
+  # answers on 127.0.0.1:8054 (dig @127.0.0.1 -p 8054 example.test).
+  pdns:
+    image: powerdns/pdns-auth-51:5.1.7@sha256:a8e7fafd960caec0253d63cb0bac5ee0620d5e8ea34e942b023240f19fcdc556
+    restart: unless-stopped
+    environment:
+      PDNS_AUTH_API_KEY: ${PDNS_API_KEY:?run make dev-env}
+    ports:
+      - "127.0.0.1:8054:53/udp"
+      - "127.0.0.1:8054:53/tcp"
+      - "127.0.0.1:8082:8081"
+    volumes: [pdnsdata:/var/lib/powerdns]
+
+  # The firewall's test bed (PLAN §16.5): nftables in this container's own
+  # network namespace, never on the machine's. Two listeners (TCP 8080 and
+  # 9090) for the client to try; the client is the same image.
+  fw:
+    build: ./dev/fw
+    image: orbiopanel/fw-test:dev
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    networks: [fwnet]
+    command: ["sh", "-c", "nc -lk 8080 >/dev/null & nc -lk 9090 >/dev/null & exec sleep infinity"]
+
+  fwclient:
+    image: orbiopanel/fw-test:dev
+    restart: unless-stopped
+    depends_on: [fw]
+    networks: [fwnet]
+
+  # CrowdSec's local API and cscli (Phase 3 step 6). The agent lists and lifts
+  # its decisions with cscli through docker exec; nothing here blocks traffic.
+  crowdsec:
+    image: crowdsecurity/crowdsec:latest@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42
+    restart: unless-stopped
+    environment:
+      DISABLE_ONLINE_API: "true"
+      NO_HUB_UPGRADE: "true"
+    volumes:
+      - crowdsecdata:/var/lib/crowdsec/data
+      - crowdsecconfig:/etc/crowdsec
+
+  # S3-compatible storage to test backups against (PLAN P3-C18), over plain
+  # HTTP. It sits on Docker's default bridge because the one-shot restic
+  # containers do too; they use this container's own address, and only
+  # 127.0.0.1:7070 is published on the machine.
+  s3:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    restart: unless-stopped
+    network_mode: bridge
+    environment:
+      ROOT_ACCESS_KEY: orbiopanel-dev
+      ROOT_SECRET_KEY: ${S3_DEV_SECRET:?run make dev-env}
+    command: ["--quiet", "posix", "/data"]
+    ports: ["127.0.0.1:7070:7070"]
+    volumes: [s3data:/data]
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7070"]
+      interval: 5s
+      retries: 10
+
+  # Mail (PLAN §17): Postfix, Dovecot and Rspamd in one container, configured
+  # like a production server. Mail for other domains goes to Mailpit, never to
+  # the internet. The dev agent writes /srv/orbiopanel-dev/mail/config.
+  mail:
+    build: { context: ., dockerfile: dev/mail/Dockerfile }
+    image: orbiopanel/mail:dev
+    hostname: mail.orbiopanel.test
+    networks:
+      default:
+      webmail: { aliases: [mail.orbiopanel.test] }
+    init: true
+    restart: unless-stopped
+    depends_on: [mailpit]
+    ports:
+      - "127.0.0.1:2525:25" # incoming mail
+      - "127.0.0.1:2465:465" # sending, TLS
+      - "127.0.0.1:2587:587" # sending, STARTTLS
+      - "127.0.0.1:2993:993" # IMAP, TLS
+    volumes:
+      - /srv/orbiopanel-dev/mail/config:/etc/orbiopanel/mail
+      - /srv/orbiopanel-dev/mail/vmail:/var/vmail
+      - mailtls:/etc/orbiopanel/mail-tls
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "doveadm service status imap-login >/dev/null && postfix status 2>/dev/null && rspamadm control stat >/dev/null",
+        ]
+      interval: 5s
+      retries: 20
+
+  # Webmail: Roundcube for the mail container's mailboxes, built as on a
+  # server (deploy/webmail). http://localhost:8083, or through the dev Caddy
+  # as https://mail.orbiopanel.test:8443.
+  webmail:
+    build: ./webmail
+    image: orbiopanel/webmail:dev
+    restart: unless-stopped
+    depends_on: { mail: { condition: service_healthy } }
+    environment:
+      WEBMAIL_HOST: mail.orbiopanel.test
+      WEBMAIL_KEY: ${WEBMAIL_KEY:?run make dev-env}
+      WEBMAIL_CA: /mail-tls/cert.pem # self-signed; its key is readable only by root
+    ports: ["127.0.0.1:8083:8000"]
+    networks: [webmail]
+    volumes:
+      - webmaildb:/var/roundcube/db
+      - mailtls:/mail-tls:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:uid=33,gid=33,mode=0700,size=256m
+      - /var/run/apache2:uid=33,gid=33,mode=0755,size=1m
+      - /var/lock/apache2:uid=33,gid=33,mode=0755,size=1m
+    mem_limit: 512m
+    pids_limit: 200
+
+networks:
+  fwnet:
+  webmail:
+    ipam:
+      config: [{ subnet: 10.213.7.0/28, gateway: 10.213.7.1 }]
+
 volumes:
+  webmaildb:
+  mailtls:
+  s3data:
+  crowdsecconfig:
+  crowdsecdata:
+  pdnsdata:
   pgdata:
   redisdata:
+  mariadbdata:

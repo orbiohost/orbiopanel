@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import {
   backupCodeSchema,
+  certUploadSchema,
   changePasswordSchema,
   codePointLength,
+  domainInput,
+  envVarsSchema,
+  isValidDocRoot,
   loginSchema,
   passwordStrength,
   profileSchema,
@@ -14,6 +18,69 @@ import {
 function firstError(r: { success: boolean; error?: { issues: { message: string }[] } }) {
   return r.success ? undefined : r.error?.issues[0]?.message
 }
+
+describe("certUploadSchema", () => {
+  const cert = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
+  const key = "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n"
+  it("accepts PEM blocks and trims them", () => {
+    const r = certUploadSchema.safeParse({ certificate: `  ${cert}`, private_key: key })
+    expect(r.success && r.data.certificate.startsWith("-----BEGIN")).toBe(true)
+    for (const k of ["RSA ", "EC "]) {
+      const pk = key.replaceAll("PRIVATE KEY", `${k}PRIVATE KEY`)
+      expect(certUploadSchema.safeParse({ certificate: cert, private_key: pk }).success).toBe(true)
+    }
+  })
+  it("refuses empty, swapped, encrypted and oversized input", () => {
+    expect(firstError(certUploadSchema.safeParse({ certificate: "", private_key: key }))).toBe("required")
+    expect(firstError(certUploadSchema.safeParse({ certificate: key, private_key: cert }))).toBe(
+      "certificate_pem",
+    )
+    const enc = key.replaceAll("PRIVATE KEY", "ENCRYPTED PRIVATE KEY")
+    expect(firstError(certUploadSchema.safeParse({ certificate: cert, private_key: enc }))).toBe(
+      "private_key_pem",
+    )
+    const big = cert + "A".repeat(33000)
+    expect(firstError(certUploadSchema.safeParse({ certificate: big, private_key: key }))).toBe(
+      "certificate_pem",
+    )
+  })
+})
+
+describe("domainInput", () => {
+  it.each([
+    ["example.com", "example.com"],
+    ["  shop.example.co.in. ", "shop.example.co.in"],
+    ["münchen.de", "münchen.de"],
+  ])("accepts %j", (input, want) => {
+    const r = domainInput.safeParse(input)
+    expect(r.success && r.data).toBe(want)
+  })
+  it.each([
+    "",
+    "localhost",
+    "http://example.com",
+    "example.com:80",
+    "*.example.com",
+    "a b.com",
+    "a..b",
+    "-a.com",
+    "a@b.com",
+  ])("rejects %j", (input) => {
+    expect(domainInput.safeParse(input).success).toBe(false)
+  })
+})
+
+describe("isValidDocRoot", () => {
+  it.each(["", "sites/example.com/public", "/public_html/", "a-b/c_d/e.f"])("accepts %j", (v) => {
+    expect(isValidDocRoot(v)).toBe(true)
+  })
+  it.each(["..", "../etc", "a/../b", "a//b", ".git", "a/.env", "logs", "tmp/x", "a b", "ü"])(
+    "rejects %j",
+    (v) => {
+      expect(isValidDocRoot(v)).toBe(false)
+    },
+  )
+})
 
 describe("loginSchema", () => {
   it("accepts a normal login and trims the email", () => {
@@ -93,5 +160,33 @@ describe("passwordStrength", () => {
     expect(passwordStrength("abcdefghijkl")).toBe(2)
     expect(passwordStrength("Abcdefghij1k")).toBe(3)
     expect(passwordStrength("correct horse battery staple")).toBe(4)
+  })
+})
+
+describe("envVarsSchema", () => {
+  const one = (name: string, value = "x", saved = false) =>
+    envVarsSchema.safeParse({ vars: [{ name, value, saved }] })
+  it("takes ordinary names and keeps values as given", () => {
+    for (const n of ["DATABASE_URL", "_x", "node_env", "A1"]) expect(one(n).success).toBe(true)
+    const r = envVarsSchema.parse({ vars: [{ name: "  KEY ", value: " a\nb ", saved: false }] })
+    expect(r.vars[0]).toEqual({ name: "KEY", value: " a\nb ", saved: false })
+  })
+  it("refuses bad and reserved names, NUL and long values", () => {
+    for (const n of ["", "1A", "A-B", "A B", "A=B", "x".repeat(129)]) expect(one(n).success).toBe(false)
+    for (const n of ["PORT", "home", "Path", "ORBIO_CMD", "orbio_x"]) {
+      expect(one(n).error?.issues[0]?.message).toBe("env_reserved")
+    }
+    expect(one("A", "a\u0000b").success).toBe(false)
+    expect(one("A", "x".repeat(8193)).success).toBe(false)
+  })
+  it("refuses a name used twice", () => {
+    const r = envVarsSchema.safeParse({
+      vars: [
+        { name: "A", value: "1", saved: true },
+        { name: "A", value: "2", saved: false },
+      ],
+    })
+    expect(r.error?.issues[0]?.path).toEqual(["vars", 1, "name"])
+    expect(r.error?.issues[0]?.message).toBe("env_duplicate")
   })
 })

@@ -17,9 +17,11 @@ import {
   Monitor,
   Moon,
   MonitorSmartphone,
+  Server,
   Stethoscope,
   Sun,
   UserRound,
+  Package,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -28,7 +30,7 @@ import { useEffect } from "react"
 
 import type { ThemeChoice } from "@/components/theme-toggle"
 import { commandScore } from "@/lib/command-filter"
-import { sections } from "@/lib/nav"
+import { sectionsFor } from "@/lib/nav"
 import { useMeData } from "@/lib/queries"
 
 import { useLogout, useUpdateProfile } from "./use-profile"
@@ -87,6 +89,22 @@ export function CommandPalette({
       kw: ["devices", "sign out"],
     },
     { href: "/settings/activity", label: t("activity"), icon: Activity, kw: ["audit", "log"] },
+    ...(me.role !== "user"
+      ? [
+          {
+            href: "/settings/hosting-accounts",
+            label: t("hosting_accounts"),
+            icon: Server,
+            kw: ["hosting", "linux user", "customer"],
+          },
+          {
+            href: "/settings/packages",
+            label: t("packages"),
+            icon: Package,
+            kw: ["limits", "plan", "quota", "disk"],
+          },
+        ]
+      : []),
     ...(me.role === "admin"
       ? [
           {
@@ -106,7 +124,7 @@ export function CommandPalette({
         <CommandList>
           <CommandEmpty>{t("empty")}</CommandEmpty>
           <CommandGroup heading={t("go_to")}>
-            {sections.map((s) => (
+            {sectionsFor(me.role).map((s) => (
               <CommandItem
                 key={s.key}
                 value={tn(s.key)}

@@ -1,0 +1,11 @@
+# Start-up file for the panel's web terminal (bash --rcfile, PLAN P1-D10).
+# The shell runs as the account's uid, which has no passwd entry inside the
+# container, so the prompt uses the account name the agent passes instead.
+[ -r /etc/bash.bashrc ] && . /etc/bash.bashrc
+
+PS1='${ORBIO_ACCOUNT:-site}:\w\$ '
+
+# php, wp and the environment cron jobs get too.
+. /usr/local/lib/orbio/env.sh
+
+[ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc"

@@ -1,0 +1,13 @@
+# Copies the mail host name's certificate from Caddy to the mail server.
+# Started by orbiopanel-mail-cert.timer.
+[Unit]
+Description=Orbiopanel mail certificate
+After=caddy.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/orbiopanel/agent.env
+ExecStart=/usr/local/lib/orbiopanel/mail-sync-cert
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes

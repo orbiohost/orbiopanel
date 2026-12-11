@@ -41,6 +41,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/httpapi"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/mail"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/pdns"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/validate"
 )
@@ -166,6 +167,10 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	defer aclient.Close()
 
 	q := sqlc.New(pool)
+	dns, err := dnsClient(cfg)
+	if err != nil {
+		return err
+	}
 	_, handler, err := httpapi.New(httpapi.Deps{
 		Cfg: cfg, Pool: pool, Q: q, Redis: rdb,
 		Sessions: auth.NewSessionStore(q, rdb, cfg.SessionIdle, cfg.SessionAbsolute),
@@ -175,6 +180,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Audit:    audit.New(pool, log),
 		Agent:    agent,
 		Jobs:     jobs.NewClient(q, aclient),
+		DNS:      dns,
 		Log:      log,
 	})
 	if err != nil {
@@ -207,6 +213,11 @@ func worker(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if err := cfg.RequireRuntime(); err != nil {
 		return err
 	}
+	// The worker opens uploaded certificate keys to hand them to the agent.
+	keys, err := crypto.LoadKeyringFile(cfg.MasterKeyFile)
+	if err != nil {
+		return err
+	}
 	pool, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -223,9 +234,18 @@ func worker(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	}
 	defer agent.Close()
 
+	dns, err := dnsClient(cfg)
+	if err != nil {
+		return err
+	}
+	jclient := asynq.NewClient(aopt)
+	defer jclient.Close()
 	w := &jobs.Worker{
+		DNS:  dns,
+		Jobs: jobs.NewClient(sqlc.New(pool), jclient),
 		Pool: pool, Q: sqlc.New(pool), Redis: rdb, Agent: agent, Audit: audit.New(pool, log), Log: log,
-		PublicURL: cfg.Origin(),
+		PublicURL: cfg.Origin(), ServerIPs: cfg.ServerIPs, Resolver: cfg.Resolver(),
+		Keys: keys, EdgeTLSAddr: cfg.EdgeTLSAddr,
 		Mail: &mail.SMTP{Addr: cfg.SMTPAddr, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword,
 			From: cfg.SMTPFrom, RequireTLS: cfg.SMTPRequireTLS},
 	}
@@ -239,8 +259,60 @@ func worker(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if err := srv.Start(w.Mux()); err != nil {
 		return err
 	}
+	// Background checks. The task ID dedupes across workers: a check that
+	// is still queued or running is not queued again.
+	sched := asynq.NewScheduler(aopt, &asynq.SchedulerOpts{Logger: asynqLogger{log}})
+	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.CertCheckEvery), asynq.NewTask(jobs.TypeCertCheck, nil),
+		asynq.TaskID(jobs.TypeCertCheck), asynq.MaxRetry(0), asynq.Timeout(5*time.Minute), asynq.Retention(time.Minute)); err != nil {
+		srv.Shutdown()
+		return err
+	}
+	// Cron runs: every minute, so no retention (a kept result would block
+	// the next run's task ID).
+	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.StatsCollectEvery), asynq.NewTask(jobs.TypeStatsCollect, nil),
+		asynq.TaskID(jobs.TypeStatsCollect), asynq.MaxRetry(0), asynq.Timeout(50*time.Second)); err != nil {
+		srv.Shutdown()
+		return err
+	}
+	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.StatsHourlyEvery), asynq.NewTask(jobs.TypeStatsHourly, nil),
+		asynq.TaskID(jobs.TypeStatsHourly), asynq.MaxRetry(0), asynq.Timeout(55*time.Minute)); err != nil {
+		srv.Shutdown()
+		return err
+	}
+	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.CronCollectEvery), asynq.NewTask(jobs.TypeCronCollect, nil),
+		asynq.TaskID(jobs.TypeCronCollect), asynq.MaxRetry(0), asynq.Timeout(5*time.Minute)); err != nil {
+		srv.Shutdown()
+		return err
+	}
+	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.BackupScheduleEvery), asynq.NewTask(jobs.TypeBackupSchedule, nil),
+		asynq.TaskID(jobs.TypeBackupSchedule), asynq.MaxRetry(0), asynq.Timeout(2*time.Minute)); err != nil {
+		srv.Shutdown()
+		return err
+	}
+	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.MalwareScheduleEvery), asynq.NewTask(jobs.TypeMalwareSchedule, nil),
+		asynq.TaskID(jobs.TypeMalwareSchedule), asynq.MaxRetry(0), asynq.Timeout(2*time.Minute)); err != nil {
+		srv.Shutdown()
+		return err
+	}
+	if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.FirewallSyncEvery), asynq.NewTask(jobs.TypeFirewallSync, nil),
+		asynq.TaskID(jobs.TypeFirewallSync), asynq.MaxRetry(0), asynq.Timeout(time.Minute)); err != nil {
+		srv.Shutdown()
+		return err
+	}
+	if cfg.MailHostname != "" {
+		if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.MailSyncEvery), asynq.NewTask(jobs.TypeMailSync, nil),
+			asynq.TaskID(jobs.TypeMailSync), asynq.MaxRetry(0), asynq.Timeout(3*time.Minute)); err != nil {
+			srv.Shutdown()
+			return err
+		}
+	}
+	if err := sched.Start(); err != nil {
+		srv.Shutdown()
+		return err
+	}
 	log.Info("worker.start")
 	<-ctx.Done()
+	sched.Shutdown()
 	srv.Shutdown()
 	return nil
 }
@@ -355,4 +427,12 @@ func printOpenAPI() error {
 	}
 	_, err = os.Stdout.Write(append(b, '\n'))
 	return err
+}
+
+// dnsClient is PowerDNS's API client, or nil when DNS hosting is off.
+func dnsClient(cfg *config.Config) (*pdns.Client, error) {
+	if cfg.PDNSURL == "" {
+		return nil, nil
+	}
+	return pdns.New(cfg.PDNSURL, cfg.PDNSAPIKey, cfg.DNSNameservers)
 }

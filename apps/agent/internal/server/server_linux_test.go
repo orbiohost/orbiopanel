@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ func startAgent(t *testing.T, allowed uint32) string {
 	if st.Mode().Perm() != 0o660 {
 		t.Fatalf("socket mode %v, want 0660", st.Mode().Perm())
 	}
-	s := server.New(commands.New(), server.Options{
+	s := server.New(commands.New(commands.DefaultAccounts, commands.RuntimeConfig{}, commands.EdgeConfig{}, commands.FilesConfig{}, nil), server.Options{
 		AllowedUIDs: []uint32{allowed},
 		Logger:      slog.New(slog.NewJSONHandler(io.Discard, nil)),
 	})
@@ -125,5 +126,53 @@ func TestListenRefusesNonSocket(t *testing.T) {
 	}
 	if _, err := server.ListenUnix(p, os.Getgid()); err == nil {
 		t.Fatal("expected refusal to replace a regular file")
+	}
+}
+
+func TestStreamValidatesMeta(t *testing.T) {
+	sock := startAgent(t, uint32(os.Getuid())) //nolint:gosec
+	c := agentv1.NewAgentServiceClient(dial(t, sock))
+	read := func(m *agentv1.RequestMeta) error {
+		st, err := c.ReadFile(context.Background(), &agentv1.ReadFileRequest{Meta: m, Account: &agentv1.AccountRef{Name: "site", Uid: 20010}, Path: "x"})
+		if err != nil {
+			return err
+		}
+		_, err = st.Recv()
+		return err
+	}
+	for i, m := range []*agentv1.RequestMeta{nil, {RequestId: "has space"}} {
+		if err := read(m); status.Code(err) != codes.InvalidArgument || !strings.HasPrefix(status.Convert(err).Message(), "meta") {
+			t.Errorf("case %d: got %v, want a meta error", i, err)
+		}
+	}
+	// A valid request reaches the command (which then refuses for its own reasons).
+	if err := read(validMeta()); err == nil || strings.HasPrefix(status.Convert(err).Message(), "meta") {
+		t.Fatalf("valid meta: %v", err)
+	}
+}
+
+func TestShellStreamValidatesFirstMeta(t *testing.T) {
+	sock := startAgent(t, uint32(os.Getuid())) //nolint:gosec
+	c := agentv1.NewAgentServiceClient(dial(t, sock))
+	open := func(m *agentv1.RequestMeta) error {
+		st, err := c.OpenShell(context.Background())
+		if err != nil {
+			return err
+		}
+		err = st.Send(&agentv1.OpenShellRequest{Meta: m, Msg: &agentv1.OpenShellRequest_Open{Open: &agentv1.ShellOpen{
+			Account: &agentv1.AccountRef{Name: "site", Uid: 20010}, Cols: 80, Rows: 24,
+		}}})
+		if err != nil {
+			return err
+		}
+		_, err = st.Recv()
+		return err
+	}
+	if err := open(nil); status.Code(err) != codes.InvalidArgument || !strings.HasPrefix(status.Convert(err).Message(), "meta") {
+		t.Errorf("no meta: got %v, want a meta error", err)
+	}
+	// A valid first message reaches the command (which then refuses for its own reasons).
+	if err := open(validMeta()); err == nil || strings.HasPrefix(status.Convert(err).Message(), "meta") {
+		t.Fatalf("valid meta: %v", err)
 	}
 }

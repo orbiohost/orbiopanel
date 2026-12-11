@@ -51,14 +51,6 @@ test("command palette navigates with the keyboard", async ({ page, user }) => {
   await expect(page).toHaveURL(/\/settings\/sessions$/)
 })
 
-test("sections that arrive later say so, with no fake data", async ({ page, user }) => {
-  await signIn(page, user)
-  await page.goto("/wordpress")
-  await expect(page.getByText("Available in Phase 1")).toBeVisible()
-  await page.goto("/email")
-  await expect(page.getByText("Available in Phase 4")).toBeVisible()
-})
-
 test("diagnostics job streams its log live", async ({ page, user }) => {
   await signIn(page, user)
   await page.goto("/dashboard")

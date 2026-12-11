@@ -6,3 +6,6 @@ packages/types/src/api.ts
 apps/api/internal/db/sqlc
 packages/proto/gen
 **/next-env.d.ts
+
+# Rspamd configuration, not PHP.
+*.inc

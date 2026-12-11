@@ -1,0 +1,43 @@
+# Webmail on a server (PLAN §17, P4-D9). Not yet tried on a real one.
+# After the mail server works (deploy/systemd/mail/orbiopanel-mail.conf):
+#
+#   (umask 077; printf 'WEBMAIL_HOST=%s\nWEBMAIL_KEY=%s\n' mail.example.com "$(openssl rand -hex 32)" > /etc/orbiopanel/webmail.env)
+#   docker compose -f deploy/webmail/compose.yaml --env-file /etc/orbiopanel/webmail.env up -d --build --wait
+#   echo 'ORBIO_WEBMAIL=127.0.0.1:8083' >> /etc/orbiopanel/agent.env
+#   echo 'ORBIO_WEBMAIL_URL=https://mail.example.com/' >> /etc/orbiopanel/api.env
+#   systemctl restart orbiopanel-agent orbiopanel-api
+#
+# Caddy then serves it at https://<mail host name>/.
+name: orbiopanel
+
+services:
+  webmail:
+    build: .
+    image: orbiopanel/webmail:latest
+    restart: unless-stopped
+    environment:
+      WEBMAIL_HOST: ${WEBMAIL_HOST:?set WEBMAIL_HOST}
+      WEBMAIL_KEY: ${WEBMAIL_KEY:?set WEBMAIL_KEY}
+    # The mail server is on this machine, whatever its public address is.
+    extra_hosts: ["${WEBMAIL_HOST}:host-gateway"]
+    ports: ["127.0.0.1:8083:8000"]
+    networks: [webmail]
+    volumes: [webmaildb:/var/roundcube/db]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:uid=33,gid=33,mode=0700,size=256m
+      - /var/run/apache2:uid=33,gid=33,mode=0755,size=1m
+      - /var/lock/apache2:uid=33,gid=33,mode=0755,size=1m
+    mem_limit: 512m
+    pids_limit: 200
+
+networks:
+  # Fixed, because Dovecot and Postfix know it (deploy/mail).
+  webmail:
+    ipam:
+      config: [{ subnet: 10.213.7.0/28, gateway: 10.213.7.1 }]
+
+volumes:
+  webmaildb:

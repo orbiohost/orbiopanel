@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net"
@@ -28,6 +29,7 @@ import (
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/crypto"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/pdns"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/ratelimit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/reqctx"
 )
@@ -49,7 +51,11 @@ type Deps struct {
 	Audit    *audit.Writer
 	Agent    *agentclient.Client
 	Jobs     *jobs.Client
-	Log      *slog.Logger
+	// DNS is PowerDNS's API; nil when DNS hosting is off.
+	DNS *pdns.Client
+	// MailDNS looks up mail records; nil means the configured resolver.
+	MailDNS MailResolver
+	Log     *slog.Logger
 }
 
 // Server holds dependencies plus derived keys.
@@ -60,6 +66,7 @@ type Server struct {
 	wa        *webauthn.WebAuthn
 	api       huma.API
 	now       func() time.Time
+	mailUse   mailUseCache
 }
 
 // ReauthWindow is how long a step-up re-authentication counts.
@@ -105,7 +112,33 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerPasskeys()
 	s.registerMe()
 	s.registerSystem()
+	s.registerUsers()
+	s.registerAccounts()
+	s.registerPackages()
+	s.registerResellers()
+	s.registerSites()
+	s.registerFiles()
+	s.registerDatabases()
+	s.registerWordPress()
+	s.registerTerminal()
+	s.registerCron()
+	s.registerStats()
+	s.registerApps()
+	s.registerAppGit()
+	s.registerDNS()
+	s.registerMail()
+	s.registerBackups()
+	s.registerSecurity()
+	s.registerMalware()
+	s.registerCrowdSec()
+	// Raw handlers: streamed downloads and upload chunks are not JSON.
+	r.Get("/api/v1/accounts/{id}/files/download", s.filesDownload)
+	r.Put("/api/v1/accounts/{id}/files/uploads/{upload_id}", s.filesUploadChunk)
 	r.Get("/ws/v1/jobs/{id}", s.wsJob)
+	r.Get("/ws/v1/accounts/{id}/terminal", s.wsTerminal)
+	r.Get("/ws/v1/apps/{id}/logs", s.wsAppLogs)
+	// Git hosts deliver pushes here: no session, the secret proves them.
+	r.Post("/api/v1/hooks/apps/{id}", s.appWebhook)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, http.StatusNotFound, "not_found") })
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
 		writeProblem(w, http.StatusMethodNotAllowed, "method_not_allowed")
@@ -121,7 +154,12 @@ func (s *Server) OpenAPI() *huma.OpenAPI { return s.api.OpenAPI() }
 func writeProblem(w http.ResponseWriter, status int, code string) {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
-	_, _ = w.Write([]byte(`{"status":` + itoa(status) + `,"title":"` + http.StatusText(status) + `","detail":"` + code + `"}`))
+	// Encoded, not concatenated: the body stays valid JSON whatever code holds.
+	_ = json.NewEncoder(w).Encode(struct {
+		Status int    `json:"status"`
+		Title  string `json:"title"`
+		Detail string `json:"detail"`
+	}{status, http.StatusText(status), code})
 }
 
 func itoa(n int) string {
@@ -289,6 +327,12 @@ func (s *Server) csrfGuard(next http.Handler) http.Handler {
 		case http.MethodOptions:
 			// No CORS: never answer preflights with allow headers.
 			writeProblem(w, http.StatusForbidden, "cors_forbidden")
+			return
+		}
+		// Webhooks come from Git hosts, not browsers: no session or token,
+		// each delivery is checked against the app's secret instead.
+		if strings.HasPrefix(r.URL.Path, "/api/v1/hooks/") {
+			next.ServeHTTP(w, r)
 			return
 		}
 		p := reqctx.From(r.Context()).Principal

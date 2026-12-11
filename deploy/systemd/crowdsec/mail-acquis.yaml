@@ -1,0 +1,8 @@
+# What CrowdSec reads of the mail server: Postfix and Dovecot log through
+# syslog, which Ubuntu writes to mail.log. Install as
+# /etc/crowdsec/acquis.d/orbiopanel-mail.yaml, see mail/orbiopanel-mail.conf.
+# Not yet tried on a real server.
+filenames:
+  - /var/log/mail.log
+labels:
+  type: syslog

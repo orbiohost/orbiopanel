@@ -210,8 +210,13 @@ func (s *Server) registerAuth() {
 				return nil, errInternal()
 			}
 			ok, err := s.Hasher.Verify(ctx, in.Body.Password, *u.PasswordHash)
-			if err != nil && !errors.Is(err, context.Canceled) {
-				s.Log.Error("password.verify", "user_id", u.ID, "err", err)
+			if err != nil {
+				// The check itself failed (client went away, server busy). That says
+				// nothing about the password, so it must not count towards a lockout.
+				if !errors.Is(err, context.Canceled) {
+					s.Log.Error("password.verify", "user_id", u.ID, "err", err)
+				}
+				return nil, apiErr(http.StatusServiceUnavailable, "unavailable")
 			}
 			locked := u.LockedUntil != nil && u.LockedUntil.After(s.now())
 			switch {

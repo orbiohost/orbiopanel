@@ -1,0 +1,44 @@
+#!/bin/bash
+# Entry point of the Python app runtime image. Selects the Python version,
+# makes sure the release has its own virtual environment (.venv in the
+# working directory, the release folder), puts it first on PATH, then runs
+# the app's own command (build, release or start) with bash. The command is
+# the customer's, run as the customer, inside this container only
+# (PLAN.md P2-D3).
+set -euo pipefail
+
+v="${ORBIO_PYTHON_VERSION:-}"
+case "$v" in
+  3.[0-9] | 3.[0-9][0-9]) ;;
+  *) echo "orbio-app: ORBIO_PYTHON_VERSION must be a version such as 3.13" >&2; exit 64 ;;
+esac
+py="/opt/python/$v/bin/python3"
+if [ ! -x "$py" ]; then
+  echo "orbio-app: Python $v is not in this image" >&2
+  exit 64
+fi
+if [ -z "${ORBIO_CMD:-}" ]; then
+  echo "orbio-app: no command" >&2
+  exit 64
+fi
+
+# The release's own environment: made on its first command (the build), in
+# the release folder. A release keeps the Python it was built with; one
+# built with another version (the app's version changed since) cannot run.
+if [ -L .venv ] || { [ -e .venv ] && [ ! -d .venv ]; }; then
+  echo "orbio-app: .venv is not a folder" >&2
+  exit 64
+fi
+if [ ! -d .venv ]; then
+  "$py" -m venv .venv
+elif ! grep -qxF "home = /opt/python/$v/bin" .venv/pyvenv.cfg 2>/dev/null; then
+  echo "orbio-app: this release was built with another Python version; deploy it again" >&2
+  exit 64
+fi
+
+export VIRTUAL_ENV="$PWD/.venv"
+export PATH="$VIRTUAL_ENV/bin:/opt/python/$v/bin:/usr/local/bin:/usr/bin:/bin"
+export PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_INPUT=1
+cmd="$ORBIO_CMD"
+unset ORBIO_CMD
+exec bash -c "$cmd"

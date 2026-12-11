@@ -1,0 +1,61 @@
+#!/bin/bash
+# Runs one cron job and records the run for the panel (PLAN P1-D11).
+#
+# supercronic calls this with the job's id. The job's command is in
+# /etc/orbio/cron/jobs/<id>.sh (read-only, written by the agent). It runs
+# with bash in /home/site as the account's uid, with php and wp available
+# (env.sh), for at most an hour (exit status 124 when that limit ends it).
+#
+# The run is recorded in ~/.orbio/cron/<id>/:
+#   <start>.out   stdout and stderr together: the first 64 KiB, plus one
+#                 byte so the panel can tell that the output was cut
+#   <start>.meta  "<start> <end> <exit status>", written when it finishes
+# <start> and <end> are Unix times in nanoseconds (19 digits, so names sort
+# by time). The newest 20 runs are kept.
+set -u
+
+id=${1-}
+if [[ ! $id =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+  echo "cron-run: bad job id" >&2
+  exit 2
+fi
+job=/etc/orbio/cron/jobs/$id.sh
+if [[ ! -f $job ]]; then
+  # Deleted after supercronic read the crontab; it is about to reload.
+  exit 0
+fi
+
+export HOME=/home/site
+cd "$HOME" || exit 1
+dir=$HOME/.orbio/cron/$id
+mkdir -p "$dir" && chmod 0700 "$HOME/.orbio" "$HOME/.orbio/cron" "$dir" || exit 1
+
+start=$(date +%s%N)
+set +e
+BASH_ENV=/usr/local/lib/orbio/env.sh timeout --kill-after=30s 1h bash "$job" </dev/null 2>&1 |
+  { head -c 65537 >"$dir/$start.out"; cat >/dev/null; }
+code=${PIPESTATUS[0]}
+end=$(date +%s%N)
+printf '%s %s %s\n' "$start" "$end" "$code" >"$dir/.$start.tmp" &&
+  mv -f "$dir/.$start.tmp" "$dir/$start.meta"
+
+# Keep the newest 20 finished runs. Output of runs that never finished (the
+# container stopped during them) goes once it is older than all of those.
+shopt -s nullglob
+metas=("$dir"/*.meta)
+n=${#metas[@]}
+for ((i = 0; i < n - 20; i++)); do
+  rm -f "${metas[i]}" "${metas[i]%.meta}.out"
+done
+if ((n >= 20)); then
+  oldest=${metas[n - 20]##*/}
+  oldest=${oldest%.meta}
+  for o in "$dir"/*.out; do
+    b=${o##*/}
+    b=${b%.out}
+    if [[ ! -e $dir/$b.meta && $b < $oldest ]]; then
+      rm -f "$o"
+    fi
+  done
+fi
+exit "$code"

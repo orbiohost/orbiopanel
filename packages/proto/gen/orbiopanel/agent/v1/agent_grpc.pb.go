@@ -23,7 +23,74 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentService_SystemInfo_FullMethodName = "/orbiopanel.agent.v1.AgentService/SystemInfo"
+	AgentService_SystemInfo_FullMethodName             = "/orbiopanel.agent.v1.AgentService/SystemInfo"
+	AgentService_EnsureAccount_FullMethodName          = "/orbiopanel.agent.v1.AgentService/EnsureAccount"
+	AgentService_DeleteAccount_FullMethodName          = "/orbiopanel.agent.v1.AgentService/DeleteAccount"
+	AgentService_SetAccountSuspended_FullMethodName    = "/orbiopanel.agent.v1.AgentService/SetAccountSuspended"
+	AgentService_SetDiskLimit_FullMethodName           = "/orbiopanel.agent.v1.AgentService/SetDiskLimit"
+	AgentService_ListAccounts_FullMethodName           = "/orbiopanel.agent.v1.AgentService/ListAccounts"
+	AgentService_EnsureAccountRuntime_FullMethodName   = "/orbiopanel.agent.v1.AgentService/EnsureAccountRuntime"
+	AgentService_RemoveAccountRuntime_FullMethodName   = "/orbiopanel.agent.v1.AgentService/RemoveAccountRuntime"
+	AgentService_ApplyEdge_FullMethodName              = "/orbiopanel.agent.v1.AgentService/ApplyEdge"
+	AgentService_ListDir_FullMethodName                = "/orbiopanel.agent.v1.AgentService/ListDir"
+	AgentService_ReadFile_FullMethodName               = "/orbiopanel.agent.v1.AgentService/ReadFile"
+	AgentService_WriteFile_FullMethodName              = "/orbiopanel.agent.v1.AgentService/WriteFile"
+	AgentService_UploadChunk_FullMethodName            = "/orbiopanel.agent.v1.AgentService/UploadChunk"
+	AgentService_FinishUpload_FullMethodName           = "/orbiopanel.agent.v1.AgentService/FinishUpload"
+	AgentService_AbortUpload_FullMethodName            = "/orbiopanel.agent.v1.AgentService/AbortUpload"
+	AgentService_MakeDir_FullMethodName                = "/orbiopanel.agent.v1.AgentService/MakeDir"
+	AgentService_MovePath_FullMethodName               = "/orbiopanel.agent.v1.AgentService/MovePath"
+	AgentService_ChmodPath_FullMethodName              = "/orbiopanel.agent.v1.AgentService/ChmodPath"
+	AgentService_TrashPaths_FullMethodName             = "/orbiopanel.agent.v1.AgentService/TrashPaths"
+	AgentService_ListTrash_FullMethodName              = "/orbiopanel.agent.v1.AgentService/ListTrash"
+	AgentService_RestoreTrash_FullMethodName           = "/orbiopanel.agent.v1.AgentService/RestoreTrash"
+	AgentService_DeleteTrash_FullMethodName            = "/orbiopanel.agent.v1.AgentService/DeleteTrash"
+	AgentService_PurgeFiles_FullMethodName             = "/orbiopanel.agent.v1.AgentService/PurgeFiles"
+	AgentService_ArchivePaths_FullMethodName           = "/orbiopanel.agent.v1.AgentService/ArchivePaths"
+	AgentService_ExtractArchive_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ExtractArchive"
+	AgentService_CreateDatabase_FullMethodName         = "/orbiopanel.agent.v1.AgentService/CreateDatabase"
+	AgentService_DropDatabase_FullMethodName           = "/orbiopanel.agent.v1.AgentService/DropDatabase"
+	AgentService_CreateDbUser_FullMethodName           = "/orbiopanel.agent.v1.AgentService/CreateDbUser"
+	AgentService_ResetDbUserPassword_FullMethodName    = "/orbiopanel.agent.v1.AgentService/ResetDbUserPassword"
+	AgentService_DropDbUser_FullMethodName             = "/orbiopanel.agent.v1.AgentService/DropDbUser"
+	AgentService_SetDbAccess_FullMethodName            = "/orbiopanel.agent.v1.AgentService/SetDbAccess"
+	AgentService_ListDatabases_FullMethodName          = "/orbiopanel.agent.v1.AgentService/ListDatabases"
+	AgentService_PurgeDatabases_FullMethodName         = "/orbiopanel.agent.v1.AgentService/PurgeDatabases"
+	AgentService_ExportDatabase_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ExportDatabase"
+	AgentService_ImportDatabase_FullMethodName         = "/orbiopanel.agent.v1.AgentService/ImportDatabase"
+	AgentService_WpInstall_FullMethodName              = "/orbiopanel.agent.v1.AgentService/WpInstall"
+	AgentService_WpList_FullMethodName                 = "/orbiopanel.agent.v1.AgentService/WpList"
+	AgentService_WpUpdate_FullMethodName               = "/orbiopanel.agent.v1.AgentService/WpUpdate"
+	AgentService_WpLsCache_FullMethodName              = "/orbiopanel.agent.v1.AgentService/WpLsCache"
+	AgentService_OpenShell_FullMethodName              = "/orbiopanel.agent.v1.AgentService/OpenShell"
+	AgentService_WriteCrontab_FullMethodName           = "/orbiopanel.agent.v1.AgentService/WriteCrontab"
+	AgentService_CronRunResults_FullMethodName         = "/orbiopanel.agent.v1.AgentService/CronRunResults"
+	AgentService_HostMetrics_FullMethodName            = "/orbiopanel.agent.v1.AgentService/HostMetrics"
+	AgentService_AccountMetrics_FullMethodName         = "/orbiopanel.agent.v1.AgentService/AccountMetrics"
+	AgentService_DiskUsage_FullMethodName              = "/orbiopanel.agent.v1.AgentService/DiskUsage"
+	AgentService_EdgeTraffic_FullMethodName            = "/orbiopanel.agent.v1.AgentService/EdgeTraffic"
+	AgentService_BuildRelease_FullMethodName           = "/orbiopanel.agent.v1.AgentService/BuildRelease"
+	AgentService_StartAppRelease_FullMethodName        = "/orbiopanel.agent.v1.AgentService/StartAppRelease"
+	AgentService_StopApp_FullMethodName                = "/orbiopanel.agent.v1.AgentService/StopApp"
+	AgentService_PruneReleases_FullMethodName          = "/orbiopanel.agent.v1.AgentService/PruneReleases"
+	AgentService_AppLogs_FullMethodName                = "/orbiopanel.agent.v1.AgentService/AppLogs"
+	AgentService_RemoveApp_FullMethodName              = "/orbiopanel.agent.v1.AgentService/RemoveApp"
+	AgentService_BackupAccount_FullMethodName          = "/orbiopanel.agent.v1.AgentService/BackupAccount"
+	AgentService_ListBackupFiles_FullMethodName        = "/orbiopanel.agent.v1.AgentService/ListBackupFiles"
+	AgentService_RestoreBackup_FullMethodName          = "/orbiopanel.agent.v1.AgentService/RestoreBackup"
+	AgentService_ForgetBackups_FullMethodName          = "/orbiopanel.agent.v1.AgentService/ForgetBackups"
+	AgentService_RemoveBackups_FullMethodName          = "/orbiopanel.agent.v1.AgentService/RemoveBackups"
+	AgentService_FirewallApply_FullMethodName          = "/orbiopanel.agent.v1.AgentService/FirewallApply"
+	AgentService_FirewallStatus_FullMethodName         = "/orbiopanel.agent.v1.AgentService/FirewallStatus"
+	AgentService_SecurityChecks_FullMethodName         = "/orbiopanel.agent.v1.AgentService/SecurityChecks"
+	AgentService_MalwareScan_FullMethodName            = "/orbiopanel.agent.v1.AgentService/MalwareScan"
+	AgentService_MalwareAct_FullMethodName             = "/orbiopanel.agent.v1.AgentService/MalwareAct"
+	AgentService_CrowdSecStatus_FullMethodName         = "/orbiopanel.agent.v1.AgentService/CrowdSecStatus"
+	AgentService_CrowdSecDeleteDecision_FullMethodName = "/orbiopanel.agent.v1.AgentService/CrowdSecDeleteDecision"
+	AgentService_MailApply_FullMethodName              = "/orbiopanel.agent.v1.AgentService/MailApply"
+	AgentService_MailRemoveData_FullMethodName         = "/orbiopanel.agent.v1.AgentService/MailRemoveData"
+	AgentService_MailUsage_FullMethodName              = "/orbiopanel.agent.v1.AgentService/MailUsage"
+	AgentService_RestoreMailbox_FullMethodName         = "/orbiopanel.agent.v1.AgentService/RestoreMailbox"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -32,6 +99,235 @@ const (
 type AgentServiceClient interface {
 	// Read-only host facts. Reads /proc and syscalls only; spawns no processes.
 	SystemInfo(ctx context.Context, in *SystemInfoRequest, opts ...grpc.CallOption) (*SystemInfoResponse, error)
+	// Creates the Linux user and home directory if missing, and repairs their
+	// ownership and mode if present. Fails if the name or uid belongs to
+	// someone else.
+	EnsureAccount(ctx context.Context, in *EnsureAccountRequest, opts ...grpc.CallOption) (*EnsureAccountResponse, error)
+	// Removes the Linux user and deletes its home directory. Succeeds if they
+	// are already gone. Never touches a user outside the account uid range.
+	DeleteAccount(ctx context.Context, in *DeleteAccountRequest, opts ...grpc.CallOption) (*DeleteAccountResponse, error)
+	// Locks or unlocks the Linux user. Later phases also stop the account's container.
+	SetAccountSuspended(ctx context.Context, in *SetAccountSuspendedRequest, opts ...grpc.CallOption) (*SetAccountSuspendedResponse, error)
+	// Sets how much the account's Linux user may store on the file system that
+	// holds the homes (a kernel user quota). Changes nothing, and says so, when
+	// that file system has no quotas.
+	SetDiskLimit(ctx context.Context, in *SetDiskLimitRequest, opts ...grpc.CallOption) (*SetDiskLimitResponse, error)
+	// Lists the account users and home directories the agent can see, for the
+	// panel's reconcile job. Read-only.
+	ListAccounts(ctx context.Context, in *ListAccountsRequest, opts ...grpc.CallOption) (*ListAccountsResponse, error)
+	// Writes the account's web server config from a typed list of sites and
+	// makes the container match it: the agent's configured image, the given
+	// limits and loopback port, running (or stopped when suspended). A change
+	// to the config or the container spec recreates the container. Idempotent.
+	// The account's Linux user must exist (EnsureAccount first). Missing
+	// document roots are created inside the home as the account's user (with
+	// a starter index.html); a symlink or file in the way fails the call with
+	// "doc_root_blocked" and nothing else is changed.
+	EnsureAccountRuntime(ctx context.Context, in *EnsureAccountRuntimeRequest, opts ...grpc.CallOption) (*EnsureAccountRuntimeResponse, error)
+	// Removes the container, its network and its config. Succeeds if they are
+	// already gone. Leaves the account's home untouched.
+	RemoveAccountRuntime(ctx context.Context, in *RemoveAccountRuntimeRequest, opts ...grpc.CallOption) (*RemoveAccountRuntimeResponse, error)
+	// Replaces every site route on the edge with the complete list given and
+	// loads the result into Caddy through its admin socket. Hosts that are not
+	// in the list stop being served. The config is built by the agent from the
+	// typed fields only (the panel's own route comes from the agent's flags)
+	// and is also saved, so Caddy starts with it after a reboot. Idempotent.
+	// "edge_disabled" if the agent has no edge configured; "edge_unavailable"
+	// if Caddy could not be reached or refused the config (the saved file is
+	// then left as it was).
+	ApplyEdge(ctx context.Context, in *ApplyEdgeRequest, opts ...grpc.CallOption) (*ApplyEdgeResponse, error)
+	// Lists one directory (at most 10,000 entries, directories first).
+	ListDir(ctx context.Context, in *ListDirRequest, opts ...grpc.CallOption) (*ListDirResponse, error)
+	// Streams a regular file: the first message carries its details, then
+	// the content in chunks of up to 256 KiB.
+	ReadFile(ctx context.Context, in *ReadFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ReadFileResponse], error)
+	// Writes a whole file (the editor, at most 5 MiB) through a temporary
+	// file and a rename, so readers never see half a file.
+	WriteFile(ctx context.Context, in *WriteFileRequest, opts ...grpc.CallOption) (*WriteFileResponse, error)
+	// Appends one chunk (at most 4 MiB) to an upload staged in tmp/.
+	UploadChunk(ctx context.Context, in *UploadChunkRequest, opts ...grpc.CallOption) (*UploadChunkResponse, error)
+	// Moves a complete staged upload to its destination.
+	FinishUpload(ctx context.Context, in *FinishUploadRequest, opts ...grpc.CallOption) (*FinishUploadResponse, error)
+	// Deletes a staged upload. Succeeds if it is already gone.
+	AbortUpload(ctx context.Context, in *AbortUploadRequest, opts ...grpc.CallOption) (*AbortUploadResponse, error)
+	MakeDir(ctx context.Context, in *MakeDirRequest, opts ...grpc.CallOption) (*MakeDirResponse, error)
+	// Renames or moves a file or folder; never replaces an existing one.
+	MovePath(ctx context.Context, in *MovePathRequest, opts ...grpc.CallOption) (*MovePathResponse, error)
+	// Sets permission bits (0-0777; never setuid, setgid or sticky).
+	ChmodPath(ctx context.Context, in *ChmodPathRequest, opts ...grpc.CallOption) (*ChmodPathResponse, error)
+	// Moves entries into trash/, from where they can be restored.
+	TrashPaths(ctx context.Context, in *TrashPathsRequest, opts ...grpc.CallOption) (*TrashPathsResponse, error)
+	ListTrash(ctx context.Context, in *ListTrashRequest, opts ...grpc.CallOption) (*ListTrashResponse, error)
+	RestoreTrash(ctx context.Context, in *RestoreTrashRequest, opts ...grpc.CallOption) (*RestoreTrashResponse, error)
+	// Deletes trash entries for good.
+	DeleteTrash(ctx context.Context, in *DeleteTrashRequest, opts ...grpc.CallOption) (*DeleteTrashResponse, error)
+	// Housekeeping for the reconcile job: deletes trash entries and staged
+	// uploads older than the given ages.
+	PurgeFiles(ctx context.Context, in *PurgeFilesRequest, opts ...grpc.CallOption) (*PurgeFilesResponse, error)
+	// Zips entries of one folder into a new .zip file.
+	ArchivePaths(ctx context.Context, in *ArchivePathsRequest, opts ...grpc.CallOption) (*ArchivePathsResponse, error)
+	// Extracts a .zip into a new folder, with entry, size and ratio limits;
+	// entries that would leave the folder fail the whole extraction, and
+	// symlinks and special files in the archive are skipped.
+	ExtractArchive(ctx context.Context, in *ExtractArchiveRequest, opts ...grpc.CallOption) (*ExtractArchiveResponse, error)
+	// Creates an empty database (utf8mb4).
+	CreateDatabase(ctx context.Context, in *CreateDatabaseRequest, opts ...grpc.CallOption) (*CreateDatabaseResponse, error)
+	// Drops a database and everything in it.
+	DropDatabase(ctx context.Context, in *DropDatabaseRequest, opts ...grpc.CallOption) (*DropDatabaseResponse, error)
+	// Creates a user with a new random password, returned once.
+	CreateDbUser(ctx context.Context, in *CreateDbUserRequest, opts ...grpc.CallOption) (*CreateDbUserResponse, error)
+	// Replaces a user's password with a new random one, returned once.
+	ResetDbUserPassword(ctx context.Context, in *ResetDbUserPasswordRequest, opts ...grpc.CallOption) (*ResetDbUserPasswordResponse, error)
+	DropDbUser(ctx context.Context, in *DropDbUserRequest, opts ...grpc.CallOption) (*DropDbUserResponse, error)
+	// Sets one user's access to one database of the same account.
+	SetDbAccess(ctx context.Context, in *SetDbAccessRequest, opts ...grpc.CallOption) (*SetDbAccessResponse, error)
+	// Lists the account's databases with their sizes, and its users.
+	ListDatabases(ctx context.Context, in *ListDatabasesRequest, opts ...grpc.CallOption) (*ListDatabasesResponse, error)
+	// Drops every database and user of the account (account deletion).
+	PurgeDatabases(ctx context.Context, in *PurgeDatabasesRequest, opts ...grpc.CallOption) (*PurgeDatabasesResponse, error)
+	// Writes a dump of a database (mariadb-dump, run as root) to a new file
+	// in the account's home, as the account's user. dest ends in .sql or
+	// .sql.gz (gzip); missing parent folders are created.
+	ExportDatabase(ctx context.Context, in *ExportDatabaseRequest, opts ...grpc.CallOption) (*ExportDatabaseResponse, error)
+	// Runs a .sql or .sql.gz file from the account's home against a database.
+	// The mariadb client runs as the account's Linux user, signed in as the
+	// account's import user, which may only use that database; DEFINER
+	// clauses are removed. SQL errors are a result (ok false), not a failure.
+	ImportDatabase(ctx context.Context, in *ImportDatabaseRequest, opts ...grpc.CallOption) (*ImportDatabaseResponse, error)
+	// WordPress (PLAN P1-D8). WP-CLI runs inside the account's container as
+	// the account's uid; its arguments are built here from typed fields,
+	// never passed through. WP-CLI failing is a result (ok false), not an
+	// RPC failure. One WordPress call per site at a time (wp_busy).
+	//
+	// Installs WordPress into an empty document root (or one holding only the
+	// page the agent put there): download, core verify-checksums, wp-config,
+	// install, then LiteSpeed Cache from wordpress.org, activated. On failure
+	// the document root is emptied again.
+	WpInstall(ctx context.Context, in *WpInstallRequest, opts ...grpc.CallOption) (*WpInstallResponse, error)
+	// Reads versions, plugins, themes and the LiteSpeed Cache setting.
+	WpList(ctx context.Context, in *WpListRequest, opts ...grpc.CallOption) (*WpListResponse, error)
+	// Updates core, plugins and themes, then verifies core checksums.
+	WpUpdate(ctx context.Context, in *WpUpdateRequest, opts ...grpc.CallOption) (*WpUpdateResponse, error)
+	// Turns LiteSpeed Cache on or off, or purges the site's cache.
+	WpLsCache(ctx context.Context, in *WpLsCacheRequest, opts ...grpc.CallOption) (*WpLsCacheResponse, error)
+	// Web terminal (PLAN P1-D10). An interactive shell with a terminal,
+	// inside the account's running container, as the account's uid; never on
+	// the host. The first message must be `open` and carry the meta; later
+	// messages carry keystrokes or a new size. The agent sends output, then
+	// one `exit` when the shell ends. When the stream ends from either side,
+	// the shell and the jobs it started are hung up, then killed.
+	OpenShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[OpenShellRequest, OpenShellResponse], error)
+	// Cron (PLAN P1-D11). Jobs run inside the account's container, as its
+	// uid, by supercronic. WriteCrontab replaces the account's whole job list
+	// (only enabled jobs are sent) in the read-only config the container
+	// mounts; supercronic notices the change itself, so the website is not
+	// restarted. Schedules are checked again in the agent.
+	WriteCrontab(ctx context.Context, in *WriteCrontabRequest, opts ...grpc.CallOption) (*WriteCrontabResponse, error)
+	// Reads one job's recorded runs (the newest 20, output capped at 64 KiB)
+	// from the account's home, as the account's uid. The records are written
+	// by the job runner inside the container, so they are customer data.
+	CronRunResults(ctx context.Context, in *CronRunResultsRequest, opts ...grpc.CallOption) (*CronRunResultsResponse, error)
+	// Stats (Phase 1, PLAN P1-D13). All four are read-only and return
+	// cumulative counters with the time they were read; the API's worker
+	// turns them into rates.
+	// Host CPU, memory, load, network and accounts-filesystem space from
+	// /proc and statfs. Starts no processes.
+	HostMetrics(ctx context.Context, in *HostMetricsRequest, opts ...grpc.CallOption) (*HostMetricsResponse, error)
+	// Usage of every running account container and app container (Docker
+	// one-shot stats).
+	AccountMetrics(ctx context.Context, in *AccountMetricsRequest, opts ...grpc.CallOption) (*AccountMetricsResponse, error)
+	// Bytes used by one account's home, walked as the account's uid without
+	// following symlinks, within an entry and time budget.
+	DiskUsage(ctx context.Context, in *DiskUsageRequest, opts ...grpc.CallOption) (*DiskUsageResponse, error)
+	// Requests and response bytes per site host since Caddy started, from
+	// Caddy's own per-host metrics (no access log is written for sites).
+	EdgeTraffic(ctx context.Context, in *EdgeTrafficRequest, opts ...grpc.CallOption) (*EdgeTrafficResponse, error)
+	// Clones one commit of a public HTTPS repository into a new release
+	// folder and runs the build command and then the release command in a
+	// short-lived build container (network on, 2 GB, 2 CPUs, 15 minutes). The
+	// Git URL and branch are passed to Git as separate arguments, never
+	// through a shell. Streams the output, then one result. One build per
+	// account at a time ("build_busy"). On failure the release folder is
+	// removed and the call ends with "clone_failed", "build_failed",
+	// "release_command_failed" or "build_timeout".
+	BuildRelease(ctx context.Context, in *BuildReleaseRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[BuildReleaseResponse], error)
+	// Starts a built release in a new container published on host_port
+	// (127.0.0.1 only) and requests health_path until it answers 2xx or 3xx
+	// (60 s). An unhealthy container is removed and its last log lines
+	// returned; other containers of the app are not touched. The container
+	// is named after the release and the port, so a release can start again
+	// next to itself (rollback, restart). "release_missing" if the release
+	// folder is gone.
+	StartAppRelease(ctx context.Context, in *StartAppReleaseRequest, opts ...grpc.CallOption) (*StartAppReleaseResponse, error)
+	// Removes the app's containers, except the one running keep_release_id
+	// (on keep_port, if set). Succeeds if there are none.
+	StopApp(ctx context.Context, in *StopAppRequest, opts ...grpc.CallOption) (*StopAppResponse, error)
+	// Removes the app's release folders whose ids are not in keep (as the
+	// account's user, never following links). Other names are left alone.
+	PruneReleases(ctx context.Context, in *PruneReleasesRequest, opts ...grpc.CallOption) (*PruneReleasesResponse, error)
+	// Streams the output of the app's container running release_id on port:
+	// the last tail lines (at most 1000), then, with follow, new lines until
+	// the container stops or is replaced. "app_not_running" if there is no
+	// such container.
+	AppLogs(ctx context.Context, in *AppLogsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[AppLogsResponse], error)
+	// Removes every container of the app and its folder in the home (as the
+	// account's user). Succeeds if they are already gone.
+	RemoveApp(ctx context.Context, in *RemoveAppRequest, opts ...grpc.CallOption) (*RemoveAppResponse, error)
+	// Backups (Phase 3, PLAN P3-D8): restic runs in a one-shot container from
+	// the backup image, as the account's user, with only the account's home
+	// and its own repository mounted. The repository password comes from the
+	// API in each call.
+	//
+	// BackupAccount makes a snapshot of the home (creating the repository on
+	// first use).
+	BackupAccount(ctx context.Context, in *BackupAccountRequest, opts ...grpc.CallOption) (*BackupAccountResponse, error)
+	// ListBackupFiles lists one folder of a snapshot (not recursive).
+	ListBackupFiles(ctx context.Context, in *ListBackupFilesRequest, opts ...grpc.CallOption) (*ListBackupFilesResponse, error)
+	// RestoreBackup restores a path of a snapshot, into restored-<id>/ in the
+	// home or over the current files.
+	RestoreBackup(ctx context.Context, in *RestoreBackupRequest, opts ...grpc.CallOption) (*RestoreBackupResponse, error)
+	// ForgetBackups applies the retention policy and prunes the repository;
+	// it returns the snapshots that remain.
+	ForgetBackups(ctx context.Context, in *ForgetBackupsRequest, opts ...grpc.CallOption) (*ForgetBackupsResponse, error)
+	// RemoveBackups deletes the account's repository (account deletion).
+	// Succeeds if there is none.
+	RemoveBackups(ctx context.Context, in *RemoveBackupsRequest, opts ...grpc.CallOption) (*RemoveBackupsResponse, error)
+	// Security centre (Phase 3). The agent owns one nftables table, "inet
+	// orbiopanel", and never touches any other. FirewallApply replaces the
+	// whole table in one atomic nft transaction (or deletes it when
+	// disabled); it is idempotent, so the worker repeats it to repair a
+	// reboot. The SSH port and 80/443 are always open, whatever is sent.
+	FirewallApply(ctx context.Context, in *FirewallApplyRequest, opts ...grpc.CallOption) (*FirewallApplyResponse, error)
+	FirewallStatus(ctx context.Context, in *FirewallStatusRequest, opts ...grpc.CallOption) (*FirewallStatusResponse, error)
+	// SecurityChecks reads host settings for the checklist: sshd's root and
+	// password logins, pending updates, whether a reboot is needed.
+	SecurityChecks(ctx context.Context, in *SecurityChecksRequest, opts ...grpc.CallOption) (*SecurityChecksResponse, error)
+	// Malware scanning (PLAN P3-D6): ClamAV in a one-shot container as the
+	// account's user, with the home read-only and no network. Findings are
+	// paths relative to the home.
+	MalwareScan(ctx context.Context, in *MalwareScanRequest, opts ...grpc.CallOption) (*MalwareScanResponse, error)
+	// MalwareAct quarantines (moves into ~/.quarantine with mode 000) or
+	// deletes one file the scan reported.
+	MalwareAct(ctx context.Context, in *MalwareActRequest, opts ...grpc.CallOption) (*MalwareActResponse, error)
+	// CrowdSec (PLAN P3-D5), through cscli: the active decisions and the
+	// number of bouncers that enforce them; lifting one decision.
+	CrowdSecStatus(ctx context.Context, in *CrowdSecStatusRequest, opts ...grpc.CallOption) (*CrowdSecStatusResponse, error)
+	CrowdSecDeleteDecision(ctx context.Context, in *CrowdSecDeleteDecisionRequest, opts ...grpc.CallOption) (*CrowdSecDeleteDecisionResponse, error)
+	// Mail (Phase 4, PLAN §17): Postfix, Dovecot and Rspamd read lists the
+	// agent writes. MailApply replaces all of them with the complete state it
+	// is given (a domain or mailbox left out stops working, its mail stays),
+	// reloads the servers and signs out mailboxes that were removed, disabled
+	// or got a new password. Idempotent: nothing is reloaded when nothing
+	// changed.
+	MailApply(ctx context.Context, in *MailApplyRequest, opts ...grpc.CallOption) (*MailApplyResponse, error)
+	// MailRemoveData deletes the stored mail of one mailbox, one domain or a
+	// whole account. Refused while MailApply's last state still has it.
+	MailRemoveData(ctx context.Context, in *MailRemoveDataRequest, opts ...grpc.CallOption) (*MailRemoveDataResponse, error)
+	// MailUsage reports how much of its quota each mailbox uses.
+	MailUsage(ctx context.Context, in *MailUsageRequest, opts ...grpc.CallOption) (*MailUsageResponse, error)
+	// RestoreMailbox brings a mailbox's mail back from a snapshot into a new
+	// mail folder, Restored-<snapshot>; the mail there now is not touched.
+	RestoreMailbox(ctx context.Context, in *RestoreMailboxRequest, opts ...grpc.CallOption) (*RestoreMailboxResponse, error)
 }
 
 type agentServiceClient struct {
@@ -52,12 +348,941 @@ func (c *agentServiceClient) SystemInfo(ctx context.Context, in *SystemInfoReque
 	return out, nil
 }
 
+func (c *agentServiceClient) EnsureAccount(ctx context.Context, in *EnsureAccountRequest, opts ...grpc.CallOption) (*EnsureAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EnsureAccountResponse)
+	err := c.cc.Invoke(ctx, AgentService_EnsureAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DeleteAccount(ctx context.Context, in *DeleteAccountRequest, opts ...grpc.CallOption) (*DeleteAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAccountResponse)
+	err := c.cc.Invoke(ctx, AgentService_DeleteAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetAccountSuspended(ctx context.Context, in *SetAccountSuspendedRequest, opts ...grpc.CallOption) (*SetAccountSuspendedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetAccountSuspendedResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetAccountSuspended_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetDiskLimit(ctx context.Context, in *SetDiskLimitRequest, opts ...grpc.CallOption) (*SetDiskLimitResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetDiskLimitResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetDiskLimit_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListAccounts(ctx context.Context, in *ListAccountsRequest, opts ...grpc.CallOption) (*ListAccountsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAccountsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListAccounts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) EnsureAccountRuntime(ctx context.Context, in *EnsureAccountRuntimeRequest, opts ...grpc.CallOption) (*EnsureAccountRuntimeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EnsureAccountRuntimeResponse)
+	err := c.cc.Invoke(ctx, AgentService_EnsureAccountRuntime_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RemoveAccountRuntime(ctx context.Context, in *RemoveAccountRuntimeRequest, opts ...grpc.CallOption) (*RemoveAccountRuntimeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveAccountRuntimeResponse)
+	err := c.cc.Invoke(ctx, AgentService_RemoveAccountRuntime_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ApplyEdge(ctx context.Context, in *ApplyEdgeRequest, opts ...grpc.CallOption) (*ApplyEdgeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApplyEdgeResponse)
+	err := c.cc.Invoke(ctx, AgentService_ApplyEdge_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListDir(ctx context.Context, in *ListDirRequest, opts ...grpc.CallOption) (*ListDirResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDirResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListDir_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ReadFile(ctx context.Context, in *ReadFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ReadFileResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[0], AgentService_ReadFile_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[ReadFileRequest, ReadFileResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_ReadFileClient = grpc.ServerStreamingClient[ReadFileResponse]
+
+func (c *agentServiceClient) WriteFile(ctx context.Context, in *WriteFileRequest, opts ...grpc.CallOption) (*WriteFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WriteFileResponse)
+	err := c.cc.Invoke(ctx, AgentService_WriteFile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) UploadChunk(ctx context.Context, in *UploadChunkRequest, opts ...grpc.CallOption) (*UploadChunkResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UploadChunkResponse)
+	err := c.cc.Invoke(ctx, AgentService_UploadChunk_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) FinishUpload(ctx context.Context, in *FinishUploadRequest, opts ...grpc.CallOption) (*FinishUploadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FinishUploadResponse)
+	err := c.cc.Invoke(ctx, AgentService_FinishUpload_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AbortUpload(ctx context.Context, in *AbortUploadRequest, opts ...grpc.CallOption) (*AbortUploadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AbortUploadResponse)
+	err := c.cc.Invoke(ctx, AgentService_AbortUpload_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MakeDir(ctx context.Context, in *MakeDirRequest, opts ...grpc.CallOption) (*MakeDirResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MakeDirResponse)
+	err := c.cc.Invoke(ctx, AgentService_MakeDir_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MovePath(ctx context.Context, in *MovePathRequest, opts ...grpc.CallOption) (*MovePathResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MovePathResponse)
+	err := c.cc.Invoke(ctx, AgentService_MovePath_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ChmodPath(ctx context.Context, in *ChmodPathRequest, opts ...grpc.CallOption) (*ChmodPathResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChmodPathResponse)
+	err := c.cc.Invoke(ctx, AgentService_ChmodPath_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) TrashPaths(ctx context.Context, in *TrashPathsRequest, opts ...grpc.CallOption) (*TrashPathsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TrashPathsResponse)
+	err := c.cc.Invoke(ctx, AgentService_TrashPaths_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListTrash(ctx context.Context, in *ListTrashRequest, opts ...grpc.CallOption) (*ListTrashResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTrashResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListTrash_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RestoreTrash(ctx context.Context, in *RestoreTrashRequest, opts ...grpc.CallOption) (*RestoreTrashResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreTrashResponse)
+	err := c.cc.Invoke(ctx, AgentService_RestoreTrash_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DeleteTrash(ctx context.Context, in *DeleteTrashRequest, opts ...grpc.CallOption) (*DeleteTrashResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteTrashResponse)
+	err := c.cc.Invoke(ctx, AgentService_DeleteTrash_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PurgeFiles(ctx context.Context, in *PurgeFilesRequest, opts ...grpc.CallOption) (*PurgeFilesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PurgeFilesResponse)
+	err := c.cc.Invoke(ctx, AgentService_PurgeFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ArchivePaths(ctx context.Context, in *ArchivePathsRequest, opts ...grpc.CallOption) (*ArchivePathsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ArchivePathsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ArchivePaths_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ExtractArchive(ctx context.Context, in *ExtractArchiveRequest, opts ...grpc.CallOption) (*ExtractArchiveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExtractArchiveResponse)
+	err := c.cc.Invoke(ctx, AgentService_ExtractArchive_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CreateDatabase(ctx context.Context, in *CreateDatabaseRequest, opts ...grpc.CallOption) (*CreateDatabaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateDatabaseResponse)
+	err := c.cc.Invoke(ctx, AgentService_CreateDatabase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DropDatabase(ctx context.Context, in *DropDatabaseRequest, opts ...grpc.CallOption) (*DropDatabaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DropDatabaseResponse)
+	err := c.cc.Invoke(ctx, AgentService_DropDatabase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CreateDbUser(ctx context.Context, in *CreateDbUserRequest, opts ...grpc.CallOption) (*CreateDbUserResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateDbUserResponse)
+	err := c.cc.Invoke(ctx, AgentService_CreateDbUser_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ResetDbUserPassword(ctx context.Context, in *ResetDbUserPasswordRequest, opts ...grpc.CallOption) (*ResetDbUserPasswordResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResetDbUserPasswordResponse)
+	err := c.cc.Invoke(ctx, AgentService_ResetDbUserPassword_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DropDbUser(ctx context.Context, in *DropDbUserRequest, opts ...grpc.CallOption) (*DropDbUserResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DropDbUserResponse)
+	err := c.cc.Invoke(ctx, AgentService_DropDbUser_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SetDbAccess(ctx context.Context, in *SetDbAccessRequest, opts ...grpc.CallOption) (*SetDbAccessResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetDbAccessResponse)
+	err := c.cc.Invoke(ctx, AgentService_SetDbAccess_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListDatabases(ctx context.Context, in *ListDatabasesRequest, opts ...grpc.CallOption) (*ListDatabasesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDatabasesResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListDatabases_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PurgeDatabases(ctx context.Context, in *PurgeDatabasesRequest, opts ...grpc.CallOption) (*PurgeDatabasesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PurgeDatabasesResponse)
+	err := c.cc.Invoke(ctx, AgentService_PurgeDatabases_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ExportDatabase(ctx context.Context, in *ExportDatabaseRequest, opts ...grpc.CallOption) (*ExportDatabaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExportDatabaseResponse)
+	err := c.cc.Invoke(ctx, AgentService_ExportDatabase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportDatabase(ctx context.Context, in *ImportDatabaseRequest, opts ...grpc.CallOption) (*ImportDatabaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportDatabaseResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImportDatabase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WpInstall(ctx context.Context, in *WpInstallRequest, opts ...grpc.CallOption) (*WpInstallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WpInstallResponse)
+	err := c.cc.Invoke(ctx, AgentService_WpInstall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WpList(ctx context.Context, in *WpListRequest, opts ...grpc.CallOption) (*WpListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WpListResponse)
+	err := c.cc.Invoke(ctx, AgentService_WpList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WpUpdate(ctx context.Context, in *WpUpdateRequest, opts ...grpc.CallOption) (*WpUpdateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WpUpdateResponse)
+	err := c.cc.Invoke(ctx, AgentService_WpUpdate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WpLsCache(ctx context.Context, in *WpLsCacheRequest, opts ...grpc.CallOption) (*WpLsCacheResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WpLsCacheResponse)
+	err := c.cc.Invoke(ctx, AgentService_WpLsCache_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) OpenShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[OpenShellRequest, OpenShellResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[1], AgentService_OpenShell_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[OpenShellRequest, OpenShellResponse]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_OpenShellClient = grpc.BidiStreamingClient[OpenShellRequest, OpenShellResponse]
+
+func (c *agentServiceClient) WriteCrontab(ctx context.Context, in *WriteCrontabRequest, opts ...grpc.CallOption) (*WriteCrontabResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WriteCrontabResponse)
+	err := c.cc.Invoke(ctx, AgentService_WriteCrontab_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CronRunResults(ctx context.Context, in *CronRunResultsRequest, opts ...grpc.CallOption) (*CronRunResultsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CronRunResultsResponse)
+	err := c.cc.Invoke(ctx, AgentService_CronRunResults_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) HostMetrics(ctx context.Context, in *HostMetricsRequest, opts ...grpc.CallOption) (*HostMetricsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HostMetricsResponse)
+	err := c.cc.Invoke(ctx, AgentService_HostMetrics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AccountMetrics(ctx context.Context, in *AccountMetricsRequest, opts ...grpc.CallOption) (*AccountMetricsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AccountMetricsResponse)
+	err := c.cc.Invoke(ctx, AgentService_AccountMetrics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DiskUsage(ctx context.Context, in *DiskUsageRequest, opts ...grpc.CallOption) (*DiskUsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DiskUsageResponse)
+	err := c.cc.Invoke(ctx, AgentService_DiskUsage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) EdgeTraffic(ctx context.Context, in *EdgeTrafficRequest, opts ...grpc.CallOption) (*EdgeTrafficResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EdgeTrafficResponse)
+	err := c.cc.Invoke(ctx, AgentService_EdgeTraffic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) BuildRelease(ctx context.Context, in *BuildReleaseRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[BuildReleaseResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[2], AgentService_BuildRelease_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[BuildReleaseRequest, BuildReleaseResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_BuildReleaseClient = grpc.ServerStreamingClient[BuildReleaseResponse]
+
+func (c *agentServiceClient) StartAppRelease(ctx context.Context, in *StartAppReleaseRequest, opts ...grpc.CallOption) (*StartAppReleaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartAppReleaseResponse)
+	err := c.cc.Invoke(ctx, AgentService_StartAppRelease_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) StopApp(ctx context.Context, in *StopAppRequest, opts ...grpc.CallOption) (*StopAppResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StopAppResponse)
+	err := c.cc.Invoke(ctx, AgentService_StopApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PruneReleases(ctx context.Context, in *PruneReleasesRequest, opts ...grpc.CallOption) (*PruneReleasesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PruneReleasesResponse)
+	err := c.cc.Invoke(ctx, AgentService_PruneReleases_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AppLogs(ctx context.Context, in *AppLogsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[AppLogsResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[3], AgentService_AppLogs_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[AppLogsRequest, AppLogsResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_AppLogsClient = grpc.ServerStreamingClient[AppLogsResponse]
+
+func (c *agentServiceClient) RemoveApp(ctx context.Context, in *RemoveAppRequest, opts ...grpc.CallOption) (*RemoveAppResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveAppResponse)
+	err := c.cc.Invoke(ctx, AgentService_RemoveApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) BackupAccount(ctx context.Context, in *BackupAccountRequest, opts ...grpc.CallOption) (*BackupAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BackupAccountResponse)
+	err := c.cc.Invoke(ctx, AgentService_BackupAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListBackupFiles(ctx context.Context, in *ListBackupFilesRequest, opts ...grpc.CallOption) (*ListBackupFilesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBackupFilesResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListBackupFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RestoreBackup(ctx context.Context, in *RestoreBackupRequest, opts ...grpc.CallOption) (*RestoreBackupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreBackupResponse)
+	err := c.cc.Invoke(ctx, AgentService_RestoreBackup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ForgetBackups(ctx context.Context, in *ForgetBackupsRequest, opts ...grpc.CallOption) (*ForgetBackupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ForgetBackupsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ForgetBackups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RemoveBackups(ctx context.Context, in *RemoveBackupsRequest, opts ...grpc.CallOption) (*RemoveBackupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveBackupsResponse)
+	err := c.cc.Invoke(ctx, AgentService_RemoveBackups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) FirewallApply(ctx context.Context, in *FirewallApplyRequest, opts ...grpc.CallOption) (*FirewallApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FirewallApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_FirewallApply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) FirewallStatus(ctx context.Context, in *FirewallStatusRequest, opts ...grpc.CallOption) (*FirewallStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FirewallStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_FirewallStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SecurityChecks(ctx context.Context, in *SecurityChecksRequest, opts ...grpc.CallOption) (*SecurityChecksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SecurityChecksResponse)
+	err := c.cc.Invoke(ctx, AgentService_SecurityChecks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MalwareScan(ctx context.Context, in *MalwareScanRequest, opts ...grpc.CallOption) (*MalwareScanResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MalwareScanResponse)
+	err := c.cc.Invoke(ctx, AgentService_MalwareScan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MalwareAct(ctx context.Context, in *MalwareActRequest, opts ...grpc.CallOption) (*MalwareActResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MalwareActResponse)
+	err := c.cc.Invoke(ctx, AgentService_MalwareAct_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CrowdSecStatus(ctx context.Context, in *CrowdSecStatusRequest, opts ...grpc.CallOption) (*CrowdSecStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CrowdSecStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_CrowdSecStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CrowdSecDeleteDecision(ctx context.Context, in *CrowdSecDeleteDecisionRequest, opts ...grpc.CallOption) (*CrowdSecDeleteDecisionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CrowdSecDeleteDecisionResponse)
+	err := c.cc.Invoke(ctx, AgentService_CrowdSecDeleteDecision_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MailApply(ctx context.Context, in *MailApplyRequest, opts ...grpc.CallOption) (*MailApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MailApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_MailApply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MailRemoveData(ctx context.Context, in *MailRemoveDataRequest, opts ...grpc.CallOption) (*MailRemoveDataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MailRemoveDataResponse)
+	err := c.cc.Invoke(ctx, AgentService_MailRemoveData_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MailUsage(ctx context.Context, in *MailUsageRequest, opts ...grpc.CallOption) (*MailUsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MailUsageResponse)
+	err := c.cc.Invoke(ctx, AgentService_MailUsage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RestoreMailbox(ctx context.Context, in *RestoreMailboxRequest, opts ...grpc.CallOption) (*RestoreMailboxResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreMailboxResponse)
+	err := c.cc.Invoke(ctx, AgentService_RestoreMailbox_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
 type AgentServiceServer interface {
 	// Read-only host facts. Reads /proc and syscalls only; spawns no processes.
 	SystemInfo(context.Context, *SystemInfoRequest) (*SystemInfoResponse, error)
+	// Creates the Linux user and home directory if missing, and repairs their
+	// ownership and mode if present. Fails if the name or uid belongs to
+	// someone else.
+	EnsureAccount(context.Context, *EnsureAccountRequest) (*EnsureAccountResponse, error)
+	// Removes the Linux user and deletes its home directory. Succeeds if they
+	// are already gone. Never touches a user outside the account uid range.
+	DeleteAccount(context.Context, *DeleteAccountRequest) (*DeleteAccountResponse, error)
+	// Locks or unlocks the Linux user. Later phases also stop the account's container.
+	SetAccountSuspended(context.Context, *SetAccountSuspendedRequest) (*SetAccountSuspendedResponse, error)
+	// Sets how much the account's Linux user may store on the file system that
+	// holds the homes (a kernel user quota). Changes nothing, and says so, when
+	// that file system has no quotas.
+	SetDiskLimit(context.Context, *SetDiskLimitRequest) (*SetDiskLimitResponse, error)
+	// Lists the account users and home directories the agent can see, for the
+	// panel's reconcile job. Read-only.
+	ListAccounts(context.Context, *ListAccountsRequest) (*ListAccountsResponse, error)
+	// Writes the account's web server config from a typed list of sites and
+	// makes the container match it: the agent's configured image, the given
+	// limits and loopback port, running (or stopped when suspended). A change
+	// to the config or the container spec recreates the container. Idempotent.
+	// The account's Linux user must exist (EnsureAccount first). Missing
+	// document roots are created inside the home as the account's user (with
+	// a starter index.html); a symlink or file in the way fails the call with
+	// "doc_root_blocked" and nothing else is changed.
+	EnsureAccountRuntime(context.Context, *EnsureAccountRuntimeRequest) (*EnsureAccountRuntimeResponse, error)
+	// Removes the container, its network and its config. Succeeds if they are
+	// already gone. Leaves the account's home untouched.
+	RemoveAccountRuntime(context.Context, *RemoveAccountRuntimeRequest) (*RemoveAccountRuntimeResponse, error)
+	// Replaces every site route on the edge with the complete list given and
+	// loads the result into Caddy through its admin socket. Hosts that are not
+	// in the list stop being served. The config is built by the agent from the
+	// typed fields only (the panel's own route comes from the agent's flags)
+	// and is also saved, so Caddy starts with it after a reboot. Idempotent.
+	// "edge_disabled" if the agent has no edge configured; "edge_unavailable"
+	// if Caddy could not be reached or refused the config (the saved file is
+	// then left as it was).
+	ApplyEdge(context.Context, *ApplyEdgeRequest) (*ApplyEdgeResponse, error)
+	// Lists one directory (at most 10,000 entries, directories first).
+	ListDir(context.Context, *ListDirRequest) (*ListDirResponse, error)
+	// Streams a regular file: the first message carries its details, then
+	// the content in chunks of up to 256 KiB.
+	ReadFile(*ReadFileRequest, grpc.ServerStreamingServer[ReadFileResponse]) error
+	// Writes a whole file (the editor, at most 5 MiB) through a temporary
+	// file and a rename, so readers never see half a file.
+	WriteFile(context.Context, *WriteFileRequest) (*WriteFileResponse, error)
+	// Appends one chunk (at most 4 MiB) to an upload staged in tmp/.
+	UploadChunk(context.Context, *UploadChunkRequest) (*UploadChunkResponse, error)
+	// Moves a complete staged upload to its destination.
+	FinishUpload(context.Context, *FinishUploadRequest) (*FinishUploadResponse, error)
+	// Deletes a staged upload. Succeeds if it is already gone.
+	AbortUpload(context.Context, *AbortUploadRequest) (*AbortUploadResponse, error)
+	MakeDir(context.Context, *MakeDirRequest) (*MakeDirResponse, error)
+	// Renames or moves a file or folder; never replaces an existing one.
+	MovePath(context.Context, *MovePathRequest) (*MovePathResponse, error)
+	// Sets permission bits (0-0777; never setuid, setgid or sticky).
+	ChmodPath(context.Context, *ChmodPathRequest) (*ChmodPathResponse, error)
+	// Moves entries into trash/, from where they can be restored.
+	TrashPaths(context.Context, *TrashPathsRequest) (*TrashPathsResponse, error)
+	ListTrash(context.Context, *ListTrashRequest) (*ListTrashResponse, error)
+	RestoreTrash(context.Context, *RestoreTrashRequest) (*RestoreTrashResponse, error)
+	// Deletes trash entries for good.
+	DeleteTrash(context.Context, *DeleteTrashRequest) (*DeleteTrashResponse, error)
+	// Housekeeping for the reconcile job: deletes trash entries and staged
+	// uploads older than the given ages.
+	PurgeFiles(context.Context, *PurgeFilesRequest) (*PurgeFilesResponse, error)
+	// Zips entries of one folder into a new .zip file.
+	ArchivePaths(context.Context, *ArchivePathsRequest) (*ArchivePathsResponse, error)
+	// Extracts a .zip into a new folder, with entry, size and ratio limits;
+	// entries that would leave the folder fail the whole extraction, and
+	// symlinks and special files in the archive are skipped.
+	ExtractArchive(context.Context, *ExtractArchiveRequest) (*ExtractArchiveResponse, error)
+	// Creates an empty database (utf8mb4).
+	CreateDatabase(context.Context, *CreateDatabaseRequest) (*CreateDatabaseResponse, error)
+	// Drops a database and everything in it.
+	DropDatabase(context.Context, *DropDatabaseRequest) (*DropDatabaseResponse, error)
+	// Creates a user with a new random password, returned once.
+	CreateDbUser(context.Context, *CreateDbUserRequest) (*CreateDbUserResponse, error)
+	// Replaces a user's password with a new random one, returned once.
+	ResetDbUserPassword(context.Context, *ResetDbUserPasswordRequest) (*ResetDbUserPasswordResponse, error)
+	DropDbUser(context.Context, *DropDbUserRequest) (*DropDbUserResponse, error)
+	// Sets one user's access to one database of the same account.
+	SetDbAccess(context.Context, *SetDbAccessRequest) (*SetDbAccessResponse, error)
+	// Lists the account's databases with their sizes, and its users.
+	ListDatabases(context.Context, *ListDatabasesRequest) (*ListDatabasesResponse, error)
+	// Drops every database and user of the account (account deletion).
+	PurgeDatabases(context.Context, *PurgeDatabasesRequest) (*PurgeDatabasesResponse, error)
+	// Writes a dump of a database (mariadb-dump, run as root) to a new file
+	// in the account's home, as the account's user. dest ends in .sql or
+	// .sql.gz (gzip); missing parent folders are created.
+	ExportDatabase(context.Context, *ExportDatabaseRequest) (*ExportDatabaseResponse, error)
+	// Runs a .sql or .sql.gz file from the account's home against a database.
+	// The mariadb client runs as the account's Linux user, signed in as the
+	// account's import user, which may only use that database; DEFINER
+	// clauses are removed. SQL errors are a result (ok false), not a failure.
+	ImportDatabase(context.Context, *ImportDatabaseRequest) (*ImportDatabaseResponse, error)
+	// WordPress (PLAN P1-D8). WP-CLI runs inside the account's container as
+	// the account's uid; its arguments are built here from typed fields,
+	// never passed through. WP-CLI failing is a result (ok false), not an
+	// RPC failure. One WordPress call per site at a time (wp_busy).
+	//
+	// Installs WordPress into an empty document root (or one holding only the
+	// page the agent put there): download, core verify-checksums, wp-config,
+	// install, then LiteSpeed Cache from wordpress.org, activated. On failure
+	// the document root is emptied again.
+	WpInstall(context.Context, *WpInstallRequest) (*WpInstallResponse, error)
+	// Reads versions, plugins, themes and the LiteSpeed Cache setting.
+	WpList(context.Context, *WpListRequest) (*WpListResponse, error)
+	// Updates core, plugins and themes, then verifies core checksums.
+	WpUpdate(context.Context, *WpUpdateRequest) (*WpUpdateResponse, error)
+	// Turns LiteSpeed Cache on or off, or purges the site's cache.
+	WpLsCache(context.Context, *WpLsCacheRequest) (*WpLsCacheResponse, error)
+	// Web terminal (PLAN P1-D10). An interactive shell with a terminal,
+	// inside the account's running container, as the account's uid; never on
+	// the host. The first message must be `open` and carry the meta; later
+	// messages carry keystrokes or a new size. The agent sends output, then
+	// one `exit` when the shell ends. When the stream ends from either side,
+	// the shell and the jobs it started are hung up, then killed.
+	OpenShell(grpc.BidiStreamingServer[OpenShellRequest, OpenShellResponse]) error
+	// Cron (PLAN P1-D11). Jobs run inside the account's container, as its
+	// uid, by supercronic. WriteCrontab replaces the account's whole job list
+	// (only enabled jobs are sent) in the read-only config the container
+	// mounts; supercronic notices the change itself, so the website is not
+	// restarted. Schedules are checked again in the agent.
+	WriteCrontab(context.Context, *WriteCrontabRequest) (*WriteCrontabResponse, error)
+	// Reads one job's recorded runs (the newest 20, output capped at 64 KiB)
+	// from the account's home, as the account's uid. The records are written
+	// by the job runner inside the container, so they are customer data.
+	CronRunResults(context.Context, *CronRunResultsRequest) (*CronRunResultsResponse, error)
+	// Stats (Phase 1, PLAN P1-D13). All four are read-only and return
+	// cumulative counters with the time they were read; the API's worker
+	// turns them into rates.
+	// Host CPU, memory, load, network and accounts-filesystem space from
+	// /proc and statfs. Starts no processes.
+	HostMetrics(context.Context, *HostMetricsRequest) (*HostMetricsResponse, error)
+	// Usage of every running account container and app container (Docker
+	// one-shot stats).
+	AccountMetrics(context.Context, *AccountMetricsRequest) (*AccountMetricsResponse, error)
+	// Bytes used by one account's home, walked as the account's uid without
+	// following symlinks, within an entry and time budget.
+	DiskUsage(context.Context, *DiskUsageRequest) (*DiskUsageResponse, error)
+	// Requests and response bytes per site host since Caddy started, from
+	// Caddy's own per-host metrics (no access log is written for sites).
+	EdgeTraffic(context.Context, *EdgeTrafficRequest) (*EdgeTrafficResponse, error)
+	// Clones one commit of a public HTTPS repository into a new release
+	// folder and runs the build command and then the release command in a
+	// short-lived build container (network on, 2 GB, 2 CPUs, 15 minutes). The
+	// Git URL and branch are passed to Git as separate arguments, never
+	// through a shell. Streams the output, then one result. One build per
+	// account at a time ("build_busy"). On failure the release folder is
+	// removed and the call ends with "clone_failed", "build_failed",
+	// "release_command_failed" or "build_timeout".
+	BuildRelease(*BuildReleaseRequest, grpc.ServerStreamingServer[BuildReleaseResponse]) error
+	// Starts a built release in a new container published on host_port
+	// (127.0.0.1 only) and requests health_path until it answers 2xx or 3xx
+	// (60 s). An unhealthy container is removed and its last log lines
+	// returned; other containers of the app are not touched. The container
+	// is named after the release and the port, so a release can start again
+	// next to itself (rollback, restart). "release_missing" if the release
+	// folder is gone.
+	StartAppRelease(context.Context, *StartAppReleaseRequest) (*StartAppReleaseResponse, error)
+	// Removes the app's containers, except the one running keep_release_id
+	// (on keep_port, if set). Succeeds if there are none.
+	StopApp(context.Context, *StopAppRequest) (*StopAppResponse, error)
+	// Removes the app's release folders whose ids are not in keep (as the
+	// account's user, never following links). Other names are left alone.
+	PruneReleases(context.Context, *PruneReleasesRequest) (*PruneReleasesResponse, error)
+	// Streams the output of the app's container running release_id on port:
+	// the last tail lines (at most 1000), then, with follow, new lines until
+	// the container stops or is replaced. "app_not_running" if there is no
+	// such container.
+	AppLogs(*AppLogsRequest, grpc.ServerStreamingServer[AppLogsResponse]) error
+	// Removes every container of the app and its folder in the home (as the
+	// account's user). Succeeds if they are already gone.
+	RemoveApp(context.Context, *RemoveAppRequest) (*RemoveAppResponse, error)
+	// Backups (Phase 3, PLAN P3-D8): restic runs in a one-shot container from
+	// the backup image, as the account's user, with only the account's home
+	// and its own repository mounted. The repository password comes from the
+	// API in each call.
+	//
+	// BackupAccount makes a snapshot of the home (creating the repository on
+	// first use).
+	BackupAccount(context.Context, *BackupAccountRequest) (*BackupAccountResponse, error)
+	// ListBackupFiles lists one folder of a snapshot (not recursive).
+	ListBackupFiles(context.Context, *ListBackupFilesRequest) (*ListBackupFilesResponse, error)
+	// RestoreBackup restores a path of a snapshot, into restored-<id>/ in the
+	// home or over the current files.
+	RestoreBackup(context.Context, *RestoreBackupRequest) (*RestoreBackupResponse, error)
+	// ForgetBackups applies the retention policy and prunes the repository;
+	// it returns the snapshots that remain.
+	ForgetBackups(context.Context, *ForgetBackupsRequest) (*ForgetBackupsResponse, error)
+	// RemoveBackups deletes the account's repository (account deletion).
+	// Succeeds if there is none.
+	RemoveBackups(context.Context, *RemoveBackupsRequest) (*RemoveBackupsResponse, error)
+	// Security centre (Phase 3). The agent owns one nftables table, "inet
+	// orbiopanel", and never touches any other. FirewallApply replaces the
+	// whole table in one atomic nft transaction (or deletes it when
+	// disabled); it is idempotent, so the worker repeats it to repair a
+	// reboot. The SSH port and 80/443 are always open, whatever is sent.
+	FirewallApply(context.Context, *FirewallApplyRequest) (*FirewallApplyResponse, error)
+	FirewallStatus(context.Context, *FirewallStatusRequest) (*FirewallStatusResponse, error)
+	// SecurityChecks reads host settings for the checklist: sshd's root and
+	// password logins, pending updates, whether a reboot is needed.
+	SecurityChecks(context.Context, *SecurityChecksRequest) (*SecurityChecksResponse, error)
+	// Malware scanning (PLAN P3-D6): ClamAV in a one-shot container as the
+	// account's user, with the home read-only and no network. Findings are
+	// paths relative to the home.
+	MalwareScan(context.Context, *MalwareScanRequest) (*MalwareScanResponse, error)
+	// MalwareAct quarantines (moves into ~/.quarantine with mode 000) or
+	// deletes one file the scan reported.
+	MalwareAct(context.Context, *MalwareActRequest) (*MalwareActResponse, error)
+	// CrowdSec (PLAN P3-D5), through cscli: the active decisions and the
+	// number of bouncers that enforce them; lifting one decision.
+	CrowdSecStatus(context.Context, *CrowdSecStatusRequest) (*CrowdSecStatusResponse, error)
+	CrowdSecDeleteDecision(context.Context, *CrowdSecDeleteDecisionRequest) (*CrowdSecDeleteDecisionResponse, error)
+	// Mail (Phase 4, PLAN §17): Postfix, Dovecot and Rspamd read lists the
+	// agent writes. MailApply replaces all of them with the complete state it
+	// is given (a domain or mailbox left out stops working, its mail stays),
+	// reloads the servers and signs out mailboxes that were removed, disabled
+	// or got a new password. Idempotent: nothing is reloaded when nothing
+	// changed.
+	MailApply(context.Context, *MailApplyRequest) (*MailApplyResponse, error)
+	// MailRemoveData deletes the stored mail of one mailbox, one domain or a
+	// whole account. Refused while MailApply's last state still has it.
+	MailRemoveData(context.Context, *MailRemoveDataRequest) (*MailRemoveDataResponse, error)
+	// MailUsage reports how much of its quota each mailbox uses.
+	MailUsage(context.Context, *MailUsageRequest) (*MailUsageResponse, error)
+	// RestoreMailbox brings a mailbox's mail back from a snapshot into a new
+	// mail folder, Restored-<snapshot>; the mail there now is not touched.
+	RestoreMailbox(context.Context, *RestoreMailboxRequest) (*RestoreMailboxResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -70,6 +1295,207 @@ type UnimplementedAgentServiceServer struct{}
 
 func (UnimplementedAgentServiceServer) SystemInfo(context.Context, *SystemInfoRequest) (*SystemInfoResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SystemInfo not implemented")
+}
+func (UnimplementedAgentServiceServer) EnsureAccount(context.Context, *EnsureAccountRequest) (*EnsureAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EnsureAccount not implemented")
+}
+func (UnimplementedAgentServiceServer) DeleteAccount(context.Context, *DeleteAccountRequest) (*DeleteAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAccount not implemented")
+}
+func (UnimplementedAgentServiceServer) SetAccountSuspended(context.Context, *SetAccountSuspendedRequest) (*SetAccountSuspendedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetAccountSuspended not implemented")
+}
+func (UnimplementedAgentServiceServer) SetDiskLimit(context.Context, *SetDiskLimitRequest) (*SetDiskLimitResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetDiskLimit not implemented")
+}
+func (UnimplementedAgentServiceServer) ListAccounts(context.Context, *ListAccountsRequest) (*ListAccountsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAccounts not implemented")
+}
+func (UnimplementedAgentServiceServer) EnsureAccountRuntime(context.Context, *EnsureAccountRuntimeRequest) (*EnsureAccountRuntimeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EnsureAccountRuntime not implemented")
+}
+func (UnimplementedAgentServiceServer) RemoveAccountRuntime(context.Context, *RemoveAccountRuntimeRequest) (*RemoveAccountRuntimeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveAccountRuntime not implemented")
+}
+func (UnimplementedAgentServiceServer) ApplyEdge(context.Context, *ApplyEdgeRequest) (*ApplyEdgeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ApplyEdge not implemented")
+}
+func (UnimplementedAgentServiceServer) ListDir(context.Context, *ListDirRequest) (*ListDirResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDir not implemented")
+}
+func (UnimplementedAgentServiceServer) ReadFile(*ReadFileRequest, grpc.ServerStreamingServer[ReadFileResponse]) error {
+	return status.Error(codes.Unimplemented, "method ReadFile not implemented")
+}
+func (UnimplementedAgentServiceServer) WriteFile(context.Context, *WriteFileRequest) (*WriteFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WriteFile not implemented")
+}
+func (UnimplementedAgentServiceServer) UploadChunk(context.Context, *UploadChunkRequest) (*UploadChunkResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UploadChunk not implemented")
+}
+func (UnimplementedAgentServiceServer) FinishUpload(context.Context, *FinishUploadRequest) (*FinishUploadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FinishUpload not implemented")
+}
+func (UnimplementedAgentServiceServer) AbortUpload(context.Context, *AbortUploadRequest) (*AbortUploadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AbortUpload not implemented")
+}
+func (UnimplementedAgentServiceServer) MakeDir(context.Context, *MakeDirRequest) (*MakeDirResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MakeDir not implemented")
+}
+func (UnimplementedAgentServiceServer) MovePath(context.Context, *MovePathRequest) (*MovePathResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MovePath not implemented")
+}
+func (UnimplementedAgentServiceServer) ChmodPath(context.Context, *ChmodPathRequest) (*ChmodPathResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ChmodPath not implemented")
+}
+func (UnimplementedAgentServiceServer) TrashPaths(context.Context, *TrashPathsRequest) (*TrashPathsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TrashPaths not implemented")
+}
+func (UnimplementedAgentServiceServer) ListTrash(context.Context, *ListTrashRequest) (*ListTrashResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTrash not implemented")
+}
+func (UnimplementedAgentServiceServer) RestoreTrash(context.Context, *RestoreTrashRequest) (*RestoreTrashResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreTrash not implemented")
+}
+func (UnimplementedAgentServiceServer) DeleteTrash(context.Context, *DeleteTrashRequest) (*DeleteTrashResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteTrash not implemented")
+}
+func (UnimplementedAgentServiceServer) PurgeFiles(context.Context, *PurgeFilesRequest) (*PurgeFilesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PurgeFiles not implemented")
+}
+func (UnimplementedAgentServiceServer) ArchivePaths(context.Context, *ArchivePathsRequest) (*ArchivePathsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ArchivePaths not implemented")
+}
+func (UnimplementedAgentServiceServer) ExtractArchive(context.Context, *ExtractArchiveRequest) (*ExtractArchiveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ExtractArchive not implemented")
+}
+func (UnimplementedAgentServiceServer) CreateDatabase(context.Context, *CreateDatabaseRequest) (*CreateDatabaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateDatabase not implemented")
+}
+func (UnimplementedAgentServiceServer) DropDatabase(context.Context, *DropDatabaseRequest) (*DropDatabaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DropDatabase not implemented")
+}
+func (UnimplementedAgentServiceServer) CreateDbUser(context.Context, *CreateDbUserRequest) (*CreateDbUserResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateDbUser not implemented")
+}
+func (UnimplementedAgentServiceServer) ResetDbUserPassword(context.Context, *ResetDbUserPasswordRequest) (*ResetDbUserPasswordResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResetDbUserPassword not implemented")
+}
+func (UnimplementedAgentServiceServer) DropDbUser(context.Context, *DropDbUserRequest) (*DropDbUserResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DropDbUser not implemented")
+}
+func (UnimplementedAgentServiceServer) SetDbAccess(context.Context, *SetDbAccessRequest) (*SetDbAccessResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetDbAccess not implemented")
+}
+func (UnimplementedAgentServiceServer) ListDatabases(context.Context, *ListDatabasesRequest) (*ListDatabasesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDatabases not implemented")
+}
+func (UnimplementedAgentServiceServer) PurgeDatabases(context.Context, *PurgeDatabasesRequest) (*PurgeDatabasesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PurgeDatabases not implemented")
+}
+func (UnimplementedAgentServiceServer) ExportDatabase(context.Context, *ExportDatabaseRequest) (*ExportDatabaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ExportDatabase not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportDatabase(context.Context, *ImportDatabaseRequest) (*ImportDatabaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportDatabase not implemented")
+}
+func (UnimplementedAgentServiceServer) WpInstall(context.Context, *WpInstallRequest) (*WpInstallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WpInstall not implemented")
+}
+func (UnimplementedAgentServiceServer) WpList(context.Context, *WpListRequest) (*WpListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WpList not implemented")
+}
+func (UnimplementedAgentServiceServer) WpUpdate(context.Context, *WpUpdateRequest) (*WpUpdateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WpUpdate not implemented")
+}
+func (UnimplementedAgentServiceServer) WpLsCache(context.Context, *WpLsCacheRequest) (*WpLsCacheResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WpLsCache not implemented")
+}
+func (UnimplementedAgentServiceServer) OpenShell(grpc.BidiStreamingServer[OpenShellRequest, OpenShellResponse]) error {
+	return status.Error(codes.Unimplemented, "method OpenShell not implemented")
+}
+func (UnimplementedAgentServiceServer) WriteCrontab(context.Context, *WriteCrontabRequest) (*WriteCrontabResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WriteCrontab not implemented")
+}
+func (UnimplementedAgentServiceServer) CronRunResults(context.Context, *CronRunResultsRequest) (*CronRunResultsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CronRunResults not implemented")
+}
+func (UnimplementedAgentServiceServer) HostMetrics(context.Context, *HostMetricsRequest) (*HostMetricsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method HostMetrics not implemented")
+}
+func (UnimplementedAgentServiceServer) AccountMetrics(context.Context, *AccountMetricsRequest) (*AccountMetricsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AccountMetrics not implemented")
+}
+func (UnimplementedAgentServiceServer) DiskUsage(context.Context, *DiskUsageRequest) (*DiskUsageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DiskUsage not implemented")
+}
+func (UnimplementedAgentServiceServer) EdgeTraffic(context.Context, *EdgeTrafficRequest) (*EdgeTrafficResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EdgeTraffic not implemented")
+}
+func (UnimplementedAgentServiceServer) BuildRelease(*BuildReleaseRequest, grpc.ServerStreamingServer[BuildReleaseResponse]) error {
+	return status.Error(codes.Unimplemented, "method BuildRelease not implemented")
+}
+func (UnimplementedAgentServiceServer) StartAppRelease(context.Context, *StartAppReleaseRequest) (*StartAppReleaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartAppRelease not implemented")
+}
+func (UnimplementedAgentServiceServer) StopApp(context.Context, *StopAppRequest) (*StopAppResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StopApp not implemented")
+}
+func (UnimplementedAgentServiceServer) PruneReleases(context.Context, *PruneReleasesRequest) (*PruneReleasesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PruneReleases not implemented")
+}
+func (UnimplementedAgentServiceServer) AppLogs(*AppLogsRequest, grpc.ServerStreamingServer[AppLogsResponse]) error {
+	return status.Error(codes.Unimplemented, "method AppLogs not implemented")
+}
+func (UnimplementedAgentServiceServer) RemoveApp(context.Context, *RemoveAppRequest) (*RemoveAppResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveApp not implemented")
+}
+func (UnimplementedAgentServiceServer) BackupAccount(context.Context, *BackupAccountRequest) (*BackupAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BackupAccount not implemented")
+}
+func (UnimplementedAgentServiceServer) ListBackupFiles(context.Context, *ListBackupFilesRequest) (*ListBackupFilesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBackupFiles not implemented")
+}
+func (UnimplementedAgentServiceServer) RestoreBackup(context.Context, *RestoreBackupRequest) (*RestoreBackupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreBackup not implemented")
+}
+func (UnimplementedAgentServiceServer) ForgetBackups(context.Context, *ForgetBackupsRequest) (*ForgetBackupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ForgetBackups not implemented")
+}
+func (UnimplementedAgentServiceServer) RemoveBackups(context.Context, *RemoveBackupsRequest) (*RemoveBackupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveBackups not implemented")
+}
+func (UnimplementedAgentServiceServer) FirewallApply(context.Context, *FirewallApplyRequest) (*FirewallApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FirewallApply not implemented")
+}
+func (UnimplementedAgentServiceServer) FirewallStatus(context.Context, *FirewallStatusRequest) (*FirewallStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FirewallStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) SecurityChecks(context.Context, *SecurityChecksRequest) (*SecurityChecksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SecurityChecks not implemented")
+}
+func (UnimplementedAgentServiceServer) MalwareScan(context.Context, *MalwareScanRequest) (*MalwareScanResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MalwareScan not implemented")
+}
+func (UnimplementedAgentServiceServer) MalwareAct(context.Context, *MalwareActRequest) (*MalwareActResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MalwareAct not implemented")
+}
+func (UnimplementedAgentServiceServer) CrowdSecStatus(context.Context, *CrowdSecStatusRequest) (*CrowdSecStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CrowdSecStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) CrowdSecDeleteDecision(context.Context, *CrowdSecDeleteDecisionRequest) (*CrowdSecDeleteDecisionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CrowdSecDeleteDecision not implemented")
+}
+func (UnimplementedAgentServiceServer) MailApply(context.Context, *MailApplyRequest) (*MailApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MailApply not implemented")
+}
+func (UnimplementedAgentServiceServer) MailRemoveData(context.Context, *MailRemoveDataRequest) (*MailRemoveDataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MailRemoveData not implemented")
+}
+func (UnimplementedAgentServiceServer) MailUsage(context.Context, *MailUsageRequest) (*MailUsageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MailUsage not implemented")
+}
+func (UnimplementedAgentServiceServer) RestoreMailbox(context.Context, *RestoreMailboxRequest) (*RestoreMailboxResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreMailbox not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -110,6 +1536,1180 @@ func _AgentService_SystemInfo_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_EnsureAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EnsureAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).EnsureAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_EnsureAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).EnsureAccount(ctx, req.(*EnsureAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DeleteAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DeleteAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DeleteAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DeleteAccount(ctx, req.(*DeleteAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetAccountSuspended_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetAccountSuspendedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetAccountSuspended(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetAccountSuspended_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetAccountSuspended(ctx, req.(*SetAccountSuspendedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetDiskLimit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetDiskLimitRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetDiskLimit(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetDiskLimit_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetDiskLimit(ctx, req.(*SetDiskLimitRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListAccounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAccountsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListAccounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListAccounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListAccounts(ctx, req.(*ListAccountsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_EnsureAccountRuntime_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EnsureAccountRuntimeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).EnsureAccountRuntime(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_EnsureAccountRuntime_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).EnsureAccountRuntime(ctx, req.(*EnsureAccountRuntimeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RemoveAccountRuntime_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveAccountRuntimeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RemoveAccountRuntime(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RemoveAccountRuntime_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RemoveAccountRuntime(ctx, req.(*RemoveAccountRuntimeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ApplyEdge_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApplyEdgeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ApplyEdge(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ApplyEdge_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ApplyEdge(ctx, req.(*ApplyEdgeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListDir_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDirRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListDir(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListDir_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListDir(ctx, req.(*ListDirRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ReadFile_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(ReadFileRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(AgentServiceServer).ReadFile(m, &grpc.GenericServerStream[ReadFileRequest, ReadFileResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_ReadFileServer = grpc.ServerStreamingServer[ReadFileResponse]
+
+func _AgentService_WriteFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WriteFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WriteFile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WriteFile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WriteFile(ctx, req.(*WriteFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_UploadChunk_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UploadChunkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).UploadChunk(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_UploadChunk_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).UploadChunk(ctx, req.(*UploadChunkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_FinishUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FinishUploadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).FinishUpload(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_FinishUpload_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).FinishUpload(ctx, req.(*FinishUploadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AbortUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AbortUploadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AbortUpload(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AbortUpload_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AbortUpload(ctx, req.(*AbortUploadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MakeDir_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MakeDirRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MakeDir(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MakeDir_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MakeDir(ctx, req.(*MakeDirRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MovePath_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MovePathRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MovePath(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MovePath_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MovePath(ctx, req.(*MovePathRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ChmodPath_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChmodPathRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ChmodPath(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ChmodPath_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ChmodPath(ctx, req.(*ChmodPathRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_TrashPaths_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TrashPathsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).TrashPaths(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_TrashPaths_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).TrashPaths(ctx, req.(*TrashPathsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListTrash_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTrashRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListTrash(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListTrash_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListTrash(ctx, req.(*ListTrashRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RestoreTrash_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreTrashRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RestoreTrash(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RestoreTrash_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RestoreTrash(ctx, req.(*RestoreTrashRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DeleteTrash_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteTrashRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DeleteTrash(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DeleteTrash_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DeleteTrash(ctx, req.(*DeleteTrashRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PurgeFiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PurgeFilesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PurgeFiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PurgeFiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PurgeFiles(ctx, req.(*PurgeFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ArchivePaths_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ArchivePathsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ArchivePaths(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ArchivePaths_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ArchivePaths(ctx, req.(*ArchivePathsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ExtractArchive_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExtractArchiveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ExtractArchive(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ExtractArchive_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ExtractArchive(ctx, req.(*ExtractArchiveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CreateDatabase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateDatabaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CreateDatabase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CreateDatabase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CreateDatabase(ctx, req.(*CreateDatabaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DropDatabase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DropDatabaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DropDatabase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DropDatabase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DropDatabase(ctx, req.(*DropDatabaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CreateDbUser_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateDbUserRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CreateDbUser(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CreateDbUser_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CreateDbUser(ctx, req.(*CreateDbUserRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ResetDbUserPassword_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResetDbUserPasswordRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ResetDbUserPassword(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ResetDbUserPassword_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ResetDbUserPassword(ctx, req.(*ResetDbUserPasswordRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DropDbUser_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DropDbUserRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DropDbUser(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DropDbUser_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DropDbUser(ctx, req.(*DropDbUserRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SetDbAccess_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetDbAccessRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SetDbAccess(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SetDbAccess_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SetDbAccess(ctx, req.(*SetDbAccessRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListDatabases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDatabasesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListDatabases(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListDatabases_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListDatabases(ctx, req.(*ListDatabasesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PurgeDatabases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PurgeDatabasesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PurgeDatabases(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PurgeDatabases_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PurgeDatabases(ctx, req.(*PurgeDatabasesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ExportDatabase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExportDatabaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ExportDatabase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ExportDatabase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ExportDatabase(ctx, req.(*ExportDatabaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportDatabase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportDatabaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportDatabase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportDatabase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportDatabase(ctx, req.(*ImportDatabaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WpInstall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WpInstallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WpInstall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WpInstall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WpInstall(ctx, req.(*WpInstallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WpList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WpListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WpList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WpList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WpList(ctx, req.(*WpListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WpUpdate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WpUpdateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WpUpdate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WpUpdate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WpUpdate(ctx, req.(*WpUpdateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WpLsCache_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WpLsCacheRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WpLsCache(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WpLsCache_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WpLsCache(ctx, req.(*WpLsCacheRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_OpenShell_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(AgentServiceServer).OpenShell(&grpc.GenericServerStream[OpenShellRequest, OpenShellResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_OpenShellServer = grpc.BidiStreamingServer[OpenShellRequest, OpenShellResponse]
+
+func _AgentService_WriteCrontab_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WriteCrontabRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WriteCrontab(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WriteCrontab_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WriteCrontab(ctx, req.(*WriteCrontabRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CronRunResults_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CronRunResultsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CronRunResults(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CronRunResults_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CronRunResults(ctx, req.(*CronRunResultsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_HostMetrics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HostMetricsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).HostMetrics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_HostMetrics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).HostMetrics(ctx, req.(*HostMetricsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AccountMetrics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AccountMetricsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AccountMetrics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AccountMetrics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AccountMetrics(ctx, req.(*AccountMetricsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DiskUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DiskUsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DiskUsage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DiskUsage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DiskUsage(ctx, req.(*DiskUsageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_EdgeTraffic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EdgeTrafficRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).EdgeTraffic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_EdgeTraffic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).EdgeTraffic(ctx, req.(*EdgeTrafficRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_BuildRelease_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(BuildReleaseRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(AgentServiceServer).BuildRelease(m, &grpc.GenericServerStream[BuildReleaseRequest, BuildReleaseResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_BuildReleaseServer = grpc.ServerStreamingServer[BuildReleaseResponse]
+
+func _AgentService_StartAppRelease_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartAppReleaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).StartAppRelease(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_StartAppRelease_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).StartAppRelease(ctx, req.(*StartAppReleaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_StopApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StopAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).StopApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_StopApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).StopApp(ctx, req.(*StopAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PruneReleases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PruneReleasesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PruneReleases(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PruneReleases_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PruneReleases(ctx, req.(*PruneReleasesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AppLogs_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(AppLogsRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(AgentServiceServer).AppLogs(m, &grpc.GenericServerStream[AppLogsRequest, AppLogsResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_AppLogsServer = grpc.ServerStreamingServer[AppLogsResponse]
+
+func _AgentService_RemoveApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RemoveApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RemoveApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RemoveApp(ctx, req.(*RemoveAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_BackupAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BackupAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).BackupAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_BackupAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).BackupAccount(ctx, req.(*BackupAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListBackupFiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBackupFilesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListBackupFiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListBackupFiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListBackupFiles(ctx, req.(*ListBackupFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RestoreBackup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreBackupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RestoreBackup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RestoreBackup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RestoreBackup(ctx, req.(*RestoreBackupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ForgetBackups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ForgetBackupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ForgetBackups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ForgetBackups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ForgetBackups(ctx, req.(*ForgetBackupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RemoveBackups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveBackupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RemoveBackups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RemoveBackups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RemoveBackups(ctx, req.(*RemoveBackupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_FirewallApply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FirewallApplyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).FirewallApply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_FirewallApply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).FirewallApply(ctx, req.(*FirewallApplyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_FirewallStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FirewallStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).FirewallStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_FirewallStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).FirewallStatus(ctx, req.(*FirewallStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SecurityChecks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SecurityChecksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SecurityChecks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SecurityChecks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SecurityChecks(ctx, req.(*SecurityChecksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MalwareScan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MalwareScanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MalwareScan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MalwareScan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MalwareScan(ctx, req.(*MalwareScanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MalwareAct_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MalwareActRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MalwareAct(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MalwareAct_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MalwareAct(ctx, req.(*MalwareActRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CrowdSecStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CrowdSecStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CrowdSecStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CrowdSecStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CrowdSecStatus(ctx, req.(*CrowdSecStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CrowdSecDeleteDecision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CrowdSecDeleteDecisionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CrowdSecDeleteDecision(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CrowdSecDeleteDecision_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CrowdSecDeleteDecision(ctx, req.(*CrowdSecDeleteDecisionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MailApply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MailApplyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MailApply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MailApply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MailApply(ctx, req.(*MailApplyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MailRemoveData_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MailRemoveDataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MailRemoveData(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MailRemoveData_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MailRemoveData(ctx, req.(*MailRemoveDataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MailUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MailUsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MailUsage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MailUsage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MailUsage(ctx, req.(*MailUsageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RestoreMailbox_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreMailboxRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RestoreMailbox(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RestoreMailbox_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RestoreMailbox(ctx, req.(*RestoreMailboxRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -121,7 +2721,281 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "SystemInfo",
 			Handler:    _AgentService_SystemInfo_Handler,
 		},
+		{
+			MethodName: "EnsureAccount",
+			Handler:    _AgentService_EnsureAccount_Handler,
+		},
+		{
+			MethodName: "DeleteAccount",
+			Handler:    _AgentService_DeleteAccount_Handler,
+		},
+		{
+			MethodName: "SetAccountSuspended",
+			Handler:    _AgentService_SetAccountSuspended_Handler,
+		},
+		{
+			MethodName: "SetDiskLimit",
+			Handler:    _AgentService_SetDiskLimit_Handler,
+		},
+		{
+			MethodName: "ListAccounts",
+			Handler:    _AgentService_ListAccounts_Handler,
+		},
+		{
+			MethodName: "EnsureAccountRuntime",
+			Handler:    _AgentService_EnsureAccountRuntime_Handler,
+		},
+		{
+			MethodName: "RemoveAccountRuntime",
+			Handler:    _AgentService_RemoveAccountRuntime_Handler,
+		},
+		{
+			MethodName: "ApplyEdge",
+			Handler:    _AgentService_ApplyEdge_Handler,
+		},
+		{
+			MethodName: "ListDir",
+			Handler:    _AgentService_ListDir_Handler,
+		},
+		{
+			MethodName: "WriteFile",
+			Handler:    _AgentService_WriteFile_Handler,
+		},
+		{
+			MethodName: "UploadChunk",
+			Handler:    _AgentService_UploadChunk_Handler,
+		},
+		{
+			MethodName: "FinishUpload",
+			Handler:    _AgentService_FinishUpload_Handler,
+		},
+		{
+			MethodName: "AbortUpload",
+			Handler:    _AgentService_AbortUpload_Handler,
+		},
+		{
+			MethodName: "MakeDir",
+			Handler:    _AgentService_MakeDir_Handler,
+		},
+		{
+			MethodName: "MovePath",
+			Handler:    _AgentService_MovePath_Handler,
+		},
+		{
+			MethodName: "ChmodPath",
+			Handler:    _AgentService_ChmodPath_Handler,
+		},
+		{
+			MethodName: "TrashPaths",
+			Handler:    _AgentService_TrashPaths_Handler,
+		},
+		{
+			MethodName: "ListTrash",
+			Handler:    _AgentService_ListTrash_Handler,
+		},
+		{
+			MethodName: "RestoreTrash",
+			Handler:    _AgentService_RestoreTrash_Handler,
+		},
+		{
+			MethodName: "DeleteTrash",
+			Handler:    _AgentService_DeleteTrash_Handler,
+		},
+		{
+			MethodName: "PurgeFiles",
+			Handler:    _AgentService_PurgeFiles_Handler,
+		},
+		{
+			MethodName: "ArchivePaths",
+			Handler:    _AgentService_ArchivePaths_Handler,
+		},
+		{
+			MethodName: "ExtractArchive",
+			Handler:    _AgentService_ExtractArchive_Handler,
+		},
+		{
+			MethodName: "CreateDatabase",
+			Handler:    _AgentService_CreateDatabase_Handler,
+		},
+		{
+			MethodName: "DropDatabase",
+			Handler:    _AgentService_DropDatabase_Handler,
+		},
+		{
+			MethodName: "CreateDbUser",
+			Handler:    _AgentService_CreateDbUser_Handler,
+		},
+		{
+			MethodName: "ResetDbUserPassword",
+			Handler:    _AgentService_ResetDbUserPassword_Handler,
+		},
+		{
+			MethodName: "DropDbUser",
+			Handler:    _AgentService_DropDbUser_Handler,
+		},
+		{
+			MethodName: "SetDbAccess",
+			Handler:    _AgentService_SetDbAccess_Handler,
+		},
+		{
+			MethodName: "ListDatabases",
+			Handler:    _AgentService_ListDatabases_Handler,
+		},
+		{
+			MethodName: "PurgeDatabases",
+			Handler:    _AgentService_PurgeDatabases_Handler,
+		},
+		{
+			MethodName: "ExportDatabase",
+			Handler:    _AgentService_ExportDatabase_Handler,
+		},
+		{
+			MethodName: "ImportDatabase",
+			Handler:    _AgentService_ImportDatabase_Handler,
+		},
+		{
+			MethodName: "WpInstall",
+			Handler:    _AgentService_WpInstall_Handler,
+		},
+		{
+			MethodName: "WpList",
+			Handler:    _AgentService_WpList_Handler,
+		},
+		{
+			MethodName: "WpUpdate",
+			Handler:    _AgentService_WpUpdate_Handler,
+		},
+		{
+			MethodName: "WpLsCache",
+			Handler:    _AgentService_WpLsCache_Handler,
+		},
+		{
+			MethodName: "WriteCrontab",
+			Handler:    _AgentService_WriteCrontab_Handler,
+		},
+		{
+			MethodName: "CronRunResults",
+			Handler:    _AgentService_CronRunResults_Handler,
+		},
+		{
+			MethodName: "HostMetrics",
+			Handler:    _AgentService_HostMetrics_Handler,
+		},
+		{
+			MethodName: "AccountMetrics",
+			Handler:    _AgentService_AccountMetrics_Handler,
+		},
+		{
+			MethodName: "DiskUsage",
+			Handler:    _AgentService_DiskUsage_Handler,
+		},
+		{
+			MethodName: "EdgeTraffic",
+			Handler:    _AgentService_EdgeTraffic_Handler,
+		},
+		{
+			MethodName: "StartAppRelease",
+			Handler:    _AgentService_StartAppRelease_Handler,
+		},
+		{
+			MethodName: "StopApp",
+			Handler:    _AgentService_StopApp_Handler,
+		},
+		{
+			MethodName: "PruneReleases",
+			Handler:    _AgentService_PruneReleases_Handler,
+		},
+		{
+			MethodName: "RemoveApp",
+			Handler:    _AgentService_RemoveApp_Handler,
+		},
+		{
+			MethodName: "BackupAccount",
+			Handler:    _AgentService_BackupAccount_Handler,
+		},
+		{
+			MethodName: "ListBackupFiles",
+			Handler:    _AgentService_ListBackupFiles_Handler,
+		},
+		{
+			MethodName: "RestoreBackup",
+			Handler:    _AgentService_RestoreBackup_Handler,
+		},
+		{
+			MethodName: "ForgetBackups",
+			Handler:    _AgentService_ForgetBackups_Handler,
+		},
+		{
+			MethodName: "RemoveBackups",
+			Handler:    _AgentService_RemoveBackups_Handler,
+		},
+		{
+			MethodName: "FirewallApply",
+			Handler:    _AgentService_FirewallApply_Handler,
+		},
+		{
+			MethodName: "FirewallStatus",
+			Handler:    _AgentService_FirewallStatus_Handler,
+		},
+		{
+			MethodName: "SecurityChecks",
+			Handler:    _AgentService_SecurityChecks_Handler,
+		},
+		{
+			MethodName: "MalwareScan",
+			Handler:    _AgentService_MalwareScan_Handler,
+		},
+		{
+			MethodName: "MalwareAct",
+			Handler:    _AgentService_MalwareAct_Handler,
+		},
+		{
+			MethodName: "CrowdSecStatus",
+			Handler:    _AgentService_CrowdSecStatus_Handler,
+		},
+		{
+			MethodName: "CrowdSecDeleteDecision",
+			Handler:    _AgentService_CrowdSecDeleteDecision_Handler,
+		},
+		{
+			MethodName: "MailApply",
+			Handler:    _AgentService_MailApply_Handler,
+		},
+		{
+			MethodName: "MailRemoveData",
+			Handler:    _AgentService_MailRemoveData_Handler,
+		},
+		{
+			MethodName: "MailUsage",
+			Handler:    _AgentService_MailUsage_Handler,
+		},
+		{
+			MethodName: "RestoreMailbox",
+			Handler:    _AgentService_RestoreMailbox_Handler,
+		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "ReadFile",
+			Handler:       _AgentService_ReadFile_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "OpenShell",
+			Handler:       _AgentService_OpenShell_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
+		},
+		{
+			StreamName:    "BuildRelease",
+			Handler:       _AgentService_BuildRelease_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "AppLogs",
+			Handler:       _AgentService_AppLogs_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "orbiopanel/agent/v1/agent.proto",
 }
