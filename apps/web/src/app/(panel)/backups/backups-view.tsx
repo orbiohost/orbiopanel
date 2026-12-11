@@ -46,6 +46,7 @@ import { JobProgress } from "@/components/job-progress/job-progress"
 import { PageHeader } from "@/components/page-header"
 import { ReauthCancelled, useReauth } from "@/components/reauth"
 import { useErrorMessage } from "@/hooks/use-error-message"
+import { useStoredError } from "@/hooks/use-stored-error"
 import { api } from "@/lib/api/client"
 import { call } from "@/lib/api/errors"
 import { formatBytes } from "@/lib/format"
@@ -303,6 +304,7 @@ function StatusCard({
   onRun: () => void
 }) {
   const t = useTranslations("backups")
+  const errorText = useStoredError()
   return (
     <Card>
       <CardHeader>
@@ -333,7 +335,7 @@ function StatusCard({
           )}
         </div>
         {settings.last_status === "failed" && settings.last_error ? (
-          <p className="text-destructive">{settings.last_error}</p>
+          <p className="text-destructive">{errorText(settings.last_error)}</p>
         ) : null}
         <p className="text-muted-foreground">
           {settings.enabled ? t("schedule_on", { time: settings.run_time }) : t("schedule_off")}

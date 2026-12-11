@@ -78,7 +78,7 @@ else
     --ruby-image "${ORBIO_RUBY_IMAGE:-orbiopanel/ruby:dev}" "${edge_args[@]}" \
     --mariadb-socket /srv/orbiopanel-dev/mariadb/mysqld.sock \
     --backup-image "${ORBIO_BACKUP_IMAGE:-restic/restic:0.19.1@sha256:136600b6ff6843d61d355f7f71f460a166429f35de6fd11b568fece3c9a4d510}" \
-    --backup-root /srv/orbiopanel-dev/backups \
+    --backup-root /srv/orbiopanel-dev/backups --backup-allow-http \
     --firewall "${ORBIO_FIREWALL:-container:orbiopanel-dev-fw-1}" \
     --crowdsec "${ORBIO_CROWDSEC:-container:orbiopanel-dev-crowdsec-1}" \
     --malware-image "${ORBIO_MALWARE_IMAGE:-clamav/clamav:stable@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56}"

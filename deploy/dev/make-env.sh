@@ -13,6 +13,10 @@ rand() { openssl rand -base64 33 | tr -d '/+=\n' | cut -c1-40; }
 if [[ -e .env ]] && ! grep -q '^PDNS_API_KEY=' .env; then
   echo "PDNS_API_KEY=$(rand)" >> .env
 fi
+# The S3 test server's secret key, added to an existing .env as well.
+if [[ -e .env ]] && ! grep -q '^S3_DEV_SECRET=' .env; then
+  echo "S3_DEV_SECRET=$(rand)" >> .env
+fi
 if [[ -e .env && ! -e pdns-api.key ]]; then
   grep '^PDNS_API_KEY=' .env | cut -d= -f2- > pdns-api.key
   chmod 600 pdns-api.key
@@ -30,6 +34,7 @@ ORBIO_MIGRATE_PASSWORD=$(rand)
 ORBIO_APP_PASSWORD=$(rand)
 REDIS_PASSWORD=$(rand)
 PDNS_API_KEY=$(rand)
+S3_DEV_SECRET=$(rand)
 EOF
 grep '^PDNS_API_KEY=' .env | cut -d= -f2- > pdns-api.key
 

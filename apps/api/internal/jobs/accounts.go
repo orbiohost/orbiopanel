@@ -78,14 +78,8 @@ func (w *Worker) applyAccount(ctx context.Context, rec *Recorder, a sqlc.Hosting
 		if err := w.purgeDNSZones(ctx, rec, a); err != nil {
 			return a, false, err
 		}
-		repo, err := w.removalRepo(ctx, a.ID)
-		if err != nil {
+		if err := w.removeBackups(ctx, rec, a); err != nil {
 			return a, false, err
-		}
-		if removed, err := w.Agent.RemoveBackups(ctx, ag, repo); err != nil {
-			return a, false, agentFailure(err)
-		} else if removed {
-			rec.Log(ctx, "info", "✓ Backups removed")
 		}
 		rec.Log(ctx, "info", "Removing Linux user %s and its home directory", "h_"+a.Name)
 		r, err := w.Agent.DeleteAccount(ctx, ag)

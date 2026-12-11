@@ -163,6 +163,7 @@ var knownCodes = map[string]bool{
 	// Backups.
 	"backups_unavailable": true, "backup_busy": true, "backup_failed": true, "invalid_backup_request": true,
 	"restore_target_exists": true, "snapshot_missing": true,
+	"invalid_backup_destination": true, "backup_destination_failed": true,
 	// Firewall.
 	"firewall_unavailable": true, "invalid_firewall_request": true, "firewall_failed": true,
 	// Malware.
@@ -178,11 +179,12 @@ func ErrorCode(err error) string {
 	if !ok {
 		return "agent_error"
 	}
-	if st.Code() == codes.Unavailable || st.Code() == codes.DeadlineExceeded {
-		return "agent_unavailable"
-	}
+	// First: an agent that answers "the bucket is unavailable" is itself there.
 	if knownCodes[st.Message()] {
 		return st.Message()
+	}
+	if st.Code() == codes.Unavailable || st.Code() == codes.DeadlineExceeded {
+		return "agent_unavailable"
 	}
 	return "agent_error"
 }

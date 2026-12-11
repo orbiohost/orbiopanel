@@ -143,10 +143,30 @@ services:
       - crowdsecdata:/var/lib/crowdsec/data
       - crowdsecconfig:/etc/crowdsec
 
+  # S3-compatible storage to test backups against (PLAN P3-C18), over plain
+  # HTTP. It sits on Docker's default bridge because the one-shot restic
+  # containers do too; they use this container's own address, and only
+  # 127.0.0.1:7070 is published on the machine.
+  s3:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    restart: unless-stopped
+    network_mode: bridge
+    environment:
+      ROOT_ACCESS_KEY: orbiopanel-dev
+      ROOT_SECRET_KEY: ${S3_DEV_SECRET:?run make dev-env}
+    command: ["--quiet", "posix", "/data"]
+    ports: ["127.0.0.1:7070:7070"]
+    volumes: [s3data:/data]
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7070"]
+      interval: 5s
+      retries: 10
+
 networks:
   fwnet:
 
 volumes:
+  s3data:
   crowdsecconfig:
   crowdsecdata:
   pdnsdata:

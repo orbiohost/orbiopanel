@@ -145,3 +145,27 @@ func TestBackupJobs(t *testing.T) {
 		t.Errorf("log %s", l)
 	}
 }
+
+// A finished run, failed or not, does not hold up the next one.
+func TestBackupClaim(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	owner, _ := e.createUser(authz.RoleUser)
+	acc := e.createAccount(owner.ID)
+	if _, err := jobs.EnsureBackupSettings(ctx, e.q, e.keys, acc.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.q.MarkBackupStarted(ctx, acc.ID); err != nil {
+		t.Fatalf("first claim: %v", err)
+	}
+	if _, err := e.q.MarkBackupStarted(ctx, acc.ID); err == nil {
+		t.Fatal("claimed twice while running")
+	}
+	st := "failed"
+	if err := e.q.FinishBackup(ctx, sqlc.FinishBackupParams{AccountID: acc.ID, Status: &st}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.q.MarkBackupStarted(ctx, acc.ID); err != nil {
+		t.Fatalf("claim after a finished run: %v", err)
+	}
+}

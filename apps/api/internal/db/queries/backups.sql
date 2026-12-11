@@ -14,12 +14,12 @@ SET enabled = @enabled, keep_daily = @keep_daily, keep_weekly = @keep_weekly,
 WHERE account_id = @account_id
 RETURNING *;
 
--- MarkBackupStarted claims the next run; false when one started recently
--- (another worker took it).
+-- MarkBackupStarted claims the next run; false when one started in the last
+-- minute and has not finished (another worker took it).
 -- name: MarkBackupStarted :one
 UPDATE account_backups SET last_started_at = now()
 WHERE account_id = @account_id
-  AND (last_started_at IS NULL OR last_started_at < now() - interval '1 minute')
+  AND (last_started_at IS NULL OR last_finished_at >= last_started_at OR last_started_at < now() - interval '1 minute')
 RETURNING account_id;
 
 -- name: FinishBackup :exec

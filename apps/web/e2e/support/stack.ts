@@ -102,3 +102,30 @@ export async function resetIpRateLimits() {
   const err = /^-(.*)$/m.exec(reply)
   if (err) throw new Error(`redis: ${err[1] ?? ""}`)
 }
+
+/** The dev S3 server (deploy/compose.dev.yaml), addressed the way the one-shot
+ *  restic containers reach it: by its address on Docker's default bridge. */
+export function devS3(): { endpoint: string; secret: string } {
+  const ip = execFileSync(
+    "docker",
+    [
+      "inspect",
+      "orbiopanel-dev-s3-1",
+      "--format",
+      '{{(index .NetworkSettings.Networks "bridge").IPAddress}}',
+    ],
+    { encoding: "utf8" },
+  ).trim()
+  return { endpoint: `${ip}:7070`, secret: requireEnv("S3_DEV_SECRET") }
+}
+
+/** Files under a folder of the dev S3 server's storage. */
+export function devS3Files(folder: string): string[] {
+  return execFileSync(
+    "docker",
+    ["exec", "orbiopanel-dev-s3-1", "find", "/data", "-type", "f", "-path", `/data/${folder}/*`],
+    { encoding: "utf8" },
+  )
+    .split("\n")
+    .filter(Boolean)
+}

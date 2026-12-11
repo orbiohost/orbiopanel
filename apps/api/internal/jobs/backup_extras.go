@@ -310,3 +310,30 @@ func (w *Worker) removalRepo(ctx context.Context, accountID uuid.UUID) (agentcli
 	}
 	return agentclient.BackupRepo{Password: string(pw), S3: s3}, nil
 }
+
+// removeBackups deletes the account's backups. A bucket that is gone, or that
+// does not let the keys delete, must not keep the account from being deleted:
+// what stays there is encrypted with a password that is deleted with the
+// account, so it can no longer be read. The log says so.
+func (w *Worker) removeBackups(ctx context.Context, rec *Recorder, a sqlc.HostingAccount) error {
+	repo, err := w.removalRepo(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	ag := agentAccount(a)
+	removed, err := w.Agent.RemoveBackups(ctx, ag, repo)
+	if err != nil && repo.S3 != nil {
+		switch code := agentclient.ErrorCode(err); code {
+		case "backup_destination_failed", "backup_failed":
+			rec.Log(ctx, "warn", "The account's snapshots in the bucket %s could not be removed (%s). They stay there, encrypted; their password is deleted with the account.", repo.S3.GetBucket(), code)
+			removed, err = w.Agent.RemoveBackups(ctx, ag, agentclient.BackupRepo{}) // the local folder
+		}
+	}
+	if err != nil {
+		return agentFailure(err)
+	}
+	if removed {
+		rec.Log(ctx, "info", "✓ Backups removed")
+	}
+	return nil
+}

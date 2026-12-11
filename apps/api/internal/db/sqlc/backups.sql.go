@@ -321,12 +321,12 @@ func (q *Queries) ListBackupSnapshots(ctx context.Context, arg ListBackupSnapsho
 const markBackupStarted = `-- name: MarkBackupStarted :one
 UPDATE account_backups SET last_started_at = now()
 WHERE account_id = $1
-  AND (last_started_at IS NULL OR last_started_at < now() - interval '1 minute')
+  AND (last_started_at IS NULL OR last_finished_at >= last_started_at OR last_started_at < now() - interval '1 minute')
 RETURNING account_id
 `
 
-// MarkBackupStarted claims the next run; false when one started recently
-// (another worker took it).
+// MarkBackupStarted claims the next run; false when one started in the last
+// minute and has not finished (another worker took it).
 func (q *Queries) MarkBackupStarted(ctx context.Context, accountID uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, markBackupStarted, accountID)
 	var account_id uuid.UUID
