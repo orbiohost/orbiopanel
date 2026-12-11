@@ -165,7 +165,7 @@ var knownCodes = map[string]bool{
 	"restore_target_exists": true, "snapshot_missing": true,
 	"invalid_backup_destination": true, "backup_destination_failed": true,
 	// Mail.
-	"mail_unavailable": true, "mail_failed": true, "mail_in_use": true, "invalid_mail_request": true,
+	"mail_unavailable": true, "mail_failed": true, "mail_in_use": true, "mail_not_in_snapshot": true, "invalid_mail_request": true,
 	// Firewall.
 	"firewall_unavailable": true, "invalid_firewall_request": true, "firewall_failed": true,
 	// Malware.

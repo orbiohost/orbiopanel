@@ -295,6 +295,9 @@ service AgentService {
   rpc MailRemoveData(MailRemoveDataRequest) returns (MailRemoveDataResponse);
   // MailUsage reports how much of its quota each mailbox uses.
   rpc MailUsage(MailUsageRequest) returns (MailUsageResponse);
+  // RestoreMailbox brings a mailbox's mail back from a snapshot into a new
+  // mail folder, Restored-<snapshot>; the mail there now is not touched.
+  rpc RestoreMailbox(RestoreMailboxRequest) returns (RestoreMailboxResponse);
 }
 
 enum FileKind {
@@ -1603,4 +1606,21 @@ message MailboxUsage {
   string address = 1;
   uint64 bytes = 2;
   uint64 messages = 3;
+}
+
+message RestoreMailboxRequest {
+  RequestMeta meta = 1;
+  AccountRef account = 2;
+  // The repository password and place, as in BackupAccountRequest.
+  string password = 3;
+  BackupS3 s3 = 4;
+  string snapshot_id = 5;
+  string domain = 6;
+  string local = 7;
+}
+
+message RestoreMailboxResponse {
+  // The new mail folder.
+  string folder = 1;
+  uint64 messages = 2;
 }

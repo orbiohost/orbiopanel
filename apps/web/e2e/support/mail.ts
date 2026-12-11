@@ -109,18 +109,32 @@ export async function rcptReply(to: string): Promise<string> {
   }
 }
 
-/** Signs in over IMAP and returns the headers in INBOX, or null if refused. */
-export async function inbox(user: string, password: string): Promise<string | null> {
+/** Signs in over IMAP and returns a folder's headers, or null if refused. */
+export async function inbox(user: string, password: string, folder = "INBOX"): Promise<string | null> {
   const l = secure(2993)
   try {
     await l.until(/^\* OK.*\r\n/m)
     const quoted = password.replace(/["\\]/g, "\\$&")
     l.send(`a1 LOGIN "${user}" "${quoted}"`)
     if (!/^a1 OK/m.test(await l.until(/^a1 .*\r\n/m))) return null
-    l.send("a2 SELECT INBOX")
+    l.send(`a2 SELECT "${folder}"`)
     await l.until(/^a2 .*\r\n/m)
     l.send("a3 FETCH 1:* (BODY.PEEK[HEADER])")
     return await l.until(/^a3 .*\r\n/m)
+  } finally {
+    l.close()
+  }
+}
+
+/** The folders a mail program shows (the ones subscribed to). */
+export async function subscribedFolders(user: string, password: string): Promise<string> {
+  const l = secure(2993)
+  try {
+    await l.until(/^\* OK.*\r\n/m)
+    l.send(`a1 LOGIN "${user}" "${password.replace(/["\\]/g, "\\$&")}"`)
+    await l.until(/^a1 .*\r\n/m)
+    l.send('a2 LSUB "" "*"')
+    return await l.until(/^a2 .*\r\n/m)
   } finally {
     l.close()
   }

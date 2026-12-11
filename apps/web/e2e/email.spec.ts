@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test"
 import { createAccount, deleteAccount } from "./support/accounts"
 import { axe } from "./support/axe"
 import { expect, signIn, test } from "./support/fixtures"
-import { inbox, MAIL_HOST, rcptReply, sendMail } from "./support/mail"
+import { inbox, MAIL_HOST, rcptReply, sendMail, subscribedFolders } from "./support/mail"
 
 // Phase 4: a mail domain made in the panel works on the dev mail server:
 // its mailboxes sign in, send and receive, and stop when they are told to.
@@ -30,7 +30,7 @@ async function addMailbox(page: Page, local: string, password: string) {
 }
 
 test("a mail domain sends and receives mail", async ({ page, user }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(300_000)
   const account = `e2ml${Date.now().toString(36)}`.slice(0, 16)
   const domain = `${account}.example`
   const ann = `ann@${domain}`
@@ -90,6 +90,28 @@ test("a mail domain sends and receives mail", async ({ page, user }) => {
     // Not under someone else's name, and not with a wrong password.
     expect(await sendMail({ user: bob, password, from: ann, to: ann, subject })).toMatch(/^553 /)
     expect(await inbox(ann, "a wrong password")).toBeNull()
+
+    // A backup has the mail; restoring puts it in a folder of its own and
+    // leaves the inbox alone.
+    const mailPage = page.url()
+    await page.goto(`/backups?account=${new URL(mailPage).searchParams.get("account") ?? ""}`)
+    await page.getByRole("button", { name: "Back up now" }).click()
+    await expect(page.getByTestId("job-status")).toHaveAttribute("data-status", "succeeded", {
+      timeout: 60_000,
+    })
+    await page.goto(mailPage)
+    await page.getByRole("button", { name: `Actions for ${ann}` }).click()
+    await page.getByRole("menuitem", { name: "Restore from backup" }).click()
+    const restore = page.getByRole("dialog", { name: "Restore mail from a backup" })
+    await restore.getByRole("button", { name: "Restore", exact: true }).click()
+    await expect(page.getByTestId("job-status")).toHaveAttribute("data-status", "succeeded", {
+      timeout: 60_000,
+    })
+    await expect(page.getByRole("log", { name: "Job log" })).toContainText("Restored 1 message(s)")
+    const folder = /Restored-[0-9a-f]{8}/.exec(await subscribedFolders(ann, password))?.[0]
+    expect(folder).toBeTruthy()
+    expect(await inbox(ann, password, folder)).toContain(`Subject: ${subject}`)
+    expect((await inbox(ann, password))?.match(/^Subject:/gm)).toHaveLength(1)
 
     // Turning sign-in off: mail still arrives, Bob cannot read or send.
     await page.getByRole("button", { name: `Actions for ${bob}` }).click()

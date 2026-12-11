@@ -55,3 +55,11 @@ func (c *Client) MailUsage(ctx context.Context) (map[string]*agentv1.MailboxUsag
 	}
 	return out, nil
 }
+
+// RestoreMailbox restores a mailbox's mail from a snapshot into a new mail
+// folder of that mailbox.
+func (c *Client) RestoreMailbox(ctx context.Context, a Account, r BackupRepo, snapshot, domain, local string) (*agentv1.RestoreMailboxResponse, error) {
+	ctx, cancel := c.call(ctx, backupTimeout)
+	defer cancel()
+	return c.api.RestoreMailbox(ctx, &agentv1.RestoreMailboxRequest{Meta: Meta(ctx), Account: a.ref(), Password: r.Password, S3: r.S3, SnapshotId: snapshot, Domain: domain, Local: local})
+}

@@ -46,7 +46,8 @@ type backupPayload struct {
 	SnapshotID uuid.UUID `json:"snapshot_id,omitzero"` // backup_snapshots.id, for a restore
 	Path       string    `json:"path,omitempty"`
 	Overwrite  bool      `json:"overwrite,omitempty"`
-	Database   string    `json:"database,omitempty"` // restore this database (short name) from its dump
+	Database   string    `json:"database,omitempty"`  // restore this database (short name) from its dump
+	MailboxID  uuid.UUID `json:"mailbox_id,omitzero"` // restore this mailbox's mail
 }
 
 // BackupAAD binds an account's sealed repository password to the account.
@@ -83,6 +84,11 @@ func (c *Client) EnqueueBackupRun(ctx context.Context, owner, accountID uuid.UUI
 // EnqueueDatabaseRestore queues loading a database's dump from a snapshot.
 func (c *Client) EnqueueDatabaseRestore(ctx context.Context, owner, accountID, snapshotID uuid.UUID, database string) (sqlc.Job, error) {
 	return c.enqueue(ctx, owner, TypeBackupRestore, jobPayload{AccountID: accountID, Backup: &backupPayload{SnapshotID: snapshotID, Database: database}}, backupJobTimeout)
+}
+
+// EnqueueMailboxRestore queues bringing a mailbox's mail back from a snapshot.
+func (c *Client) EnqueueMailboxRestore(ctx context.Context, owner, accountID, snapshotID, mailboxID uuid.UUID) (sqlc.Job, error) {
+	return c.enqueue(ctx, owner, TypeBackupRestore, jobPayload{AccountID: accountID, Backup: &backupPayload{SnapshotID: snapshotID, MailboxID: mailboxID}}, backupJobTimeout)
 }
 
 // EnqueueBackupRestore queues restoring path from a snapshot.
@@ -149,6 +155,9 @@ func (w *Worker) backupJob(ctx context.Context, t *asynq.Task) error {
 		meta = map[string]any{"account": a.Name, "job_id": job.ID.String(), "path": p.Backup.Path, "overwrite": p.Backup.Overwrite}
 		if p.Backup.Database != "" {
 			meta = map[string]any{"account": a.Name, "job_id": job.ID.String(), "database": p.Backup.Database}
+		}
+		if p.Backup.MailboxID != uuid.Nil {
+			meta = map[string]any{"account": a.Name, "job_id": job.ID.String(), "mailbox_id": p.Backup.MailboxID.String()}
 		}
 	}
 	if err != nil {
@@ -225,9 +234,9 @@ func (w *Worker) runBackup(ctx context.Context, rec *Recorder, a sqlc.HostingAcc
 		return "", err
 	}
 	if repo.S3 != nil {
-		rec.Log(ctx, "info", "Making a snapshot of the home folder in %s", dest)
+		rec.Log(ctx, "info", "Making a snapshot of the home folder and mail in %s", dest)
 	} else {
-		rec.Log(ctx, "info", "Making a snapshot of the home folder")
+		rec.Log(ctx, "info", "Making a snapshot of the home folder and mail")
 	}
 	res, err := w.Agent.BackupAccount(ctx, ag, repo, man)
 	if err != nil {
@@ -277,6 +286,9 @@ func (w *Worker) runRestore(ctx context.Context, rec *Recorder, a sqlc.HostingAc
 	if p.Database != "" {
 		return w.runDatabaseRestore(ctx, rec, a, snap, repo, p.Database)
 	}
+	if p.MailboxID != uuid.Nil {
+		return w.runMailboxRestore(ctx, rec, a, snap, repo, p.MailboxID)
+	}
 	what := p.Path
 	if what == "." {
 		what = "everything"
@@ -291,9 +303,9 @@ func (w *Worker) runRestore(ctx context.Context, rec *Recorder, a sqlc.HostingAc
 	if err != nil {
 		return "", agentFailure(err)
 	}
-	done := fmt.Sprintf("Restored %d file(s) into %s", res.GetFiles(), res.GetRestoredTo())
+	done := fmt.Sprintf("Restored %d files and folders into %s", res.GetFiles(), res.GetRestoredTo())
 	if p.Overwrite {
-		done = fmt.Sprintf("Restored %d file(s) in place", res.GetFiles())
+		done = fmt.Sprintf("Restored %d files and folders in place", res.GetFiles())
 	}
 	rec.Log(ctx, "info", "✓ %s", done)
 	return done, nil

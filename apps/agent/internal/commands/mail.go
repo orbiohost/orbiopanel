@@ -190,7 +190,7 @@ func (s *Service) renderMail(in []*agentv1.MailDomain) (map[string][]byte, error
 }
 
 func (l *mailLists) addDomain(d *agentv1.MailDomain) error {
-	acct, name := d.GetAccount().GetName(), d.GetName()
+	acct, uid, name := d.GetAccount().GetName(), d.GetAccount().GetUid(), d.GetName()
 	l.domains = append(l.domains, name+" OK")
 	if d.GetDkimPrivateKey() != "" {
 		key, err := checkDKIMKey(d.GetDkimPrivateKey())
@@ -235,7 +235,7 @@ func (l *mailLists) addDomain(d *agentv1.MailDomain) error {
 			// Postfix asks the catch-all before the mailbox list.
 			l.aliases = append(l.aliases, addr+" "+addr)
 		}
-		l.userdb = append(l.userdb, fmt.Sprintf("%s:::::%s/%s/%s/%s::userdb_quota_rule=*:storage=%dM", addr, mailStoreRoot, acct, name, m.GetLocal(), m.GetQuotaMb()))
+		l.userdb = append(l.userdb, fmt.Sprintf("%s::%d:%d::%s/%s/%s/%s::userdb_quota_rule=*:storage=%dM", addr, uid, uid, mailStoreRoot, acct, name, m.GetLocal(), m.GetQuotaMb()))
 		if m.GetLogin() {
 			l.passdb = append(l.passdb, addr+":"+m.GetPasswordHash())
 		}
@@ -320,6 +320,14 @@ func (s *Service) MailApply(ctx context.Context, req *agentv1.MailApplyRequest) 
 	}
 	s.mailMu.Lock()
 	defer s.mailMu.Unlock()
+	// Each account's mail belongs to its own uid (the mail server works in
+	// it as that uid), so accounts are apart here as they are in /srv.
+	for _, d := range req.GetDomains() {
+		if err := s.mailStore(d.GetAccount().GetName(), d.GetAccount().GetUid()); err != nil {
+			slog.Error("mail.store", "account", d.GetAccount().GetName(), "err", err)
+			return nil, errMailFailed
+		}
+	}
 	changed, out, err := s.writeMail(files)
 	if err != nil {
 		slog.Error("mail.write", "err", err)

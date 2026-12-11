@@ -4606,6 +4606,20 @@
       "RestoreInBody1": {
         "additionalProperties": false,
         "properties": {
+          "snapshot_id": {
+            "description": "The id of one of the account's backup snapshots",
+            "maxLength": 36,
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id"
+        ],
+        "type": "object"
+      },
+      "RestoreInBody2": {
+        "additionalProperties": false,
+        "properties": {
           "overwrite": {
             "description": "Put the files back in place, replacing the current ones (needs a recent sign-in). Otherwise they go to a new restored-\u003csnapshot\u003e folder.",
             "type": "boolean"
@@ -9711,7 +9725,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RestoreInBody1"
+                "$ref": "#/components/schemas/RestoreInBody2"
               }
             }
           },
@@ -11661,6 +11675,63 @@
           }
         ],
         "summary": "Change a mailbox's password, size or whether it may sign in",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/mailboxes/{id}/restore": {
+      "post": {
+        "operationId": "restoreMailbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreInBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Bring a mailbox's mail back from a snapshot, into a new folder of the mailbox",
         "tags": [
           "mail"
         ]

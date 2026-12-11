@@ -938,15 +938,17 @@ Scope from the roadmap: **mail domains, mailboxes, aliases and forwarders, DNS r
 
 1. Mail server setup, development container, agent commands. **Done 2026-12-11.**
 2. API, worker, DNS records and checks, Email page in English and Hindi; e2e: make a domain, send, read, refuse, delete. **Done 2026-12-11.**
-3. Mail in backups. Next.
+3. Mail in backups, and restoring a mailbox. **Done 2026-12-11** (P4-C5).
 4. Webmail. Waiting for your go-ahead.
 5. CrowdSec on mail logs; certificate for the mail host name from Caddy; a trial on a real server.
 
 ### 17.5 Phase 4 as built
 
-| #     | Note                                                                                                                                                                                                                                                          |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P4-C1 | The firewall keeps 25, 465, 587 and 993 open whenever the agent runs with `--mail`; before this, turning on the panel's firewall would have cut off mail.                                                                                                     |
-| P4-C2 | Dovecot slows down an address after wrong passwords. Past 10 seconds Postfix stops waiting and answers 454 instead of 535: still refused, but a mail program may say "try later" instead of "wrong password". Kept, because the delay is what slows guessing. |
-| P4-C3 | If the mail server cannot be updated while an account is suspended or resumed, the job goes on with a warning and the sync retries. Deleting an account does wait for its mail to be removed.                                                                 |
-| P4-C4 | Mailbox sizes are read for the whole server at once and kept for a minute.                                                                                                                                                                                    |
+| #     | Note                                                                                                                                                                                                                                                                                           |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P4-C1 | The firewall keeps 25, 465, 587 and 993 open whenever the agent runs with `--mail`; before this, turning on the panel's firewall would have cut off mail.                                                                                                                                      |
+| P4-C2 | Dovecot slows down an address after wrong passwords. Past 10 seconds Postfix stops waiting and answers 454 instead of 535: still refused, but a mail program may say "try later" instead of "wrong password". Kept, because the delay is what slows guessing.                                  |
+| P4-C3 | If the mail server cannot be updated while an account is suspended or resumed, the job goes on with a warning and the sync retries. Deleting an account does wait for its mail to be removed.                                                                                                  |
+| P4-C4 | Mailbox sizes are read for the whole server at once and kept for a minute.                                                                                                                                                                                                                     |
+| P4-C5 | Mail belongs to each account's own uid in `/var/vmail/<account>` (0700), not to one shared `vmail` user. Accounts are kept apart on disk, and the backup container, which already runs as that uid, can read the mail, so one snapshot has the home and the mail.                              |
+| P4-C6 | Restoring a mailbox puts the snapshot's mail into a new folder, `Restored-<snapshot>`, with the other folders below it. Restoring over current mail would double every message whose flags changed since, because Maildir keeps flags in the file name. A deleted mailbox is made again first. |

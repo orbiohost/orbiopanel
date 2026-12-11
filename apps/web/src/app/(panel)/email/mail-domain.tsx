@@ -30,6 +30,7 @@ import type { z } from "zod"
 import { ConfirmDestructive } from "@/components/confirm-destructive"
 import { columnHelper, DataTable } from "@/components/data-table/data-table"
 import { CheckboxField, TextareaField, TextField } from "@/components/form-field"
+import { JobProgress } from "@/components/job-progress/job-progress"
 import { ReauthCancelled, useReauth } from "@/components/reauth"
 import { SideSheetForm } from "@/components/side-sheet-form"
 import { useErrorMessage } from "@/hooks/use-error-message"
@@ -37,6 +38,8 @@ import { api } from "@/lib/api/client"
 import { call } from "@/lib/api/errors"
 import { keys, type MailAlias, type MailDomain, type Mailbox } from "@/lib/queries"
 import { mailAliasSchema, mailboxEditSchema, mailboxSchema, splitAddresses } from "@/lib/schemas"
+
+import { RestoreMailboxDialog } from "./restore-mailbox"
 
 const MB = 1024 * 1024
 
@@ -166,6 +169,8 @@ function MailboxesCard({ domain, mailboxes, readOnly, onChanged }: CardProps & {
   const withReauth = useReauth()
   const [editing, setEditing] = useState<Mailbox | "new" | null>(null)
   const [removing, setRemoving] = useState<Mailbox | null>(null)
+  const [restoring, setRestoring] = useState<Mailbox | null>(null)
+  const [job, setJob] = useState<{ id: string; address: string } | null>(null)
   const remove = useMutation({
     mutationFn: (m: Mailbox) =>
       withReauth(() => call(api.DELETE("/api/v1/mail/mailboxes/{id}", { params: { path: { id: m.id } } }))),
@@ -216,6 +221,9 @@ function MailboxesCard({ domain, mailboxes, readOnly, onChanged }: CardProps & {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => setEditing(c.row.original)}>{t("edit")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setRestoring(c.row.original)}>
+                {t("restore")}
+              </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(c.row.original)}>
                 {t("delete_mailbox")}
               </DropdownMenuItem>
@@ -238,7 +246,26 @@ function MailboxesCard({ domain, mailboxes, readOnly, onChanged }: CardProps & {
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        {job ? (
+          <div className="space-y-2 rounded-xl border p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-medium break-all">{t("restore_job", { address: job.address })}</h3>
+              <Button variant="ghost" size="sm" onClick={() => setJob(null)}>
+                {t("hide")}
+              </Button>
+            </div>
+            <JobProgress
+              key={job.id}
+              jobId={job.id}
+              onDone={(status) => {
+                onChanged()
+                if (status === "succeeded") toast.success(t("restore_done"))
+                else toast.error(t("restore_failed"))
+              }}
+            />
+          </div>
+        ) : null}
         <DataTable
           label={t("mailboxes_title")}
           columns={columns}
@@ -252,6 +279,17 @@ function MailboxesCard({ domain, mailboxes, readOnly, onChanged }: CardProps & {
         <NewMailboxSheet domain={domain} onClose={() => setEditing(null)} onSaved={onChanged} />
       ) : editing ? (
         <EditMailboxSheet mailbox={editing} onClose={() => setEditing(null)} onSaved={onChanged} />
+      ) : null}
+      {restoring ? (
+        <RestoreMailboxDialog
+          mailbox={restoring}
+          accountId={domain.account_id}
+          onClose={() => setRestoring(null)}
+          onStarted={(id) => {
+            setJob({ id, address: restoring.address })
+            setRestoring(null)
+          }}
+        />
       ) : null}
       <ConfirmDestructive
         open={removing !== null}

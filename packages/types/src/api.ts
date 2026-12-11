@@ -1546,6 +1546,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mail/mailboxes/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring a mailbox's mail back from a snapshot, into a new folder of the mailbox */
+        post: operations["restoreMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/malware/findings/{id}": {
         parameters: {
             query?: never;
@@ -3745,6 +3762,10 @@ export interface components {
             to?: string;
         };
         RestoreInBody1: {
+            /** @description The id of one of the account's backup snapshots */
+            snapshot_id: string;
+        };
+        RestoreInBody2: {
             /** @description Put the files back in place, replacing the current ones (needs a recent sign-in). Otherwise they go to a new restored-<snapshot> folder. */
             overwrite?: boolean;
             /** @description A file or folder relative to the home; empty restores everything */
@@ -4265,6 +4286,7 @@ export type ResetInputBody = components['schemas']['ResetInputBody'];
 export type RestoreDbInBody = components['schemas']['RestoreDBInBody'];
 export type RestoreInBody = components['schemas']['RestoreInBody'];
 export type RestoreInBody1 = components['schemas']['RestoreInBody1'];
+export type RestoreInBody2 = components['schemas']['RestoreInBody2'];
 export type RestoreOutBody = components['schemas']['RestoreOutBody'];
 export type Result = components['schemas']['Result'];
 export type RevokedOutBody = components['schemas']['RevokedOutBody'];
@@ -6836,7 +6858,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RestoreInBody1"];
+                "application/json": components["schemas"]["RestoreInBody2"];
             };
         };
         responses: {
@@ -8103,6 +8125,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    restoreMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreInBody1"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutBody"];
+                };
             };
             /** @description Error */
             default: {

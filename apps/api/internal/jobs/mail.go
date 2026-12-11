@@ -98,8 +98,18 @@ func (w *Worker) mailSync(ctx context.Context, _ *asynq.Task) error {
 // suspended mailboxes cannot sign in, a deleted account's mail is removed.
 func (w *Worker) accountMail(ctx context.Context, rec *Recorder, a sqlc.HostingAccount) error {
 	n, err := w.Q.CountMailDomains(ctx, a.ID)
-	if err != nil || n == 0 {
+	if err != nil {
 		return err
+	}
+	if n == 0 {
+		if a.DesiredStatus == DesireDeleted {
+			// Its mail domains went earlier; the account's empty folder is
+			// still there, unless this server never had mail.
+			if err := w.Agent.MailRemoveData(ctx, agentAccount(a), "", ""); err != nil && agentclient.ErrorCode(err) != "mail_unavailable" {
+				w.Log.Warn("mail.remove_account", "account", a.Name, "err", err)
+			}
+		}
+		return nil
 	}
 	if w.Keys == nil {
 		return errors.New("the account has mail domains but the keyring is not loaded")

@@ -89,6 +89,7 @@ const (
 	AgentService_MailApply_FullMethodName              = "/orbiopanel.agent.v1.AgentService/MailApply"
 	AgentService_MailRemoveData_FullMethodName         = "/orbiopanel.agent.v1.AgentService/MailRemoveData"
 	AgentService_MailUsage_FullMethodName              = "/orbiopanel.agent.v1.AgentService/MailUsage"
+	AgentService_RestoreMailbox_FullMethodName         = "/orbiopanel.agent.v1.AgentService/RestoreMailbox"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -319,6 +320,9 @@ type AgentServiceClient interface {
 	MailRemoveData(ctx context.Context, in *MailRemoveDataRequest, opts ...grpc.CallOption) (*MailRemoveDataResponse, error)
 	// MailUsage reports how much of its quota each mailbox uses.
 	MailUsage(ctx context.Context, in *MailUsageRequest, opts ...grpc.CallOption) (*MailUsageResponse, error)
+	// RestoreMailbox brings a mailbox's mail back from a snapshot into a new
+	// mail folder, Restored-<snapshot>; the mail there now is not touched.
+	RestoreMailbox(ctx context.Context, in *RestoreMailboxRequest, opts ...grpc.CallOption) (*RestoreMailboxResponse, error)
 }
 
 type agentServiceClient struct {
@@ -1019,6 +1023,16 @@ func (c *agentServiceClient) MailUsage(ctx context.Context, in *MailUsageRequest
 	return out, nil
 }
 
+func (c *agentServiceClient) RestoreMailbox(ctx context.Context, in *RestoreMailboxRequest, opts ...grpc.CallOption) (*RestoreMailboxResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreMailboxResponse)
+	err := c.cc.Invoke(ctx, AgentService_RestoreMailbox_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -1247,6 +1261,9 @@ type AgentServiceServer interface {
 	MailRemoveData(context.Context, *MailRemoveDataRequest) (*MailRemoveDataResponse, error)
 	// MailUsage reports how much of its quota each mailbox uses.
 	MailUsage(context.Context, *MailUsageRequest) (*MailUsageResponse, error)
+	// RestoreMailbox brings a mailbox's mail back from a snapshot into a new
+	// mail folder, Restored-<snapshot>; the mail there now is not touched.
+	RestoreMailbox(context.Context, *RestoreMailboxRequest) (*RestoreMailboxResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -1454,6 +1471,9 @@ func (UnimplementedAgentServiceServer) MailRemoveData(context.Context, *MailRemo
 }
 func (UnimplementedAgentServiceServer) MailUsage(context.Context, *MailUsageRequest) (*MailUsageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MailUsage not implemented")
+}
+func (UnimplementedAgentServiceServer) RestoreMailbox(context.Context, *RestoreMailboxRequest) (*RestoreMailboxResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreMailbox not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -2632,6 +2652,24 @@ func _AgentService_MailUsage_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_RestoreMailbox_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreMailboxRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RestoreMailbox(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RestoreMailbox_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RestoreMailbox(ctx, req.(*RestoreMailboxRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2886,6 +2924,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MailUsage",
 			Handler:    _AgentService_MailUsage_Handler,
+		},
+		{
+			MethodName: "RestoreMailbox",
+			Handler:    _AgentService_RestoreMailbox_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

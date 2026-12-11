@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/hibiken/asynq"
 	"google.golang.org/grpc/codes"
@@ -18,7 +19,9 @@ import (
 
 	agentv1 "github.com/orbiopanel/orbiopanel/packages/proto/gen/orbiopanel/agent/v1"
 
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/audit"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/authz"
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/db/sqlc"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/jobs"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/pdns"
 	"github.com/orbiopanel/orbiopanel/apps/api/internal/pdns/pdnstest"
@@ -28,11 +31,12 @@ import (
 // the lists it writes.
 type fakeMail struct {
 	agentv1.UnimplementedAgentServiceServer
-	mu      sync.Mutex
-	domains map[string]*agentv1.MailDomain
-	removed []string
-	usage   []*agentv1.MailboxUsage
-	fail    bool
+	mu       sync.Mutex
+	domains  map[string]*agentv1.MailDomain
+	removed  []string
+	usage    []*agentv1.MailboxUsage
+	fail     bool
+	restored []string
 }
 
 func (f *fakeMail) MailApply(_ context.Context, r *agentv1.MailApplyRequest) (*agentv1.MailApplyResponse, error) {
@@ -330,6 +334,59 @@ func TestMail(t *testing.T) {
 	must(t, e.pool.QueryRow(context.Background(), "SELECT count(*) FROM audit_log WHERE metadata::text LIKE '%argon2id%' OR metadata::text LIKE '%correct horse%'").Scan(&leaked))
 	if leaked != 0 {
 		t.Error("a mailbox password reached the audit log")
+	}
+}
+
+// RestoreMailbox and SystemInfo: what the restore job needs of the agent.
+func (f *fakeMail) RestoreMailbox(_ context.Context, r *agentv1.RestoreMailboxRequest) (*agentv1.RestoreMailboxResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.restored = append(f.restored, r.GetLocal()+"@"+r.GetDomain()+" "+r.GetSnapshotId())
+	return &agentv1.RestoreMailboxResponse{Folder: "Restored-0123abcd", Messages: 4}, nil
+}
+
+func (f *fakeMail) SystemInfo(context.Context, *agentv1.SystemInfoRequest) (*agentv1.SystemInfoResponse, error) {
+	return &agentv1.SystemInfoResponse{Backups: true, Mail: true}, nil
+}
+
+func TestMailboxRestore(t *testing.T) {
+	f := &fakeMail{}
+	e, _ := mailEnv(t, f)
+	ctx := context.Background()
+	admin, email := e.createUser(authz.RoleAdmin)
+	acc, other := e.createAccount(admin.ID), e.createAccount(admin.ID)
+	b := e.browser()
+	b.login(email)
+	d := b.must(201, "POST", "/api/v1/accounts/"+acc.ID.String()+"/mail/domains", map[string]any{"name": "r" + acc.Name + ".example"})
+	dom := d["domain"].(map[string]any)
+	box := b.must(201, "POST", "/api/v1/mail/domains/"+dom["id"].(string)+"/mailboxes", map[string]any{"local": "ann", "password": "correct horse battery"})
+	path := "/api/v1/mail/mailboxes/" + box["id"].(string) + "/restore"
+	snap := map[string]sqlc.BackupSnapshot{}
+	for _, a := range []sqlc.HostingAccount{acc, other} {
+		if _, err := jobs.EnsureBackupSettings(ctx, e.q, e.keys, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		s, err := e.q.CreateBackupSnapshot(ctx, sqlc.CreateBackupSnapshotParams{AccountID: a.ID, SnapshotID: "0123abcd0123abcd", Databases: []string{}, Trigger: "manual", Destination: "local"})
+		must(t, err)
+		snap[a.Name] = s
+	}
+	// Another account's snapshot, even one this user may see, is refused.
+	b.must(404, "POST", path, map[string]any{"snapshot_id": snap[other.Name].ID})
+	job := b.must(202, "POST", path, map[string]any{"snapshot_id": snap[acc.Name].ID})["job"].(map[string]any)
+
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	w := &jobs.Worker{Pool: e.pool, Q: e.q, Redis: e.rdb, Agent: startFakeAgent(t, f), Keys: e.keys, Audit: audit.New(e.pool, quiet), Log: quiet}
+	raw, _ := json.Marshal(map[string]any{"job_id": job["id"], "account_id": acc.ID, "backup": map[string]any{"snapshot_id": snap[acc.Name].ID, "mailbox_id": box["id"]}})
+	must(t, w.Mux().ProcessTask(ctx, asynq.NewTask(jobs.TypeBackupRestore, raw)))
+	if len(f.restored) != 1 || f.restored[0] != box["address"].(string)+" 0123abcd0123abcd" {
+		t.Fatalf("restored %v", f.restored)
+	}
+	if l := e.jobLog(job["id"].(string)); !strings.Contains(l, "Restored 4 message(s) of "+box["address"].(string)+" into the mail folder Restored-0123abcd") {
+		t.Errorf("log %s", l)
+	}
+	man, err := jobs.BuildBackupManifest(ctx, e.q, acc, time.Now())
+	if err != nil || !strings.Contains(string(man), `"name": "ann"`) || strings.Contains(string(man), "argon2") {
+		t.Errorf("manifest %s %v", man, err)
 	}
 }
 

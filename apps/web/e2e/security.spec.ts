@@ -30,7 +30,8 @@ test("the firewall is turned on, blocks an address and is turned off", async ({ 
   await expect(page.getByTestId("check-firewall")).toHaveAttribute("data-status", /warn|pass/)
   await axe(page, "security")
 
-  // On, with 8080 open besides the always-open ports.
+  // On, with 8080 open besides the always-open ports (SSH, web and, as the
+  // dev agent manages a mail server, mail).
   const enabled = page.getByTestId("firewall-enabled")
   if ((await enabled.getAttribute("aria-checked")) !== "true") await enabled.click()
   await page.getByLabel("Open TCP ports").fill("53, 8080")
@@ -38,7 +39,7 @@ test("the firewall is turned on, blocks an address and is turned off", async ({ 
   await page.getByTestId("save-firewall").click()
   await expect(page.getByText("Firewall saved")).toBeVisible()
   await expect(page.getByTestId("firewall-state")).toHaveText("Active")
-  await expect.poll(ruleset).toContain("tcp dport { 22, 53, 80, 443, 8080 } accept")
+  await expect.poll(ruleset).toContain("tcp dport { 22, 25, 53, 80, 443, 465, 587, 993, 8080 } accept")
   await expect(page.getByTestId("check-firewall")).toHaveAttribute("data-status", "pass")
 
   // Block a network for a day; it reaches the table, then is lifted.

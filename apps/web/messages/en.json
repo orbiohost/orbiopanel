@@ -350,7 +350,8 @@
     "mail_no_zone": "This domain's DNS zone is not on this server.",
     "invalid_mail_local": "Use letters, digits, dots, hyphens and underscores before the @.",
     "invalid_mail_target": "One of the addresses is not valid.",
-    "invalid_mail_request": "The mail server refused this setting."
+    "invalid_mail_request": "The mail server refused this setting.",
+    "mail_not_in_snapshot": "This snapshot has no mail for that mailbox."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -662,7 +663,8 @@
     "mail_alias_update": "Mail alias changed",
     "mail_alias_delete": "Mail alias deleted",
     "mail_dns_add": "Mail DNS records added",
-    "mail_dns_remove": "Mail DNS records removed"
+    "mail_dns_remove": "Mail DNS records removed",
+    "mail_mailbox_restore": "Mailbox restore started"
   },
   "settings": {
     "title": "Settings",
@@ -1657,7 +1659,7 @@
     "off_title": "Backups are not set up on this server",
     "off_desc": "The backup tool is not installed, so nothing can be backed up or restored. Your settings are kept.",
     "status_title": "Backups",
-    "status_desc": "Your home folder and a dump of each database, encrypted and kept on this server. Email is not included yet.",
+    "status_desc": "Your home folder, your mail and a dump of each database, encrypted and kept on this server.",
     "backup_now": "Back up now",
     "backup_started": "Backup started",
     "last_backup": "Last backup:",
@@ -2032,6 +2034,17 @@
     "client_user": "User name",
     "client_user_value": "The full email address",
     "copy": "Copy {what}",
-    "copied": "Copied"
+    "copied": "Copied",
+    "restore": "Restore from backup",
+    "restore_title": "Restore mail from a backup",
+    "restore_desc": "The mail {address} had in the snapshot goes into a new folder of the mailbox. The mail there now is not changed.",
+    "restore_snapshot": "Snapshot",
+    "restore_none": "There are no backups of this account yet.",
+    "restore_run": "Restore",
+    "restore_started": "Restore started",
+    "restore_job": "Restoring {address}",
+    "restore_done": "Mail restored",
+    "restore_failed": "Restore failed",
+    "hide": "Hide"
   }
 }

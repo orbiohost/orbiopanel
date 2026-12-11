@@ -83,6 +83,19 @@ type manifest struct {
 	DBUsers   []manifestDBUser `json:"database_users"`
 	Cron      []manifestCron   `json:"cron"`
 	DNS       []manifestZone   `json:"dns"`
+	Mail      []manifestMail   `json:"mail"`
+}
+
+type manifestMail struct {
+	Domain    string              `json:"domain"`
+	Mailboxes []manifestMailbox   `json:"mailboxes"`
+	Aliases   map[string][]string `json:"aliases"`
+}
+
+type manifestMailbox struct {
+	Name    string `json:"name"`
+	QuotaMB int32  `json:"quota_mb"`
+	Enabled bool   `json:"enabled"`
 }
 
 type manifestAccount struct {
@@ -144,7 +157,7 @@ func BuildBackupManifest(ctx context.Context, q *sqlc.Queries, a sqlc.HostingAcc
 		Version: 1, CreatedAt: now.UTC().Format(time.RFC3339),
 		Account: manifestAccount{Name: a.Name, PHPDefault: a.PhpDefault},
 		Sites:   []manifestSite{}, Apps: []manifestApp{}, Databases: []string{},
-		DBUsers: []manifestDBUser{}, Cron: []manifestCron{}, DNS: []manifestZone{},
+		DBUsers: []manifestDBUser{}, Cron: []manifestCron{}, DNS: []manifestZone{}, Mail: []manifestMail{},
 	}
 	if json.Valid(a.Limits) {
 		m.Account.Limits = a.Limits
@@ -239,6 +252,28 @@ func BuildBackupManifest(ctx context.Context, q *sqlc.Queries, a sqlc.HostingAcc
 		}
 		m.DNS = append(m.DNS, x)
 	}
+	domains, err := q.ListMailDomains(ctx, a.ID)
+	if err != nil {
+		return nil, fmt.Errorf("mail: %w", err)
+	}
+	for _, d := range domains {
+		x := manifestMail{Domain: d.Name, Mailboxes: []manifestMailbox{}, Aliases: map[string][]string{}}
+		boxes, err := q.ListMailboxes(ctx, d.ID)
+		if err != nil {
+			return nil, fmt.Errorf("mailboxes: %w", err)
+		}
+		for _, b := range boxes {
+			x.Mailboxes = append(x.Mailboxes, manifestMailbox{Name: b.Local, QuotaMB: b.QuotaMb, Enabled: b.Enabled})
+		}
+		aliases, err := q.ListMailAliases(ctx, d.ID)
+		if err != nil {
+			return nil, fmt.Errorf("mail aliases: %w", err)
+		}
+		for _, l := range aliases {
+			x.Aliases[l.Local] = l.Destinations
+		}
+		m.Mail = append(m.Mail, x)
+	}
 	return json.MarshalIndent(m, "", "  ")
 }
 
@@ -283,6 +318,29 @@ func (w *Worker) runDatabaseRestore(ctx context.Context, rec *Recorder, a sqlc.H
 		return "", fmt.Errorf("MariaDB refused the dump: %s (the database before the restore is in %s)", res.GetError(), safety)
 	}
 	done := fmt.Sprintf("Restored database %s from snapshot %s (%s of SQL); the previous contents are in %s", db, snap.SnapshotID[:8], humanBytes(res.GetBytesRead()), safety)
+	rec.Log(ctx, "info", "✓ %s", done)
+	return done, nil
+}
+
+// runMailboxRestore puts a mailbox's mail from a snapshot into a new folder
+// of the mailbox.
+func (w *Worker) runMailboxRestore(ctx context.Context, rec *Recorder, a sqlc.HostingAccount, snap sqlc.BackupSnapshot, repo agentclient.BackupRepo, id uuid.UUID) (string, error) {
+	m, err := w.Q.GetMailbox(ctx, id)
+	if err != nil {
+		return "", errors.New("the mailbox no longer exists")
+	}
+	d, err := w.Q.GetMailDomain(ctx, m.DomainID)
+	if err != nil || d.AccountID != a.ID {
+		return "", errors.New("the mailbox no longer exists")
+	}
+	addr := m.Local + "@" + d.Name
+	rec.Log(ctx, "info", "Restoring the mail of %s from snapshot %s", addr, snap.SnapshotID[:8])
+	rec.Progress(ctx, 10)
+	res, err := w.Agent.RestoreMailbox(ctx, agentAccount(a), repo, snap.SnapshotID, d.Name, m.Local)
+	if err != nil {
+		return "", agentFailure(err)
+	}
+	done := fmt.Sprintf("Restored %d message(s) of %s into the mail folder %s", res.GetMessages(), addr, res.GetFolder())
 	rec.Log(ctx, "info", "✓ %s", done)
 	return done, nil
 }

@@ -39,7 +39,9 @@ func newMailService(t *testing.T) (*Service, *mailFake) {
 	t.Helper()
 	old := chownMail
 	chownMail = func(*os.Root, string, int) error { return nil }
-	t.Cleanup(func() { chownMail = old })
+	oldStore := chownMailStore
+	chownMailStore = func(*os.Root, string, int) error { return nil }
+	t.Cleanup(func() { chownMail, chownMailStore = old, oldStore })
 	f := &mailFake{}
 	s := &Service{Accounts: DefaultAccounts}
 	s.Mail = MailConfig{Dir: filepath.Join(t.TempDir(), "mail"), Root: t.TempDir(), GID: 5001, Run: func(_ context.Context, bin execsafe.Binary, args ...string) ([]byte, error) {
@@ -103,7 +105,7 @@ func TestMailApply(t *testing.T) {
 			t.Errorf("%s:\n%s\nwant:\n%s", name, got, want)
 		}
 	}
-	if got := readMail(t, s, "dovecot/userdb"); !strings.Contains(got, "bob@a.test:::::/var/vmail/shop/a.test/bob::userdb_quota_rule=*:storage=500M\n") {
+	if got := readMail(t, s, "dovecot/userdb"); !strings.Contains(got, "bob@a.test::20001:20001::/var/vmail/shop/a.test/bob::userdb_quota_rule=*:storage=500M\n") {
 		t.Errorf("userdb:\n%s", got)
 	}
 	if readMail(t, s, "rspamd/senders.map") != readMail(t, s, "postfix/senders") {

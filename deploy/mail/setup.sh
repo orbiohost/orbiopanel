@@ -13,13 +13,12 @@ host="${MAIL_HOSTNAME:?set MAIL_HOSTNAME}"
 [[ "$host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || { echo "MAIL_HOSTNAME is not a host name" >&2; exit 1; }
 state=/etc/orbiopanel/mail
 
-# vmail owns all mail. orbio-mail may read what the agent writes.
-getent group vmail >/dev/null || groupadd --gid 5000 vmail
-getent passwd vmail >/dev/null || useradd --uid 5000 --gid 5000 --home-dir /var/vmail --no-create-home --shell /usr/sbin/nologin vmail
+# orbio-mail may read what the agent writes. The mail of each hosting account
+# belongs to the account's own uid, in a folder the agent makes.
 getent group orbio-mail >/dev/null || groupadd --gid 5001 orbio-mail
 usermod --append --groups orbio-mail _rspamd
 usermod --append --groups redis _rspamd
-install -d -o vmail -g vmail -m 0770 /var/vmail
+install -d -o root -g root -m 0711 /var/vmail
 install -d -o root -g orbio-mail -m 0750 "$state"
 
 # --- Postfix ---------------------------------------------------------------

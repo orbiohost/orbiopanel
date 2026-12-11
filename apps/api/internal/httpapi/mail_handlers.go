@@ -536,6 +536,53 @@ func (s *Server) registerMailboxes(tags []string) {
 			s.auditDB(ctx, a, "mail.mailbox.delete", "mailbox", m.ID, err, map[string]any{"address": m.Local + "@" + d.Name})
 			return nil, err
 		})
+
+	type restoreIn struct {
+		ID   uuid.UUID `path:"id"`
+		Body struct {
+			SnapshotID string `json:"snapshot_id" maxLength:"36" doc:"The id of one of the account's backup snapshots"`
+		}
+	}
+	type jobOut struct {
+		Body struct {
+			Job jobBody `json:"job"`
+		}
+	}
+	ro := op("restoreMailbox", http.MethodPost, "/api/v1/mail/mailboxes/{id}/restore", "Bring a mailbox's mail back from a snapshot, into a new folder of the mailbox", tags, false)
+	ro.DefaultStatus = http.StatusAccepted
+	huma.Register(s.api, ro, func(ctx context.Context, in *restoreIn) (*jobOut, error) {
+		m, d, a, p, err := load(ctx, in.ID)
+		if err != nil {
+			return nil, err
+		}
+		sid, err := uuid.Parse(in.Body.SnapshotID)
+		if err != nil {
+			return nil, errNotFound()
+		}
+		snap, sa, _, err := s.loadSnapshotFor(ctx, sid, true)
+		if err != nil {
+			return nil, err
+		}
+		if sa.ID != a.ID {
+			return nil, errNotFound()
+		}
+		if !s.backupsAvailable(ctx) {
+			return nil, apiErr(http.StatusServiceUnavailable, "backups_unavailable")
+		}
+		if _, err := s.snapshotRepo(ctx, a, snap); err != nil {
+			return nil, err
+		}
+		job, err := s.Jobs.EnqueueMailboxRestore(ctx, p.UserID, a.ID, snap.ID, m.ID)
+		if err != nil {
+			return nil, errInternal()
+		}
+		s.auditDB(ctx, a, "mail.mailbox.restore", "mailbox", m.ID, nil, map[string]any{
+			"address": m.Local + "@" + d.Name, "snapshot": snap.SnapshotID, "job_id": job.ID.String(),
+		})
+		o := &jobOut{}
+		o.Body.Job = toJobBody(job)
+		return o, nil
+	})
 }
 
 func mailTargets(in []string) ([]string, error) {

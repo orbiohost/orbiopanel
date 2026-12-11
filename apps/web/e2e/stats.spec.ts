@@ -1,9 +1,18 @@
+import type { Locator } from "@playwright/test"
+
 import { createAccount, deleteAccount } from "./support/accounts"
 import { axe, setPanelTheme } from "./support/axe"
 import { expect, signIn, test } from "./support/fixtures"
 
 // Runs against the real agent and worker: points appear as the worker
 // collects them, once a minute.
+
+// The chart's code loads after the card's heading, so give it a moment
+// before deciding that there are no points yet.
+async function drawn(chart: Locator): Promise<number> {
+  await chart.waitFor({ timeout: 8_000 }).catch(() => undefined)
+  return chart.count()
+}
 
 test("the dashboard charts the server's and an account's usage", async ({ page, user }) => {
   test.setTimeout(300_000)
@@ -29,7 +38,7 @@ test("the dashboard charts the server's and an account's usage", async ({ page, 
           await host.getByRole("button", { name: "1 hour" }).click()
           await expect(host.getByRole("button", { name: "1 hour" })).toHaveAttribute("aria-pressed", "true")
           await expect(host.getByRole("heading", { name: "Memory" })).toBeVisible()
-          return host.getByRole("img", { name: /^Memory over the last 1 hour/ }).count()
+          return drawn(host.getByRole("img", { name: /^Memory over the last 1 hour/ }))
         },
         { timeout: 180_000, intervals: [10_000] },
       )
@@ -54,7 +63,7 @@ test("the dashboard charts the server's and an account's usage", async ({ page, 
           await page.reload()
           await usage.getByRole("button", { name: "1 hour" }).click()
           await expect(usage.getByRole("heading", { name: "Disk activity" })).toBeVisible()
-          return usage.getByRole("img", { name: /^Memory over the last 1 hour/ }).count()
+          return drawn(usage.getByRole("img", { name: /^Memory over the last 1 hour/ }))
         },
         { timeout: 150_000, intervals: [10_000] },
       )

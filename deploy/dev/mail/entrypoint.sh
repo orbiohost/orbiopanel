@@ -17,7 +17,7 @@ mkdir -p $m/postfix $m/dovecot $m/rspamd
 for f in postfix/domains postfix/mailboxes postfix/aliases postfix/senders dovecot/passdb dovecot/userdb rspamd/senders.map rspamd/selectors.map rspamd/keys.map; do
   [ -e "$m/$f" ] || : > "$m/$f"
 done
-chown vmail:vmail /var/vmail
+chown root:root /var/vmail && chmod 0711 /var/vmail
 mkdir -p /run/redis /run/rspamd && chown redis:redis /run/redis && chown _rspamd:_rspamd /run/rspamd
 setpriv --reuid redis --regid redis --init-groups redis-server /etc/redis/redis.conf --daemonize no --logfile "" &
 until [ -S /run/redis/rspamd.sock ]; do sleep 0.1; done

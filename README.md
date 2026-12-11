@@ -24,7 +24,9 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
   against the public DNS, and added for you when the zone is on this server.
 - **A domain must be shown to be yours** (its MX record or a TXT record)
   before the server takes mail for it.
-- Not yet: webmail, and mail in backups.
+- **Backups include mail,** and a mailbox can be brought back from a snapshot
+  into a folder of its own.
+- Not yet: webmail.
 
 **DNS (Phase 3)**
 

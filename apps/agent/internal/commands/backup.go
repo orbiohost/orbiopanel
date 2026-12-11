@@ -152,11 +152,17 @@ type backupSession struct {
 	user  string
 	env   []string
 	fresh bool // the repository has no config yet
+	mail  bool // the account's mail is mounted at ctrMail
 }
 
 // openBackup checks the request, takes the account's lock and starts the
 // container. The caller must call close.
 func (s *Service) openBackup(ctx context.Context, ref *agentv1.AccountRef, password string, dest *agentv1.BackupS3) (*backupSession, func(), error) {
+	return s.openBackupWith(ctx, ref, password, dest, mailNone)
+}
+
+// openBackupWith is openBackup with the account's mail in the container too.
+func (s *Service) openBackupWith(ctx context.Context, ref *agentv1.AccountRef, password string, dest *agentv1.BackupS3, mail mailAccess) (*backupSession, func(), error) {
 	acct, uid, err := s.checkRef(ref)
 	if err != nil {
 		return nil, nil, err
@@ -199,6 +205,15 @@ func (s *Service) openBackup(ctx context.Context, ref *agentv1.AccountRef, passw
 		// not mounted.
 		network, binds = "bridge", binds[:1]
 	}
+	mb, err := s.mailBind(acct, uid, mail)
+	if err != nil {
+		unlock()
+		slog.Warn("backup.mail_dir", "account", acct, "err", err)
+		return nil, nil, errBackupFailed
+	}
+	if mb != nil {
+		binds = append(binds, *mb)
+	}
 	imageID, err := s.docker.imageID(ctx, s.Backups.Image)
 	if err != nil {
 		unlock()
@@ -238,7 +253,7 @@ func (s *Service) openBackup(ctx context.Context, ref *agentv1.AccountRef, passw
 		return nil, nil, dockerFailure(err, "start backup container")
 	}
 	b := &backupSession{
-		s: s, name: name, user: userSpec(e), fresh: errors.Is(cfgErr, fs.ErrNotExist),
+		s: s, name: name, user: userSpec(e), mail: mb != nil, fresh: errors.Is(cfgErr, fs.ErrNotExist),
 		env: append(repoEnv, "RESTIC_PASSWORD="+password, "RESTIC_CACHE_DIR=/tmp/restic-cache", "HOME=/tmp", "TMPDIR=/tmp"),
 	}
 	if isS3(dest) {
@@ -335,7 +350,7 @@ func (s *Service) removeStaging(ctx context.Context, ref *agentv1.AccountRef) er
 	})
 }
 
-// BackupAccount snapshots the account's home.
+// BackupAccount snapshots the account's home and mail.
 func (s *Service) BackupAccount(ctx context.Context, req *agentv1.BackupAccountRequest) (*agentv1.BackupAccountResponse, error) {
 	if req.GetCleanupOnly() {
 		if _, _, err := s.checkRef(req.GetAccount()); err != nil {
@@ -355,7 +370,7 @@ func (s *Service) BackupAccount(ctx context.Context, req *agentv1.BackupAccountR
 			return nil, err
 		}
 	}
-	b, done, err := s.openBackup(ctx, req.GetAccount(), req.GetPassword(), req.GetS3())
+	b, done, err := s.openBackupWith(ctx, req.GetAccount(), req.GetPassword(), req.GetS3(), mailRead)
 	if err != nil {
 		return nil, err
 	}
@@ -367,7 +382,12 @@ func (s *Service) BackupAccount(ctx context.Context, req *agentv1.BackupAccountR
 	for _, x := range backupExcludes {
 		args = append(args, "--exclude", ctrData+"/"+x)
 	}
-	args = append(args, "--", ctrData)
+	if b.mail {
+		// Dovecot rebuilds its indexes; the messages are what counts.
+		args = append(args, "--exclude", ctrMail+"/**/dovecot.index*", "--", ctrData, ctrMail)
+	} else {
+		args = append(args, "--", ctrData)
+	}
 	out, code, err := b.restic(ctx, 64<<10, args...)
 	if err != nil {
 		return nil, dockerFailure(err, "run backup")
