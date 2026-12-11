@@ -36,4 +36,6 @@ export ORBIO_EDGE_TLS_ADDR=127.0.0.1:8443
 export ORBIO_PDNS_URL=http://127.0.0.1:8082
 export ORBIO_PDNS_API_KEY_FILE="$_orbio_dev_dir/pdns-api.key"
 export ORBIO_DNS_NAMESERVERS=ns1.orbiopanel.test,ns2.orbiopanel.test
+# Mail (Phase 4): the dev mail container's name.
+export ORBIO_MAIL_HOSTNAME=mail.orbiopanel.test
 unset _orbio_dev_dir

@@ -53,7 +53,9 @@ type Deps struct {
 	Jobs     *jobs.Client
 	// DNS is PowerDNS's API; nil when DNS hosting is off.
 	DNS *pdns.Client
-	Log *slog.Logger
+	// MailDNS looks up mail records; nil means the configured resolver.
+	MailDNS MailResolver
+	Log     *slog.Logger
 }
 
 // Server holds dependencies plus derived keys.
@@ -64,6 +66,7 @@ type Server struct {
 	wa        *webauthn.WebAuthn
 	api       huma.API
 	now       func() time.Time
+	mailUse   mailUseCache
 }
 
 // ReauthWindow is how long a step-up re-authentication counts.
@@ -120,6 +123,7 @@ func New(d Deps) (*Server, http.Handler, error) {
 	s.registerApps()
 	s.registerAppGit()
 	s.registerDNS()
+	s.registerMail()
 	s.registerBackups()
 	s.registerSecurity()
 	s.registerMalware()

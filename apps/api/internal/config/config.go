@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/orbiopanel/orbiopanel/apps/api/internal/validate"
 )
 
 // Config is the full runtime configuration.
@@ -52,6 +54,10 @@ type Config struct {
 	PDNSURL        string
 	PDNSAPIKey     string
 	DNSNameservers []string
+	// MailHostname is the mail server's public name (ORBIO_MAIL_HOSTNAME,
+	// e.g. mail.example.com), which mail domains' MX records point to and
+	// mail programs connect to. Empty turns mail off.
+	MailHostname string
 }
 
 // Resolver returns the resolver for DNS checks.
@@ -158,6 +164,13 @@ func Load() (*Config, error) {
 		} else {
 			c.PDNSAPIKey = strings.TrimSpace(string(b))
 		}
+	}
+	if h := os.Getenv("ORBIO_MAIL_HOSTNAME"); h != "" {
+		n, err := validate.Domain(h)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("ORBIO_MAIL_HOSTNAME: %q is not a host name", h))
+		}
+		c.MailHostname = n
 	}
 	c.EdgeTLSAddr = env("ORBIO_EDGE_TLS_ADDR", "127.0.0.1:443")
 	return c, errors.Join(errs...)

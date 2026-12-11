@@ -182,7 +182,11 @@ services:
       - /srv/orbiopanel-dev/mail/vmail:/var/vmail
       - mailtls:/etc/orbiopanel/mail-tls
     healthcheck:
-      test: ["CMD-SHELL", "doveadm service status imap-login >/dev/null && postfix status 2>/dev/null && rspamadm control stat >/dev/null"]
+      test:
+        [
+          "CMD-SHELL",
+          "doveadm service status imap-login >/dev/null && postfix status 2>/dev/null && rspamadm control stat >/dev/null",
+        ]
       interval: 5s
       retries: 20
 

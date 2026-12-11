@@ -328,3 +328,41 @@ export const backupSettingsSchema = z.object({
   keep_weekly: intText(0, 52, "keep_weekly"),
   keep_monthly: intText(0, 36, "keep_monthly"),
 })
+
+// Email (Phase 4): the API and the agent check every address again.
+export const mailDomainSchema = z.object({ name: domainInput, dns: z.boolean() })
+
+const mailLocal = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, "required")
+  .max(64, "mail_local")
+  .refine((v) => /^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/.test(v) && !v.includes(".."), "mail_local")
+
+const mailQuota = intText(1, 102400, "mail_quota")
+
+export const mailboxSchema = z.object({ local: mailLocal, password: newPassword, quota_mb: mailQuota })
+
+export const mailboxEditSchema = z.object({
+  password: z.union([z.literal(""), newPassword]),
+  quota_mb: mailQuota,
+  enabled: z.boolean(),
+})
+
+/** One address per line, or separated by commas or spaces. */
+export function splitAddresses(text: string): string[] {
+  return text.split(/[\s,;]+/).filter(Boolean)
+}
+
+const addressCheck = z.email()
+
+export const mailAliasSchema = z.object({
+  local: z.union([z.literal("*"), mailLocal]),
+  destinations: z
+    .string()
+    .trim()
+    .min(1, "required")
+    .refine((v) => splitAddresses(v).length <= 20, "mail_targets_max")
+    .refine((v) => splitAddresses(v).every((a) => addressCheck.safeParse(a).success), "mail_targets"),
+})

@@ -59,7 +59,7 @@ type firewallBody struct {
 	Active         bool                `json:"active" doc:"The agent's table exists right now"`
 	TCPPorts       []int32             `json:"tcp_ports"`
 	UDPPorts       []int32             `json:"udp_ports"`
-	AlwaysTCPPorts []int32             `json:"always_tcp_ports" doc:"Open whatever the settings say: SSH, 80 and 443"`
+	AlwaysTCPPorts []int32             `json:"always_tcp_ports" doc:"Open whatever the settings say: SSH, 80 and 443, and the mail ports when this server handles mail"`
 	AppliedAt      *time.Time          `json:"applied_at,omitempty"`
 	ApplyError     string              `json:"apply_error,omitempty"`
 	Blocks         []firewallBlockBody `json:"blocks"`

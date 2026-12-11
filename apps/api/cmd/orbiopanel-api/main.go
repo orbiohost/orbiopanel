@@ -299,6 +299,13 @@ func worker(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		srv.Shutdown()
 		return err
 	}
+	if cfg.MailHostname != "" {
+		if _, err := sched.Register(fmt.Sprintf("@every %s", jobs.MailSyncEvery), asynq.NewTask(jobs.TypeMailSync, nil),
+			asynq.TaskID(jobs.TypeMailSync), asynq.MaxRetry(0), asynq.Timeout(3*time.Minute)); err != nil {
+			srv.Shutdown()
+			return err
+		}
+	}
 	if err := sched.Start(); err != nil {
 		srv.Shutdown()
 		return err

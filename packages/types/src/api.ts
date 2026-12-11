@@ -389,6 +389,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/mail/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a hosting account's mail domains */
+        get: operations["listMailDomains"];
+        put?: never;
+        /** Add a mail domain to a hosting account */
+        post: operations["createMailDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/malware": {
         parameters: {
             query?: never;
@@ -1405,6 +1423,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mail/aliases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change where an alias sends to */
+        put: operations["updateMailAlias"];
+        post?: never;
+        /** Delete an alias */
+        delete: operations["deleteMailAlias"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/domains/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A mail domain with its mailboxes and aliases */
+        get: operations["getMailDomain"];
+        put?: never;
+        post?: never;
+        /** Delete a mail domain with its mailboxes and all their mail (needs a recent sign-in) */
+        delete: operations["deleteMailDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/domains/{id}/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an alias or forwarder */
+        post: operations["createMailAlias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/domains/{id}/dns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The DNS records a mail domain needs, checked against the public DNS */
+        get: operations["checkMailDNS"];
+        put?: never;
+        /** Add the missing mail records to the domain's zone on this server */
+        post: operations["addMailDNS"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/domains/{id}/mailboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a mailbox */
+        post: operations["createMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/domains/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check in the public DNS that the domain is the customer's, and start accepting its mail */
+        post: operations["verifyMailDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/mailboxes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a mailbox's password, size or whether it may sign in */
+        put: operations["updateMailbox"];
+        post?: never;
+        /** Delete a mailbox and all its mail (needs a recent sign-in) */
+        delete: operations["deleteMailbox"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/malware/findings/{id}": {
         parameters: {
             query?: never;
@@ -2213,6 +2354,10 @@ export interface components {
             /** @example api.example.com */
             name: string;
         };
+        AddOutBody: {
+            /** Format: int64 */
+            added: number;
+        };
         AppBody: {
             account_id: string;
             build_cmd: string;
@@ -2557,6 +2702,34 @@ export interface components {
             /** @example example.com */
             name: string;
         };
+        CreateInBody5: {
+            /** @description Add the missing MX, SPF, DKIM and DMARC records if the domain's zone is on this server (default true) */
+            dns?: boolean;
+            /** @example example.com */
+            name: string;
+        };
+        CreateInBody6: {
+            /**
+             * @description The part before the @
+             * @example ann
+             */
+            local: string;
+            password: string;
+            /**
+             * Format: int64
+             * @description Default 1024
+             */
+            quota_mb?: number;
+        };
+        CreateInBody7: {
+            /** @description Full addresses. For a mailbox's own address, list it too to keep a copy there */
+            destinations: string[] | null;
+            /**
+             * @description * for every address without a mailbox or alias of its own
+             * @example info
+             */
+            local: string;
+        };
         CronJobBody: {
             account_id: string;
             /** @example wp cron event run --due-now */
@@ -2753,6 +2926,11 @@ export interface components {
             ds: string[] | null;
             /** @description PowerDNS could not be asked; try again later */
             unavailable: boolean;
+        };
+        DnsOutBody: {
+            records: components["schemas"]["MailRecordBody"][] | null;
+            /** @description The domain's zone on this server, if it has one */
+            zone_id?: string;
         };
         DnsRecordBody: {
             /**
@@ -2991,7 +3169,7 @@ export interface components {
         FirewallBody: {
             /** @description The agent's table exists right now */
             active: boolean;
-            /** @description Open whatever the settings say: SSH, 80 and 443 */
+            /** @description Open whatever the settings say: SSH, 80 and 443, and the mail ports when this server handles mail */
             always_tcp_ports: number[] | null;
             /** Format: date-time */
             applied_at?: string;
@@ -3223,6 +3401,14 @@ export interface components {
             /** @description New zones point their name and www here */
             server_ips: string[] | null;
         };
+        ListOutBody7: {
+            /** @description Whether this server handles mail */
+            enabled: boolean;
+            hostname: string;
+            items: components["schemas"]["MailDomainBody"][] | null;
+            /** Format: int64 */
+            limit: number;
+        };
         ListUsersOutBody: {
             items: components["schemas"]["DbUserBody"][] | null;
         };
@@ -3254,6 +3440,76 @@ export interface components {
         };
         LogsOutBody: {
             items: components["schemas"]["LogLine"][] | null;
+        };
+        MailAliasBody: {
+            /** Format: date-time */
+            created_at: string;
+            destinations: string[] | null;
+            id: string;
+            /**
+             * @description * for every address without a mailbox or alias of its own
+             * @example info
+             */
+            local: string;
+        };
+        MailDomainBody: {
+            account_id: string;
+            /** Format: int64 */
+            aliases: number;
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            /** Format: int64 */
+            mailboxes: number;
+            /** @example example.com */
+            name: string;
+            /** @description Whether the domain is known to be the customer's; the server accepts its mail only then */
+            verified: boolean;
+            /** @description For a TXT record that shows the domain is yours */
+            verify_token: string;
+        };
+        MailDomainDetail: {
+            aliases: components["schemas"]["MailAliasBody"][] | null;
+            domain: components["schemas"]["MailDomainBody"];
+            /** @description The mail server's name, for mail programs */
+            hostname: string;
+            mailboxes: components["schemas"]["MailboxBody"][] | null;
+        };
+        MailRecordBody: {
+            content: string;
+            /** @example orbio._domainkey.example.com */
+            name: string;
+            /** Format: int64 */
+            priority?: number;
+            /** @enum {string} */
+            purpose: "mx" | "spf" | "dkim" | "dmarc";
+            /**
+             * @description What the public DNS says now
+             * @enum {string}
+             */
+            status: "ok" | "missing" | "different" | "error";
+            /** @enum {string} */
+            type: "MX" | "TXT";
+        };
+        MailboxBody: {
+            /** @example ann@example.com */
+            address: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description False: mail still arrives, but the mailbox cannot sign in or send */
+            enabled: boolean;
+            id: string;
+            /** @example ann */
+            local: string;
+            /** Format: int64 */
+            messages?: number;
+            /** Format: int64 */
+            quota_mb: number;
+            /**
+             * Format: int64
+             * @description Absent when the mail server could not be asked
+             */
+            used_bytes?: number;
         };
         MalwareFindingBody: {
             /** Format: date-time */
@@ -3736,6 +3992,16 @@ export interface components {
         };
         UpdateInBody3: {
             enabled: boolean;
+            /** @description Empty keeps the current one; a new one signs the mailbox out everywhere */
+            password?: string;
+            /** Format: int64 */
+            quota_mb: number;
+        };
+        UpdateInBody4: {
+            destinations: string[] | null;
+        };
+        UpdateInBody5: {
+            enabled: boolean;
             /** Format: int32 */
             keep_daily: number;
             /** Format: int32 */
@@ -3748,7 +4014,7 @@ export interface components {
              */
             run_time: string;
         };
-        UpdateInBody4: {
+        UpdateInBody6: {
             enabled: boolean;
             /** @description Besides SSH, 80 and 443, which are always open */
             tcp_ports: number[] | null;
@@ -3860,6 +4126,7 @@ export type ActivityItem = components['schemas']['ActivityItem'];
 export type ActivityOutBody = components['schemas']['ActivityOutBody'];
 export type AddDomainInBody = components['schemas']['AddDomainInBody'];
 export type AddInBody = components['schemas']['AddInBody'];
+export type AddOutBody = components['schemas']['AddOutBody'];
 export type AppBody = components['schemas']['AppBody'];
 export type AppFields = components['schemas']['AppFields'];
 export type AppJobOutBody = components['schemas']['AppJobOutBody'];
@@ -3883,6 +4150,9 @@ export type CreateInBody1 = components['schemas']['CreateInBody1'];
 export type CreateInBody2 = components['schemas']['CreateInBody2'];
 export type CreateInBody3 = components['schemas']['CreateInBody3'];
 export type CreateInBody4 = components['schemas']['CreateInBody4'];
+export type CreateInBody5 = components['schemas']['CreateInBody5'];
+export type CreateInBody6 = components['schemas']['CreateInBody6'];
+export type CreateInBody7 = components['schemas']['CreateInBody7'];
 export type CronJobBody = components['schemas']['CronJobBody'];
 export type CronRunBody = components['schemas']['CronRunBody'];
 export type CrowdSecBody = components['schemas']['CrowdSecBody'];
@@ -3902,6 +4172,7 @@ export type DnsImportProblem = components['schemas']['DnsImportProblem'];
 export type DnsImportRecord = components['schemas']['DnsImportRecord'];
 export type DnsImportResult = components['schemas']['DnsImportResult'];
 export type DnsKeysBody = components['schemas']['DnsKeysBody'];
+export type DnsOutBody = components['schemas']['DnsOutBody'];
 export type DnsRecordBody = components['schemas']['DnsRecordBody'];
 export type DnsRecordIn = components['schemas']['DnsRecordIn'];
 export type DnsZoneBody = components['schemas']['DnsZoneBody'];
@@ -3948,12 +4219,18 @@ export type ListOutBody3 = components['schemas']['ListOutBody3'];
 export type ListOutBody4 = components['schemas']['ListOutBody4'];
 export type ListOutBody5 = components['schemas']['ListOutBody5'];
 export type ListOutBody6 = components['schemas']['ListOutBody6'];
+export type ListOutBody7 = components['schemas']['ListOutBody7'];
 export type ListUsersOutBody = components['schemas']['ListUsersOutBody'];
 export type LogLine = components['schemas']['LogLine'];
 export type LoginInputBody = components['schemas']['LoginInputBody'];
 export type LoginItem = components['schemas']['LoginItem'];
 export type LoginsOutBody = components['schemas']['LoginsOutBody'];
 export type LogsOutBody = components['schemas']['LogsOutBody'];
+export type MailAliasBody = components['schemas']['MailAliasBody'];
+export type MailDomainBody = components['schemas']['MailDomainBody'];
+export type MailDomainDetail = components['schemas']['MailDomainDetail'];
+export type MailRecordBody = components['schemas']['MailRecordBody'];
+export type MailboxBody = components['schemas']['MailboxBody'];
 export type MalwareFindingBody = components['schemas']['MalwareFindingBody'];
 export type MalwareScanBody = components['schemas']['MalwareScanBody'];
 export type MeBody = components['schemas']['MeBody'];
@@ -4018,6 +4295,8 @@ export type UpdateInBody1 = components['schemas']['UpdateInBody1'];
 export type UpdateInBody2 = components['schemas']['UpdateInBody2'];
 export type UpdateInBody3 = components['schemas']['UpdateInBody3'];
 export type UpdateInBody4 = components['schemas']['UpdateInBody4'];
+export type UpdateInBody5 = components['schemas']['UpdateInBody5'];
+export type UpdateInBody6 = components['schemas']['UpdateInBody6'];
 export type UploadInBody = components['schemas']['UploadInBody'];
 export type UploadInBody1 = components['schemas']['UploadInBody1'];
 export type UploadOutBody = components['schemas']['UploadOutBody'];
@@ -4265,7 +4544,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInBody3"];
+                "application/json": components["schemas"]["UpdateInBody5"];
             };
         };
         responses: {
@@ -5109,6 +5388,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileEntryOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listMailDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutBody7"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody5"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDomainDetail"];
                 };
             };
             /** @description Error */
@@ -7419,6 +7764,357 @@ export interface operations {
             };
         };
     };
+    updateMailAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody4"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAliasBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteMailAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDomainDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createMailAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody7"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAliasBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    checkMailDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    addMailDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    createMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInBody6"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    verifyMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDomainBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    updateMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInBody3"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    deleteMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     actOnMalwareFinding: {
         parameters: {
             query?: never;
@@ -8157,7 +8853,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInBody4"];
+                "application/json": components["schemas"]["UpdateInBody6"];
             };
         };
         responses: {

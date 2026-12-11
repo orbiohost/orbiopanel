@@ -4,7 +4,7 @@ A secure, modern web hosting control panel: a simpler alternative to cPanel,
 built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 
 > **Status: Phases 1 (core hosting), 2 (apps) and 3 (DNS, security centre,
-> backups) complete; Phase 4 (email) next.** Hosting accounts, sites and domains,
+> backups) complete; Phase 4 (email) works without webmail.** Hosting accounts, sites and domains,
 > automatic HTTPS, the file manager, databases, WordPress, the terminal, cron,
 > usage charts and Node.js, Python and Ruby apps deployed from Git (public or
 > private, by hand or on push) work end to end on a development server.
@@ -13,6 +13,18 @@ built first for WordPress on OpenLiteSpeed with LiteSpeed Cache.
 > later say so in the panel ("Available in Phase N") and show no fake data.
 
 ## What works now
+
+**Email (Phase 4)**
+
+- **Mail domains, mailboxes, aliases and forwarders** on Postfix, Dovecot and
+  Rspamd: mail programs read over IMAP and send over SMTP, encrypted only, each
+  mailbox under its own address. Catch-all addresses, size limits with the
+  space used, and switching off a mailbox's sign-in while it keeps receiving.
+- **DNS help:** the MX, SPF, DKIM and DMARC records a domain needs, checked
+  against the public DNS, and added for you when the zone is on this server.
+- **A domain must be shown to be yours** (its MX record or a TXT record)
+  before the server takes mail for it.
+- Not yet: webmail, and mail in backups.
 
 **DNS (Phase 3)**
 

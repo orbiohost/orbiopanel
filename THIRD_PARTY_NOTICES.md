@@ -98,6 +98,10 @@ and are not linked into or distributed with the panel:
 | Versity S3 Gateway 1.12.0       | S3 backup tests (dev container) | Apache-2.0   |
 | CrowdSec 1.8.3 (`cscli`)        | ban decisions (dev container)   | MIT          |
 
+The mail server uses Ubuntu 24.04's own packages, run as separate programs and
+configured by `deploy/mail/setup.sh`: Postfix 3.8 (IPL-1.0 or EPL-2.0), Dovecot
+2.3 (MIT and LGPL-2.1), Rspamd 3.8 (Apache-2.0) and Redis 7.0 (BSD-3-Clause).
+
 The usage charts use Recharts 3 (MIT) and its d3 modules (ISC, BSD-3-Clause),
 installed from npm with their own licence files.
 

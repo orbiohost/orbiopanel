@@ -1,0 +1,122 @@
+import { Resolver } from "node:dns/promises"
+
+import type { Page } from "@playwright/test"
+
+import { createAccount, deleteAccount } from "./support/accounts"
+import { axe } from "./support/axe"
+import { expect, signIn, test } from "./support/fixtures"
+import { inbox, MAIL_HOST, rcptReply, sendMail } from "./support/mail"
+
+// Phase 4: a mail domain made in the panel works on the dev mail server:
+// its mailboxes sign in, send and receive, and stop when they are told to.
+const dns = new Resolver({ timeout: 2_000, tries: 1 })
+dns.setServers(["127.0.0.1:8054"])
+
+async function pickAccount(page: Page, account: string) {
+  const picker = page.getByRole("combobox", { name: "Hosting account" })
+  if (await picker.isVisible()) {
+    await picker.click()
+    await page.getByRole("option", { name: account, exact: true }).click()
+  }
+}
+
+async function addMailbox(page: Page, local: string, password: string) {
+  await page.getByTestId("add-mailbox").click()
+  const sheet = page.getByRole("dialog", { name: "Add mailbox" })
+  await sheet.getByLabel("Name", { exact: true }).fill(local)
+  await sheet.getByLabel("Password", { exact: true }).fill(password)
+  await sheet.getByRole("button", { name: "Add mailbox" }).click()
+  await expect(sheet).toBeHidden()
+}
+
+test("a mail domain sends and receives mail", async ({ page, user }) => {
+  test.setTimeout(240_000)
+  const account = `e2ml${Date.now().toString(36)}`.slice(0, 16)
+  const domain = `${account}.example`
+  const ann = `ann@${domain}`
+  const bob = `bob@${domain}`
+  const password = `mail ${account} "quoted" pass`
+
+  await signIn(page, user)
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await createAccount(page, account)
+  try {
+    // The domain's zone is here, so its mail records can be added.
+    await page.goto("/dns")
+    await expect(page.getByTestId("add-zone")).toBeEnabled()
+    await pickAccount(page, account)
+    await page.getByTestId("add-zone").click()
+    const zone = page.getByRole("dialog", { name: "Add zone" })
+    await zone.getByLabel("Domain", { exact: true }).fill(domain)
+    await zone.getByRole("button", { name: "Add zone" }).click()
+    await expect(page.getByTestId("zone-name")).toHaveText(domain)
+
+    await page.goto("/email")
+    await expect(page.getByTestId("add-mail-domain")).toBeEnabled()
+    await pickAccount(page, account)
+    await page.getByTestId("add-mail-domain").click()
+    const add = page.getByRole("dialog", { name: "Add mail domain" })
+    await add.getByLabel("Domain", { exact: true }).fill(domain)
+    await add.getByRole("button", { name: "Add mail domain" }).click()
+    await expect(page.getByTestId("mail-domain-name")).toHaveText(domain)
+    // An administrator's domain needs no proof.
+    await expect(page.getByTestId("verify-card")).toHaveCount(0)
+    await expect
+      .poll(() => dns.resolveMx(domain).catch(() => []), { timeout: 30_000 })
+      .toMatchObject([{ exchange: MAIL_HOST, priority: 10 }])
+    const dkim = (await dns.resolveTxt(`orbio._domainkey.${domain}`)).map((r) => r.join(""))
+    expect(dkim[0]).toMatch(/^v=DKIM1; k=rsa; p=MII/)
+    await expect(page.getByTestId("dns-dkim")).toContainText(dkim.join(""))
+
+    await addMailbox(page, "ann", password)
+    await addMailbox(page, "bob", password)
+    await page.getByTestId("add-alias").click()
+    const alias = page.getByRole("dialog", { name: "Add alias" })
+    await alias.getByLabel("Name", { exact: true }).fill("info")
+    await alias.getByLabel("Send to").fill("not an address")
+    await alias.getByRole("button", { name: "Add alias" }).click()
+    await expect(alias.getByText("Enter full email addresses, one per line.")).toBeVisible()
+    await alias.getByLabel("Send to").fill(ann)
+    await alias.getByRole("button", { name: "Add alias" }).click()
+    await expect(page.getByText("Alias added")).toBeVisible()
+    await expect(alias).toBeHidden()
+    await axe(page, "mail domain")
+
+    // Bob writes to the alias; Ann reads it, signed with the domain's key.
+    const subject = `Hello ${account}`
+    expect(await sendMail({ user: bob, password, to: `info@${domain}`, subject })).toMatch(/^250 /)
+    await expect.poll(() => inbox(ann, password), { timeout: 30_000 }).toContain(`Subject: ${subject}`)
+    expect(await inbox(ann, password)).toMatch(new RegExp(`DKIM-Signature:[^]*d=${domain}`))
+    // Not under someone else's name, and not with a wrong password.
+    expect(await sendMail({ user: bob, password, from: ann, to: ann, subject })).toMatch(/^553 /)
+    expect(await inbox(ann, "a wrong password")).toBeNull()
+
+    // Turning sign-in off: mail still arrives, Bob cannot read or send.
+    await page.getByRole("button", { name: `Actions for ${bob}` }).click()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
+    const edit = page.getByRole("dialog", { name: "Edit mailbox" })
+    await edit.getByLabel("Allow sign-in and sending").click()
+    await edit.getByRole("button", { name: "Save" }).click()
+    await expect(page.getByText("Sign-in off")).toBeVisible()
+    expect(await inbox(bob, password)).toBeNull()
+    // 535, or 454 when Dovecot slows this address down after the wrong
+    // passwords above for longer than Postfix waits. Never signed in.
+    expect(await sendMail({ user: bob, password, to: ann, subject })).toMatch(/^(535|454) /)
+    expect(await rcptReply(bob)).toMatch(/^250 /)
+    expect(await rcptReply(`nobody@${domain}`)).toMatch(/^550 /)
+
+    // Deleting the domain removes the mailboxes, their mail and the records.
+    await page.getByRole("button", { name: "All mail domains" }).click()
+    await page.getByRole("button", { name: `Actions for ${domain}` }).click()
+    await page.getByRole("menuitem", { name: "Delete mail domain" }).click()
+    const confirm = page.getByRole("alertdialog")
+    await confirm.getByRole("textbox").fill(domain)
+    await confirm.getByRole("button", { name: "Delete mail domain" }).click()
+    await expect(page.getByText("Mail domain deleted")).toBeVisible({ timeout: 30_000 })
+    expect(await inbox(ann, password)).toBeNull()
+    expect(await rcptReply(ann)).toMatch(/^55\d /)
+    await expect.poll(() => dns.resolveMx(domain).catch(() => [])).toEqual([])
+  } finally {
+    await deleteAccount(page, account, user.password)
+  }
+})

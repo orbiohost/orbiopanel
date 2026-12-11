@@ -39,7 +39,7 @@ func TestRenderFirewall(t *testing.T) {
 	r, err := checkFirewall(&agentv1.FirewallApplyRequest{
 		Enabled: true, TcpPorts: []uint32{8080, 443, 53}, UdpPorts: []uint32{53},
 		Blocked: []string{"198.51.100.7", "2001:db8::/48", "198.51.100.7/32"},
-	}, 2222)
+	}, 2222, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,16 +58,21 @@ func TestRenderFirewall(t *testing.T) {
 		t.Errorf("duplicate block rendered twice?\n%s", got)
 	}
 	// No UDP ports: no udp rule; no blocks: empty sets.
-	r, _ = checkFirewall(&agentv1.FirewallApplyRequest{Enabled: true}, 22)
+	r, _ = checkFirewall(&agentv1.FirewallApplyRequest{Enabled: true}, 22, false)
 	got = RenderFirewall(r)
 	if strings.Contains(got, "udp dport") || strings.Contains(got, "elements") || !strings.Contains(got, "tcp dport { 22, 80, 443 }") {
 		t.Errorf("minimal\n%s", got)
+	}
+	// A mail server's ports stay open.
+	r, _ = checkFirewall(&agentv1.FirewallApplyRequest{Enabled: true}, 22, true)
+	if got = RenderFirewall(r); !strings.Contains(got, "tcp dport { 22, 25, 80, 443, 465, 587, 993 }") {
+		t.Errorf("mail\n%s", got)
 	}
 	for _, bad := range []*agentv1.FirewallApplyRequest{
 		{TcpPorts: []uint32{0}}, {UdpPorts: []uint32{70000}}, {Blocked: []string{"0.0.0.0/0"}},
 		{TcpPorts: make([]uint32, 101)},
 	} {
-		if _, err := checkFirewall(bad, 22); err == nil {
+		if _, err := checkFirewall(bad, 22, false); err == nil {
 			t.Errorf("accepted %v", bad)
 		}
 	}

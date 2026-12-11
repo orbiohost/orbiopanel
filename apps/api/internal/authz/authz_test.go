@@ -111,6 +111,8 @@ func TestPolicyMatrix(t *testing.T) {
 		{"other user cannot read cron jobs", other, CronRead, userJob, false},
 		{"other user cannot change cron jobs", other, CronWrite, userJob, false},
 		{"owner changes DNS in own account", user, DNSWrite, userJob, true},
+		{"owner changes mail in own account", user, MailWrite, userJob, true},
+		{"other user cannot read mail", other, MailRead, userJob, false},
 		{"other user cannot read DNS", other, DNSRead, userJob, false},
 		{"reseller changes DNS in child's account", reseller, DNSWrite, userJob, true},
 		{"reseller changes cron jobs in child's account", reseller, CronWrite, userJob, true},

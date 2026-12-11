@@ -103,8 +103,8 @@ func ports(in []uint32, always []uint32) ([]uint32, error) {
 }
 
 // checkFirewall validates and normalises a request.
-func checkFirewall(req *agentv1.FirewallApplyRequest, sshPort uint32) (firewallRules, error) {
-	r := firewallRules{SSHPort: sshPort, AlwaysOpen: alwaysOpen(sshPort)}
+func checkFirewall(req *agentv1.FirewallApplyRequest, sshPort uint32, mail bool) (firewallRules, error) {
+	r := firewallRules{SSHPort: sshPort, AlwaysOpen: alwaysOpen(sshPort, mail)}
 	var err error
 	if r.TCP, err = ports(req.GetTcpPorts(), r.AlwaysOpen); err != nil {
 		return r, err
@@ -136,8 +136,13 @@ func checkFirewall(req *agentv1.FirewallApplyRequest, sshPort uint32) (firewallR
 	return r, nil
 }
 
-func alwaysOpen(ssh uint32) []uint32 {
+// alwaysOpen are the ports no setting can close: SSH, the web and, when the
+// server handles mail, SMTP (25, 465, 587) and IMAP (993).
+func alwaysOpen(ssh uint32, mail bool) []uint32 {
 	out := []uint32{ssh, 80, 443}
+	if mail {
+		out = append(out, 25, 465, 587, 993)
+	}
 	slices.Sort(out)
 	return slices.Compact(out)
 }
@@ -228,7 +233,7 @@ func (s *Service) FirewallApply(ctx context.Context, req *agentv1.FirewallApplyR
 	if s.Firewall.Nft == nil {
 		return nil, errFirewallOff
 	}
-	r, err := checkFirewall(req, s.Firewall.SSHPort)
+	r, err := checkFirewall(req, s.Firewall.SSHPort, s.Mail.Run != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +258,7 @@ func (s *Service) FirewallStatus(ctx context.Context, _ *agentv1.FirewallStatusR
 	if s.Firewall.Nft == nil {
 		return nil, errFirewallOff
 	}
-	res := &agentv1.FirewallStatusResponse{AlwaysTcpPorts: alwaysOpen(s.Firewall.SSHPort)}
+	res := &agentv1.FirewallStatusResponse{AlwaysTcpPorts: alwaysOpen(s.Firewall.SSHPort, s.Mail.Run != nil)}
 	out, err := s.Firewall.Nft(ctx, []string{"list", "table", "inet", FirewallTable}, nil)
 	if err != nil {
 		// nft fails when the table does not exist; anything else shows as

@@ -293,6 +293,37 @@ type LoginEvent struct {
 	CreatedAt      time.Time
 }
 
+type MailAlias struct {
+	ID           uuid.UUID
+	DomainID     uuid.UUID
+	Local        string
+	Destinations []string
+	CreatedAt    time.Time
+}
+
+type MailDomain struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	Name          string
+	VerifiedAt    *time.Time
+	VerifyToken   string
+	DkimSelector  string
+	DkimKeySealed []byte
+	DkimPublic    string
+	CreatedAt     time.Time
+}
+
+type Mailbox struct {
+	ID           uuid.UUID
+	DomainID     uuid.UUID
+	Local        string
+	PasswordHash string
+	QuotaMb      int32
+	Enabled      bool
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 type MalwareFinding struct {
 	ID             uuid.UUID
 	AccountID      uuid.UUID

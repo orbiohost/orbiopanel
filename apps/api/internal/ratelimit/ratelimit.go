@@ -50,6 +50,9 @@ var (
 	CronPerUser = Rule{"cron_user", 60, time.Minute}
 	// DNSPerUser bounds DNS changes; each one rewrites a zone in PowerDNS.
 	DNSPerUser = Rule{"dns_user", 120, time.Minute}
+	// MailPerUser bounds mail changes; each one hashes a password or reloads
+	// the mail server.
+	MailPerUser = Rule{"mail_user", 60, time.Minute}
 	// BackupPerUser bounds backup runs, restores and snapshot browsing (each
 	// starts a container).
 	BackupPerUser = Rule{"backup_user", 30, time.Minute}

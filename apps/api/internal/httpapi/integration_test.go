@@ -98,6 +98,9 @@ var ipCounter atomic.Uint32
 // server uses (nil: DNS hosting off).
 var testDNS *pdns.Client
 
+// testMailDNS is the same for the public DNS that the mail checks ask.
+var testMailDNS MailResolver
+
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	return newEnvWith(t, nil)
@@ -150,7 +153,7 @@ func newEnvWith(t *testing.T, agent agentv1.AgentServiceServer) *env {
 		Cfg: cfg, Pool: pool, Q: q, Redis: rdb, Agent: ac,
 		Sessions: auth.NewSessionStore(q, rdb, cfg.SessionIdle, cfg.SessionAbsolute),
 		Hasher:   auth.NewHasher(2), Keys: keys, Limiter: lim, Audit: audit.New(pool, log), Log: log,
-		Jobs: jobs.NewClient(q, aclient), DNS: testDNS,
+		Jobs: jobs.NewClient(q, aclient), DNS: testDNS, MailDNS: testMailDNS,
 	})
 	if err != nil {
 		t.Fatal(err)

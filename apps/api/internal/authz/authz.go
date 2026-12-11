@@ -64,6 +64,9 @@ const (
 	// DNS zones and their records, served by PowerDNS.
 	DNSRead  Action = "dns.read"
 	DNSWrite Action = "dns.write" // zones and records
+	// Mail domains, mailboxes and aliases of a hosting account.
+	MailRead  Action = "mail.read"
+	MailWrite Action = "mail.write"
 	// Backups of a hosting account: settings, back up now, browse, restore.
 	BackupRead  Action = "backup.read"
 	BackupWrite Action = "backup.write"
@@ -142,6 +145,8 @@ var policy = map[Action]rule{
 	CronWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	DNSRead:       {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	DNSWrite:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	MailRead:      {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
+	MailWrite:     {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	BackupRead:    {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	BackupWrite:   {roles: roles(RoleAdmin), ownerMay: true, resellerOn: true},
 	BackupAdmin:   {roles: roles(RoleAdmin)},
